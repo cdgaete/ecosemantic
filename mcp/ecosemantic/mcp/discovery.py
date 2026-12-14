@@ -7,6 +7,7 @@ from typing import Literal, assert_never
 from fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
+from ecosemantic.compute.labels import short_label
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.effects import READ
 from ecosemantic.mcp.envelopes import (
@@ -29,6 +30,7 @@ from ecosemantic.ports.types import (
     ElementaryFlowHit,
     FlowType,
     Limit,
+    Page,
     ProcessHit,
 )
 
@@ -49,15 +51,22 @@ class Term(BaseModel):
     detail: str | None = None
 
 
-class MethodListing(Listing[Method]):
-    """One page of impact methods, with each method family among the hits to the names of its
-    weighting sets, in the bundle's order of them, none where the bundle names none."""
+class LabelledMethod(Method):
+    """An impact method with the short label a person picks it by."""
+
+    short_label: str
+
+
+class MethodListing(Listing[LabelledMethod]):
+    """One page of impact methods, each with the short label it is picked by, and with each method
+    family among the hits to the names of its weighting sets, in the bundle's order of them, none
+    where the bundle names none."""
 
     weighting_sets: dict[str, list[str | None]] = Field(default_factory=dict)
 
     @classmethod
     def weighted(
-        cls, page: Listing[Method], weighting_sets: dict[str, list[str | None]]
+        cls, page: Listing[LabelledMethod], weighting_sets: dict[str, list[str | None]]
     ) -> MethodListing:
         """The methods of a page with their families' weighting sets beside them."""
         return cls(**page.model_dump(), weighting_sets=weighting_sets)
@@ -157,8 +166,19 @@ async def search_methods(
     limit: Limit = 20,
     cursor: str | None = None,
 ) -> MethodListing:
+    """A page of a database's impact methods, each hit labelled by the short name it is picked
+    by."""
     require_term(query)
     page = await context.search.methods(database, query, limit, cursor)
+    labelled = Page[LabelledMethod](
+        items=[
+            LabelledMethod(**one.model_dump(), short_label=short_label(one)) for one in page.items
+        ],
+        has_more=page.has_more,
+        next_cursor=page.next_cursor,
+        total=page.total,
+        previous_cursor=page.previous_cursor,
+    )
     weightings = {
         family: [
             weighting.name for weighting in await context.inventory.weighting_sets(database, family)
@@ -166,8 +186,8 @@ async def search_methods(
         for family in sorted({method.impact_method for method in page.items})
     }
     if not page.items:
-        return MethodListing.weighted(listing(page, empty_methods_hint(query)), weightings)
-    return MethodListing.weighted(listing(page), weightings)
+        return MethodListing.weighted(listing(labelled, empty_methods_hint(query)), weightings)
+    return MethodListing.weighted(listing(labelled), weightings)
 
 
 async def get_background_process(

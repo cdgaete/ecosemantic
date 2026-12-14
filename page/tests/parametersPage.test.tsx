@@ -22,7 +22,7 @@ const view: SystemView = { id: doc.id, system: doc, openRequests: 0, version: nu
 async function cases(columns: string[]): Promise<HTMLElement> {
   renderAt('/', <ParametersPage view={view} />)
   const section = (await screen.findByText('Cases')).closest('section')!
-  const table = within(section).getByRole('table')
+  const table = await within(section).findByRole('table')
   await waitFor(() =>
     expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
       'Parameter',
@@ -144,7 +144,7 @@ describe('parameters page', () => {
     renderAt('/', <ParametersPage view={view} />)
     for (const title of ['Input parameters', 'Dependent parameters']) {
       const section = (await screen.findByText(title)).closest('section')!
-      const table = within(section).getByRole('table')
+      const table = await within(section).findByRole('table')
       expect(within(table).getByRole('columnheader', { name: 'Description' })).toHaveClass('hidden', '@lg:table-cell')
       expect(within(table).getByRole('columnheader', { name: 'Name' })).not.toHaveClass('hidden')
       expect(within(table).getByRole('columnheader', { name: 'Value' })).not.toHaveClass('hidden')
@@ -204,5 +204,15 @@ describe('parameters page', () => {
     renderAt('/', <ParametersPage view={{ ...view, state: { kind: 'case', name: 'heavy' } }} />)
     expect(await screen.findByText('Under case heavy')).toBeInTheDocument()
     expect(vi.mocked(api.parameters).mock.calls.at(-1)?.[2]).toBe('heavy')
+  })
+
+  it('shows a loading state instead of empty notices while the parameter space is pending', () => {
+    vi.mocked(api.parameters).mockImplementationOnce(() => new Promise(() => undefined))
+    served.validation = validation
+    renderAt('/', <ParametersPage view={view} />)
+    expect(screen.getAllByText('Loading…')).toHaveLength(3)
+    expect(screen.queryByText('No literal parameter.')).toBeNull()
+    expect(screen.queryByText('No formula parameter.')).toBeNull()
+    expect(screen.queryByText('No case.')).toBeNull()
   })
 })

@@ -10,8 +10,8 @@ from pathlib import Path
 
 from filelock import FileLock
 
-from ecosemantic.errors import NotFound
 from ecosemantic.package.sidecar import parsed_lines
+from ecosemantic.ports.activity import no_call
 from ecosemantic.ports.types import (
     AgentSummary,
     Call,
@@ -86,7 +86,7 @@ class FilesystemActivity:
         for call in await asyncio.to_thread(self._read, None):
             if call.id == call_id:
                 return call
-        raise NotFound(f"no call {call_id}")
+        raise no_call(call_id)
 
     async def list_agents(self) -> list[AgentSummary]:
         return agents_of(await asyncio.to_thread(self._read, None))

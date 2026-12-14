@@ -5,6 +5,7 @@
     "result": {
       "hint": null,
       "value": {
+        "at_hash": "f91e47f3ae08c28e8c522a058e430636b15174362a6981b055c38026a107c05d",
         "credit_loops": [],
         "database": {
           "elementary_flows": "fixture-biosphere",
@@ -43,6 +44,7 @@
           }
         ],
         "product_system": "bottle",
+        "product_system_id": "e628098b-fc3f-4674-8e6d-3a36c01c33a1",
         "scores": [
           {
             "method_id": "m_bff077f3bd",

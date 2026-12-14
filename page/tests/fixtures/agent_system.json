@@ -1,6 +1,8 @@
 {
   "hint": null,
+  "kind": "full",
   "open_requests": 0,
+  "uncertain_reads": {},
   "value": {
     "cases": [],
     "database": {
@@ -62,6 +64,7 @@
         "unit": "kilogram"
       }
     ],
+    "protected": false,
     "reference_process": "bottle",
     "scenarios": []
   },

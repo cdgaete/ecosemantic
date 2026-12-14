@@ -15,13 +15,13 @@ from ecosemantic.backends.filesystem.installs import (
     uploads_dir,
 )
 from ecosemantic.backends.filesystem.run_folder import HEARTBEAT_FILE, LOG_FILE, beat
+from ecosemantic.conformance.launchers import InstallLauncherConformance
 from ecosemantic.databases.bafu.profile import versions as bafu_versions
 from ecosemantic.databases.ecoinvent.profile import profiled
 from ecosemantic.databases.uslci.profile import versions as uslci_versions
 from ecosemantic.installs.handover import encoded
 from ecosemantic.installs.supervisor import LocalInstaller
 from ecosemantic.ports.types import STALE_SECONDS, UNIT_PROCESS, Account, InstallDraft
-from tests.conformance.launchers import InstallLauncherConformance
 from tests.openlca_fixture import NAME, build_package
 from tests.package.conftest import AGENT
 

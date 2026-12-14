@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Report</title>
+<style>
+  :root { color-scheme: light dark; font: 13px var(--font-sans, system-ui, sans-serif); background: var(--color-background-primary, Canvas); color: var(--color-text-primary, CanvasText); }
+  body { margin: 0; padding: 12px; }
+  h1 { font-size: 14px; margin: 0; }
+  #head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  #fullscreen { font: inherit; font-size: 11px; padding: 1px 8px; border: 1px solid var(--color-border-primary, rgba(128,128,128,.4)); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+  .chip { font-size: 11px; padding: 1px 6px; border: 1px solid rgba(128,128,128,.4); border-radius: 999px; }
+  .chip.pass { color: #1f6f43; border-color: #1f6f43; }
+  .chip.fail { color: #b3261e; border-color: #b3261e; }
+  #status { font-size: 12px; margin: 4px 0 0; color: var(--color-text-secondary, #6b7280); }
+  #offer { font-size: 12px; margin: 6px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  #offer p { margin: 0; }
+  #offer .refusal { color: #b3261e; }
+  #sources ul { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+  #sources .alias { font-weight: 600; }
+  #sources .hash { font-family: ui-monospace, monospace; font-size: 11px; }
+  #tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  #tabs button { font: inherit; padding: 3px 8px; border: 1px solid var(--color-border-primary, rgba(128,128,128,.4)); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+  #tabs button.open { background: #2f7f77; border-color: #2f7f77; color: #fff; }
+  .description { font-size: 12px; margin: 0 0 6px; color: var(--color-text-secondary, #4b5563); }
+  .card { border: 1px solid var(--color-border-primary, rgba(128,128,128,.35)); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+  .caption { font-size: 12px; margin: 0 0 6px; color: var(--color-text-secondary, #4b5563); }
+  .caption .label { font-weight: 600; }
+  .card footer { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .card button, #offer button, #footer button { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--color-border-primary, rgba(128,128,128,.4)); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+  .footnote { font-size: 11px; margin: 6px 0 0; color: var(--color-text-secondary, #6b7280); }
+  .note { font-size: 12px; color: var(--color-text-secondary, #4b5563); margin: 6px 0 0; }
+  .column { font-size: 11px; margin: 0 0 2px; color: var(--color-text-secondary, #6b7280); }
+  .stacked { display: flex; flex-direction: column; gap: 6px; }
+  .record { border-bottom: 1px solid var(--color-border-primary, rgba(128,128,128,.3)); padding-bottom: 4px; }
+  .record-label { font-size: 12px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+  .record-lines { list-style: none; margin: 2px 0 0; padding: 0; font-size: 11px; color: var(--color-text-secondary, #4b5563); }
+  .record-lines li { overflow-wrap: anywhere; }
+  .record-lines .printed { font-variant-numeric: tabular-nums; }
+  .bar-row, .interval-row { display: grid; grid-template-columns: minmax(0,1fr) 2.5fr auto auto; gap: 8px; align-items: center; font-size: 12px; }
+  .interval-row { grid-template-columns: minmax(0,1fr) 2.5fr auto auto auto; }
+  .bar-row .label, .interval-row .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar, .track { position: relative; display: block; height: 9px; border-radius: 2px; background: rgba(47,127,119,.18); }
+  .bar .fill { display: block; height: 9px; border-radius: 2px; background: #2f7f77; }
+  .track .span { position: absolute; inset-block: 0; border-radius: 2px; background: rgba(47,127,119,.45); }
+  .track .median { position: absolute; inset-block: 0; width: 2px; background: #2f7f77; }
+  .bar-row .value, .bar-row .share, .interval-row .value, .interval-row .low, .interval-row .high { font-variant-numeric: tabular-nums; }
+  .bar-row .share, .interval-row .low, .interval-row .high { color: var(--color-text-secondary, #6b7280); }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--color-border-primary, rgba(128,128,128,.3)); overflow-wrap: anywhere; }
+  th .short { display: block; font-weight: 600; }
+  th .unit { display: block; font-weight: 400; font-size: 11px; color: var(--color-text-secondary, #6b7280); }
+  td { text-align: right; font-variant-numeric: tabular-nums; }
+  .prose { white-space: pre-wrap; margin: 0; }
+  .figure { border-bottom: 1px dotted currentColor; cursor: help; }
+  ul { margin: 6px 0 0; padding-left: 16px; font-size: 12px; }
+  .findings .fail { color: #b3261e; }
+  .findings .warn { color: #b8860b; }
+  #footer { margin-top: 10px; font-size: 12px; display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div id="head">
+    <h1 id="title">Report</h1>
+    <div id="chips"></div>
+    <button id="fullscreen" type="button" hidden></button>
+  </div>
+  <p id="status" hidden></p>
+</header>
+<div id="offer"></div>
+<div id="sources"></div>
+<nav id="tabs"></nav>
+<div id="view"></div>
+<footer id="footer"></footer>
+<script>
+/* common */
+  const SHARE_UNIT = "%";
+  const TRANSPOSE_FROM = 7;
+  const STACK_FROM = 9;
+
+  let state = null, viewUrl = null, historyUrl = null, pdfUrl = null, tab = null, offer = null, refusal = null;
+
+  function magnitude(block, row, at) {
+    const cell = row.cells[at];
+    if (typeof cell !== "number") throw new Error(`the table ${block.id} holds no number at ${row.key} to draw a bar from`);
+    return Math.abs(cell);
+  }
+
+  function columnAt(block, key) {
+    const at = block.columns.findIndex((column) => column.key === key);
+    if (at < 0) throw new Error(`the table ${block.id} holds no column ${key}`);
+    return at;
+  }
+
+  function bars(block) {
+    const values = block.columns.map((column, at) => ({ column, at })).filter((one) => one.column.unit !== SHARE_UNIT);
+    if (values.length === 0) throw new Error(`the table ${block.id} holds no column to draw a bar from`);
+    const shareAt = block.columns.findIndex((column) => column.unit === SHARE_UNIT);
+    return values.map(({ column, at }) => {
+      const top = Math.max(...block.rows.map((row) => magnitude(block, row, at)), 1e-300);
+      const rows = block.rows.map((row) =>
+        `<div class="bar-row"><span class="label" title="${esc(row.label)}">${esc(row.label)}</span>` +
+        `<span class="bar"><span class="fill" style="width:${(100 * magnitude(block, row, at) / top).toFixed(1)}%"></span></span>` +
+        `<span class="value">${esc(row.printed[at])}</span>` +
+        `<span class="share">${shareAt < 0 ? "" : esc(row.printed[shareAt])}</span></div>`).join("");
+      return `<div class="bars">${values.length === 1 ? "" : `<p class="column">${esc(column.short_label)}</p>`}${rows}</div>`;
+    }).join("");
+  }
+
+  function intervals(block) {
+    const median = columnAt(block, "median"), low = columnAt(block, "p2_5"), high = columnAt(block, "p97_5");
+    const below = Math.min(...block.rows.map((row) => magnitude(block, row, low)));
+    const above = Math.max(...block.rows.map((row) => magnitude(block, row, high)));
+    const span = above - below === 0 ? 1 : above - below;
+    const place = (row, at) => `${(100 * (magnitude(block, row, at) - below) / span).toFixed(1)}%`;
+    const rows = block.rows.map((row) =>
+      `<div class="interval-row"><span class="label" title="${esc(row.label)}">${esc(row.label)}</span>` +
+      `<span class="track"><span class="span" style="left:${place(row, low)};width:${(100 * (magnitude(block, row, high) - magnitude(block, row, low)) / span).toFixed(1)}%"></span>` +
+      `<span class="median" style="left:${place(row, median)}"></span></span>` +
+      `<span class="value">${esc(row.printed[median])}</span>` +
+      `<span class="low">${esc(row.printed[low])}</span>` +
+      `<span class="high">${esc(row.printed[high])}</span></div>`).join("");
+    return `<div class="intervals">${rows}</div>`;
+  }
+
+  function drawnTable(block) {
+    const table = drawn(block);
+    const missing = block.missing.length === 0 ? "" : `<p class="note">${esc(block.missing.join("; "))}</p>`;
+    return (stacks(table) ? records(table) : laid(table)) + missing;
+  }
+
+  function transposed(block) {
+    return block.kind === "comparison_matrix" && block.columns.length >= TRANSPOSE_FROM && block.rows.length < block.columns.length;
+  }
+
+  function drawn(block) {
+    if (transposed(block)) {
+      return {
+        columns: block.rows.map((row) => ({ key: row.key, header: row.label, unit: null, title: row.label })),
+        rows: block.columns.map((column, at) => ({
+          key: column.key,
+          header: column.short_label,
+          unit: column.unit,
+          title: column.label,
+          cells: block.rows.map((row) => ({ key: row.key, printed: row.printed[at] })),
+        })),
+      };
+    }
+    return {
+      columns: block.columns.map((column) => ({ key: column.key, header: column.short_label, unit: column.unit, title: column.label })),
+      rows: block.rows.map((row) => ({
+        key: row.key,
+        header: row.label,
+        unit: null,
+        cells: block.columns.map((column, at) => ({ key: column.key, printed: row.printed[at] })),
+      })),
+    };
+  }
+
+  function stacks(table) {
+    return table.columns.filter((column) => column.unit !== SHARE_UNIT).length >= STACK_FROM;
+  }
+
+  function laid(table) {
+    const heads = table.columns.map((column) =>
+      `<th title="${esc(column.title)}"><span class="short">${esc(column.header)}</span>` +
+      (column.unit === null ? "" : `<span class="unit">${esc(column.unit)}</span>`) + `</th>`).join("");
+    const rows = table.rows.map((row) =>
+      `<tr><th scope="row">${esc(row.header)}` +
+      (row.unit === null ? "" : `<span class="unit">${esc(row.unit)}</span>`) + `</th>` +
+      row.cells.map((cell) => `<td>${esc(cell.printed)}</td>`).join("") + `</tr>`).join("");
+    return `<table><thead><tr><td></td>${heads}</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  function records(table) {
+    const held = table.rows.map((row) =>
+      `<div class="record"><p class="record-label">${esc(row.header)}</p><ul class="record-lines">` +
+      table.columns.map((column, at) => row.cells[at].printed === ""
+        ? ""
+        : `<li>${esc(column.header)}: <span class="printed">${esc(row.cells[at].printed)}</span></li>`).join("") +
+      `</ul></div>`).join("");
+    return `<div class="stacked">${held}</div>`;
+  }
+
+  function gate(block) {
+    const findings = block.findings.map((finding) =>
+      `<li class="${esc(finding.outcome)}"><span class="badge">${esc(finding.check)}</span> ${esc(finding.detail)}</li>`).join("");
+    const notices = block.notices.map((notice) => `<li class="notice">${esc(notice)}</li>`).join("");
+    return `<p class="note">the gate ${block.passed ? "passes" : "fails"}</p><ul class="findings">${findings}</ul>` +
+      (notices === "" ? "" : `<ul class="notices">${notices}</ul>`);
+  }
+
+  function movedList(block) {
+    if (block.moved.length === 0) return "";
+    return `<ul class="moved">${block.moved.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>`;
+  }
+
+  function prose(block) {
+    if (block.runs === null) {
+      const open = block.check.open_points.map((point) => `<li>${esc(point)}</li>`).join("");
+      return `<p class="note">the prose cites a figure that does not resolve</p>` +
+        (open === "" ? "" : `<ul class="open">${open}</ul>`);
+    }
+    const runs = block.runs.map((run) => run.kind === "text"
+      ? esc(run.text)
+      : `<span class="figure" title="${esc(run.derivation)}">${esc(run.text)}</span>`).join("");
+    return `<p class="prose">${runs}</p>`;
+  }
+
+  function drawing(item, block) {
+    const chart = item.chart === "bars" ? bars(block) : item.chart === "interval" ? intervals(block) : "";
+    const table = item.table ? drawnTable(block) : "";
+    const reason = item.chart === null && !item.table && block.reason !== null
+      ? `<p class="note">${esc(block.reason)}</p>`
+      : "";
+    return `<div class="drawing">${chart}${table}${reason}</div>`;
+  }
+
+  function drawingOf(item, block) {
+    if (block.form === "gate") return gate(block);
+    if (block.form === "prose") return prose(block) + movedList(block);
+    return drawing(item, block);
+  }
+
+  function caption(item) {
+    if (item.caption === "") return "";
+    if (item.number === null) return `<p class="caption">${esc(item.caption)}</p>`;
+    const label = `${item.label === "figure" ? "Figure" : "Table"} ${item.number}`;
+    return `<p class="caption"><span class="label">${esc(label)}</span> ${esc(item.caption)}</p>`;
+  }
+
+  function moveButtons(section, item) {
+    const at = state.sections.findIndex((held) => held.id === section.id);
+    return [state.sections[at - 1], state.sections[at + 1]]
+      .filter((held) => held !== undefined)
+      .map((held) => `<button data-move="${esc(item.id)}" data-into="${esc(held.id)}">Move to ${esc(held.number)} ${esc(held.title)}</button>`)
+      .join("");
+  }
+
+  function cardOf(section, item, block) {
+    return `<article class="card" data-block="${esc(item.id)}">${caption(item)}${drawingOf(item, block)}` +
+      `${item.footnote === null ? "" : `<p class="footnote">${esc(item.footnote)}</p>`}` +
+      `<footer><button data-ask="${esc(item.id)}">Ask about this block</button>` +
+      `${moveButtons(section, item)}<button data-remove="${esc(item.id)}">Remove</button></footer></article>`;
+  }
+
+  function sectionOf(section) {
+    const description = section.description === "" ? "" : `<p class="description">${esc(section.description)}</p>`;
+    if (section.items.length === 0) return description + `<p class="note">this section holds no block</p>`;
+    return description + section.items.map((item) => {
+      const block = state.blocks[item.id];
+      if (block === undefined) throw new Error(`the report holds no block ${item.id}`);
+      return cardOf(section, item, block);
+    }).join("");
+  }
+
+  function sourceList() {
+    const listed = state.sources.map((source) => {
+      const reason = source.reason === null ? "" : `: ${esc(source.reason)}`;
+      const rebase = source.current ? "" : ` <button data-rebase="${esc(source.alias)}">Rebase</button>`;
+      return `<li><span class="alias">${esc(source.alias)}</span> <span class="label">${esc(source.label)}</span> ` +
+        `<span class="hash">${esc(source.short_hash)}</span> <span class="state">${esc(source.state)}</span>${reason}${rebase}</li>`;
+    }).join("");
+    return `<ul>${listed}</ul>`;
+  }
+
+  function chips() {
+    const gates = state.check.gates;
+    const held = !gates.length ? [] : [gates.every((gate) => gate.passed)
+      ? `<span class="chip pass">passes</span>`
+      : `<span class="chip fail">fails</span>`];
+    const current = `${state.check.sources_current} of ${state.check.sources.length} sources current`;
+    return held.concat([`<span class="chip">${esc(current)}</span>`]).join("");
+  }
+
+  function offerLine() {
+    if (refusal !== null) {
+      return `<p class="refusal">${esc(refusal)}</p>` + (historyUrl === null ? "" : `<button data-history>History</button>`);
+    }
+    if (offer === null) return "";
+    if (offer.seq === null) return `<p class="landed">${esc(`Removed ${offer.caption}`)}</p>`;
+    return `<p class="removed">${esc(`Removed ${offer.caption} · `)}<button data-undo>Undo</button> <button data-dismiss>✕</button></p>`;
+  }
+
+  function footer() {
+    const links = { view: viewUrl, pdf: pdfUrl, history: historyUrl };
+    const drawn = [["view", "Open in browser"], ["pdf", "PDF"], ["history", "History"]]
+      .filter(([held]) => links[held] !== null)
+      .map(([held, label]) => `<button data-open="${held}">${label}</button>`).join("");
+    document.getElementById("footer").innerHTML = drawn;
+    document.querySelectorAll("[data-open]").forEach((button) => button.onclick = () => openLink(links[button.dataset.open]));
+  }
+
+  function drawFullscreen() {
+    const button = document.getElementById("fullscreen");
+    button.hidden = host.availableDisplayModes === null || !host.availableDisplayModes.includes("fullscreen");
+    button.textContent = host.displayMode === "fullscreen" ? "Exit fullscreen" : "Fullscreen";
+  }
+
+  function itemOf(blockId) {
+    for (const section of state.sections) {
+      const held = section.items.find((item) => item.id === blockId);
+      if (held !== undefined) return held;
+    }
+    throw new Error("the report numbers no block " + blockId);
+  }
+
+  function asked(item) {
+    const label = item.number === null ? "" : (item.label === "figure" ? "Figure " : "Table ") + item.number + " ";
+    return "About " + label + '"' + item.caption + '" of the report "' + state.document.title +
+      '" (' + state.document.id + ", version " + state.seq + "): ";
+  }
+
+  function askBlock(button) {
+    askHost(asked(itemOf(button.dataset.ask)));
+  }
+
+  function draw() {
+    document.getElementById("title").innerHTML = esc(state.document.title);
+    document.getElementById("chips").innerHTML = chips();
+    document.getElementById("offer").innerHTML = offerLine();
+    document.getElementById("sources").innerHTML = sourceList();
+    document.getElementById("tabs").innerHTML = state.sections.map((section) =>
+      `<button class="${section.id === tab ? "open" : ""}" data-tab="${esc(section.id)}">${esc(`${section.number} ${section.title}`)}</button>`).join("");
+    const shown = state.sections.find((section) => section.id === tab);
+    if (state.sections.length === 0) document.getElementById("view").innerHTML = `<p class="note">this report holds no section</p>`;
+    else if (shown === undefined) throw new Error(`the report holds no section ${tab}`);
+    else document.getElementById("view").innerHTML = sectionOf(shown);
+    document.querySelectorAll("[data-tab]").forEach((button) => button.onclick = () => { tab = button.dataset.tab; draw(); });
+    document.querySelectorAll("[data-rebase]").forEach((button) => button.onclick = () => rebase(button));
+    document.querySelectorAll("[data-ask]").forEach((button) => button.onclick = () => askBlock(button));
+    document.querySelectorAll("[data-remove]").forEach((button) => button.onclick = () => remove(button));
+    document.querySelectorAll("[data-move]").forEach((button) => button.onclick = () => move(button));
+    document.querySelectorAll("[data-undo]").forEach((button) => button.onclick = () => undo(button));
+    document.querySelectorAll("[data-dismiss]").forEach((button) => button.onclick = () => { offer = null; draw(); });
+    document.querySelectorAll("[data-history]").forEach((button) => button.onclick = () => openLink(historyUrl));
+    footer();
+    drawFullscreen();
+    context(`report ${state.document.title} at seq ${state.seq} holds ${state.sections.length} sections`);
+  }
+
+  function read(content) {
+    state = content.value;
+    viewUrl = content.view_url;
+    historyUrl = content.history_url;
+    pdfUrl = content.pdf_url;
+  }
+
+  async function again() {
+    const called = await call("get_report", { report_id: state.document.id });
+    read(called.structuredContent);
+    draw();
+  }
+
+  async function working(button, work) {
+    button.disabled = true;
+    say("Working…");
+    try {
+      return await work();
+    } finally {
+      button.disabled = false;
+      say(null);
+    }
+  }
+
+  async function written(button, work) {
+    try {
+      await working(button, work);
+      await again();
+    } catch (error) {
+      say(error.message);
+    }
+  }
+
+  function withdrawn() {
+    offer = null;
+    refusal = null;
+  }
+
+  async function rebase(button) {
+    withdrawn();
+    const alias = button.dataset.rebase;
+    await written(button, () => call("rebase_report_sources", { report_id: state.document.id, alias }));
+  }
+
+  async function move(button) {
+    withdrawn();
+    const blockId = button.dataset.move, groupId = button.dataset.into;
+    await written(button, () => call("move_report_block", { report_id: state.document.id, block_id: blockId, group_id: groupId }));
+  }
+
+  function removedSeq(called) {
+    const logged = called.structuredContent.logged;
+    if (logged === undefined || logged === null) return null;
+    return typeof logged.seq === "number" ? logged.seq : null;
+  }
+
+  async function remove(button) {
+    withdrawn();
+    const blockId = button.dataset.remove;
+    const caption = itemOf(blockId).caption;
+    try {
+      const called = await working(button, () => call("delete_report_block", { report_id: state.document.id, block_id: blockId }));
+      const seq = removedSeq(called);
+      offer = { caption, seq };
+      await again();
+    } catch (error) {
+      say(error.message);
+    }
+  }
+
+  async function undo(button) {
+    const base = offer.seq;
+    withdrawn();
+    try {
+      await working(button, () => call("restore_report", { report_id: state.document.id, seq: base - 1, base }));
+      await again();
+    } catch (error) {
+      refusal = error.message;
+      draw();
+    }
+  }
+
+  function render(content) {
+    read(content);
+    const held = state.sections.find((section) => section.id === tab);
+    if (held === undefined) tab = state.sections.length === 0 ? null : state.sections[0].id;
+    draw();
+  }
+
+  document.getElementById("fullscreen").onclick = () => {
+    requestDisplayMode(host.displayMode === "fullscreen" ? "inline" : "fullscreen").catch((error) => say(error.message));
+  };
+  onHost = drawFullscreen;
+</script>
+</body>
+</html>

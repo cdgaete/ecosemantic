@@ -293,10 +293,12 @@ def test_the_screen_is_the_address_a_loopback_browser_reaches(
     assert account_start(settings, 12266, None, None, {}, "win32").screen == screen
 
 
-def test_a_bridged_start_names_its_page() -> None:
+def test_a_bridged_start_names_its_page_and_the_account_page_the_bridge_serves() -> None:
     page = "https://carlosgaete.bridge.ecosemantic.com"
-    entry = account_start(ViewSettings(), 12266, None, page, {}, "linux")
+    entry = account_start(ViewSettings(), 12266, None, page, {}, "linux", "https://bridge.test/")
     assert entry.page == page
+    assert entry.account == "https://bridge.test"
+    assert account_start(ViewSettings(), 12266, None, page, {}, "linux").account is None
 
 
 @pytest.mark.parametrize(
@@ -472,7 +474,7 @@ async def test_http_transport_serves_the_tools_and_the_page(
         assert listener.token is None
         async with Client(f"{listener.url}/mcp") as client:
             names = [t.name for t in await client.list_tools()]
-        assert names == ROSTER and len(names) == 48
+        assert names == ROSTER and len(names) == 68
         page = await asyncio.to_thread(
             lambda: urllib.request.urlopen(f"{listener.url}/systems/x", timeout=5).read()
         )
@@ -624,6 +626,28 @@ def test_deleting_the_file_rotates_the_token(tmp_path: Path) -> None:
     first = token_for(tmp_path, True)
     (tmp_path / "token").unlink()
     assert token_for(tmp_path, True) != first
+
+
+def test_a_token_file_that_holds_no_token_is_refused_rather_than_served_ungated(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "token").write_text("\n", encoding="utf-8")
+    with pytest.raises(Unavailable, match="holds no token"):
+        token_for(tmp_path, True)
+
+
+def test_a_token_that_cannot_be_written_leaves_no_token_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object, **__: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(os, "fdopen", full)
+        with pytest.raises(Unavailable, match="cannot write"):
+            token_for(tmp_path, True)
+    assert not (tmp_path / "token").exists()
+    assert token_for(tmp_path, True)
 
 
 SSH = {"SSH_CONNECTION": "192.0.2.130 43600 192.0.2.86 22"}
@@ -853,6 +877,7 @@ async def test_a_relay_that_returns_at_once_leaves_the_listener_answering_locall
         await begun
 
     start = BridgeStart(
+        bridge_url="https://bridge.test/",
         config=configuration("ws://127.0.0.1:1/tunnel"),
         session=Refusing(),
         engine=engine,
@@ -879,6 +904,7 @@ async def test_a_relay_that_returns_at_once_leaves_the_listener_answering_locall
         status, body = await asyncio.to_thread(
             asking, f"http://127.0.0.1:{port}/api/product-systems"
         )
+        _, details = await asyncio.to_thread(asking, f"http://127.0.0.1:{port}/api/server")
         stop.set()
         await asyncio.wait_for(running, 20)
     finally:
@@ -886,6 +912,8 @@ async def test_a_relay_that_returns_at_once_leaves_the_listener_answering_locall
             signal.signal(name, handler)
     assert status == 200
     assert isinstance(json.loads(body)["value"], list)
+    served = json.loads(details)
+    assert served["person"] is None and served["account"] == "https://bridge.test"
     assert "bridge: signed out; run `ecosemantic bridge sign-in`" in capsys.readouterr().err
 
 
@@ -1030,6 +1058,7 @@ async def test_stop_with_the_directory_s_nonce_ends_an_http_server(
             monkeypatch.setattr(serve, "listener_for", recording)
             monkeypatch.setattr(uvicorn.Server, "serve", recorded)
             start = BridgeStart(
+                bridge_url="https://bridge.test/",
                 config=configuration(tunnel_url),
                 session=Session(BEARER),
                 engine=engine,
@@ -1253,6 +1282,7 @@ async def test_a_bridged_run_writes_its_page_and_connector_addresses_and_relays(
             # the fake bridge has started its own server, so this wrapper sees the engine's alone
             monkeypatch.setattr(uvicorn.Server, "serve", recorded)
             start = BridgeStart(
+                bridge_url="https://bridge.test/",
                 config=configuration(tunnel_url),
                 session=Session(BEARER),
                 engine=engine,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Generic, Literal, Protocol, TypeVar, assert_never, get_args
 
 from pydantic import (
@@ -74,6 +74,7 @@ RunStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 OpenStatus = Literal["queued", "running"]
 STALE_SECONDS = 60.0
 BEAT_SECONDS = STALE_SECONDS / 4
+SESSION_GAP = timedelta(minutes=30)
 
 UNIT_PROCESS = "unit process"
 SourceName = Literal["openlca", "uslci", "bafu", "ecoinvent"]
@@ -603,6 +604,10 @@ class TreeNode(BaseModel):
     fraction: float | None
     level: int
     children: list[TreeNode] = Field(default_factory=list)
+
+    def walk(self) -> list[TreeNode]:
+        """The node and every node beneath it, depth first."""
+        return [self, *[one for child in self.children for one in child.walk()]]
 
 
 class Tree(BaseModel):
@@ -1197,6 +1202,17 @@ class LogEntry(BaseModel):
     message: str
 
 
+class DeletionRecord(BaseModel):
+    """A product system a store removed, as it stood when it went: what an audit reads."""
+
+    id: uuid.UUID
+    name: str
+    database: Database
+    last_hash: str | None
+    actor: Actor
+    timestamp: datetime
+
+
 class Summarised(Protocol):
     """What a listing reads, which a document carries and so does the record a package keeps."""
 
@@ -1215,6 +1231,9 @@ class Summarised(Protocol):
     @property
     def hash(self) -> str | None: ...
 
+    @property
+    def protected(self) -> bool: ...
+
 
 class ProductSystemSummary(BaseModel):
     id: uuid.UUID
@@ -1222,6 +1241,7 @@ class ProductSystemSummary(BaseModel):
     description: str
     database: str
     hash: str
+    protected: bool = False
 
     @classmethod
     def of(cls, system: Summarised, stored_hash: str | None = None) -> ProductSystemSummary:
@@ -1233,6 +1253,7 @@ class ProductSystemSummary(BaseModel):
             description=system.description,
             database=system.database.name,
             hash=stored_hash if stored_hash is not None else (system.hash or ""),
+            protected=system.protected,
         )
 
 
@@ -1259,11 +1280,11 @@ class RequestDraft(BaseModel):
     def _shaped(self) -> RequestDraft:
         if self.actor.kind != "person":
             raise ValueError("a request is posted by a person")
+        if self.entity_id is not None and self.entity is None:
+            raise ValueError("an entity_id requires an entity")
         names = self.entity is not None and self.entity_id is not None
         if self.kind == "edit" and not names:
             raise ValueError("an edit request names its entity and entity_id")
-        if self.kind != "edit" and (self.entity is not None or self.entity_id is not None):
-            raise ValueError("only an edit request names an entity")
         return self
 
 
@@ -1406,14 +1427,24 @@ def trail(calls: Sequence[Call], product_system_id: uuid.UUID, entry_seq: int) -
 
 
 def open_trail(
-    calls: Sequence[Call], agent: str, product_system_id: uuid.UUID | None = None
+    calls: Sequence[Call],
+    agent: str,
+    product_system_id: uuid.UUID | None = None,
+    gap: timedelta = SESSION_GAP,
 ) -> list[Call]:
-    """An agent's calls after its latest write: its work in progress. Under one product system,
-    the calls that name that system or none, so a call about another system stays out."""
+    """An agent's calls after its latest write and after its last idle gap longer than `gap`: its
+    work in progress in one sitting. Under one product system, the calls that name that system or
+    none, so a call about another system stays out."""
     own = selected(calls, agent=agent)
     start = next((i + 1 for i in range(len(own) - 1, -1, -1) if own[i].entry_seq is not None), 0)
-    return [
+    kept = [
         call
         for call in own[start:]
         if product_system_id is None or call.product_system_id in (None, product_system_id)
     ]
+    if not kept:
+        return []
+    cut = len(kept) - 1
+    while cut > 0 and kept[cut].started_at - kept[cut - 1].started_at <= gap:
+        cut -= 1
+    return kept[cut:]

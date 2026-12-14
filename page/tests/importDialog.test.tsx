@@ -4,12 +4,18 @@ import { ApiError, api } from '@/api/client'
 import type { LogEntry } from '@/api/types'
 import { useUi } from '@/store/ui'
 import { ImportDialog } from '@/window/ImportDialog'
+import { Profile } from '@/window/Profile'
+import type { ServerInfo } from '@/api/types'
 import log from './fixtures/log.json'
+import server from './fixtures/server.json'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
-  return { ...original, api: { ...original.api, returnTables: vi.fn(), returnPackage: vi.fn() } }
+  return { ...original, api: { ...original.api, returnTables: vi.fn(), returnPackage: vi.fn(), server: vi.fn(async () => server) } }
 })
+
+const LOCAL = server as unknown as ServerInfo
+const SIGNED_IN = { ...server, person: { id: 'ana', name: 'Ana Torres' }, account: 'https://bridge.test' } as unknown as ServerInfo
 
 const zip = new File(['zip'], 'tables.zip', { type: 'application/zip' })
 const entry = log.value[0] as LogEntry
@@ -21,7 +27,8 @@ function choose(): void {
 
 describe('import dialog', () => {
   beforeEach(() => {
-    useUi.setState({ person: 'Carlos' })
+    useUi.setState({ person: 'Carlos', profileMenu: null, navOpen: false })
+    vi.mocked(api.server).mockResolvedValue(LOCAL)
   })
 
   it('posts the tables under the person and says which entry they became', async () => {
@@ -77,10 +84,32 @@ describe('import dialog', () => {
     expect(screen.getByText('not a number')).toBeInTheDocument()
   })
 
-  it('asks for a name when the browser holds none', () => {
+  it('asks no name, holds the import until the profile has one, and names Profile', async () => {
     useUi.setState({ person: null })
-    renderAt('/', <ImportDialog systemId="s1" format="tables" onClose={() => undefined} />)
+    const onClose = vi.fn()
+    renderAt('/', <ImportDialog systemId="s1" format="tables" onClose={onClose} />)
+    fireEvent.change(screen.getByLabelText('File'), { target: { files: [zip] } })
+    expect(await screen.findByText(/Add your name in/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Your name')).toBeNull()
     expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled()
-    expect(screen.getByLabelText('Your name')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Profile'))
+    expect(onClose).toHaveBeenCalled()
+    expect(useUi.getState().profileMenu).toBe('dock')
+    expect(useUi.getState().navOpen).toBe(false)
+  })
+
+  it('sends no actor where the server writes as the person', async () => {
+    vi.mocked(api.server).mockResolvedValue(SIGNED_IN)
+    vi.mocked(api.returnTables).mockResolvedValue(entry)
+    renderAt(
+      '/',
+      <>
+        <Profile />
+        <ImportDialog systemId="s1" format="tables" onClose={() => undefined} />
+      </>,
+    )
+    await screen.findByRole('button', { name: 'Profile: Ana Torres', hidden: true })
+    choose()
+    await waitFor(() => expect(api.returnTables).toHaveBeenCalledWith('s1', zip, null))
   })
 })

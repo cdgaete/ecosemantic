@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "c1bc38df-6279-5b53-8fe2-4c0f480aff48",
+  "category": "Elementary flows/natural resource/in water",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-22da-a746-0800200c9a66",
+        "name": "Volume"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "ELEMENTARY_FLOW",
+  "lastChange": "2026-12-09T19:07:49.607018+00:00",
+  "name": "Water, river",
+  "version": "01.00.000"
+}

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
+from ecosemantic.conformance.activity import ActivityConformance
 from ecosemantic.ports.activity import ActivityPort
-from tests.conformance.activity import ActivityConformance
 from tests.memory_activity import MemoryActivity
 
 

@@ -2,6 +2,16 @@ import pytest
 
 from ecosemantic.backends.native.calculation import Named, NativeCalculation
 from ecosemantic.backends.native.store import NativeStore
+from ecosemantic.conformance.background import LOOP_DB, LOOP_FINGERPRINT
+from ecosemantic.conformance.data import (
+    CODES,
+    FIXTURE_BIO,
+    FIXTURE_DATABASE,
+    FIXTURE_DB,
+    FIXTURE_FINGERPRINT,
+    FLOW_IDS,
+)
+from ecosemantic.conformance.systems import fixture_system, split_system, uid
 from ecosemantic.errors import Invalid, NotFound, OtherBuild
 from ecosemantic.model.entities import Exchange, Method, Process, ProductSystem
 from ecosemantic.model.refs import (
@@ -12,16 +22,6 @@ from ecosemantic.model.refs import (
     LinkedProcessRef,
 )
 from ecosemantic.ports.types import System
-from tests.conftest import fixture_system, split_system, uid
-from tests.engine_fixture import LOOP_DB, LOOP_FINGERPRINT
-from tests.fixture_data import (
-    CODES,
-    FIXTURE_BIO,
-    FIXTURE_DATABASE,
-    FIXTURE_DB,
-    FIXTURE_FINGERPRINT,
-    FLOW_IDS,
-)
 
 GWP = Method.of(("fixture", "gwp", "climate change", "GWP100"), "kg CO2-Eq")
 WIDGET = [DemandItem(ref=ForegroundRef(code="widget"), amount=1.0)]

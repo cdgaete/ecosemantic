@@ -1,0 +1,20 @@
+{
+  "@type": "UnitGroup",
+  "@id": "93a60a57-a3c8-12da-a746-0800200c9a66",
+  "defaultFlowProperty": {
+    "@type": "FlowProperty",
+    "@id": "93a60a56-a3c8-22da-a746-0800200c9a66",
+    "name": "Volume"
+  },
+  "lastChange": "2026-12-09T20:41:13.809063+00:00",
+  "name": "Units of volume",
+  "units": [
+    {
+      "@id": "1c3a9695-398d-4b1f-b07e-a8715b610f70",
+      "conversionFactor": 1.0,
+      "isRefUnit": true,
+      "name": "m3"
+    }
+  ],
+  "version": "01.00.000"
+}

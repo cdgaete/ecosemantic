@@ -64,7 +64,18 @@ export function ProcessEditor() {
         <Routes>
           <Route index element={<ProcessGeneralPage systemId={id} process={process} />} />
           <Route path="general" element={<ProcessGeneralPage systemId={id} process={process} />} />
-          <Route path="io" element={<InputsOutputsPage systemId={id} system={system} process={process} state={state} />} />
+          <Route
+            path="io"
+            element={
+              <InputsOutputsPage
+                systemId={id}
+                system={system}
+                process={process}
+                state={state}
+                uncertainReads={state === null ? read.data.uncertain_reads : (under.data?.uncertain_reads ?? {})}
+              />
+            }
+          />
         </Routes>
       </div>
     </div>

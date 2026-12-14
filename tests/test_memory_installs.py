@@ -4,10 +4,10 @@ import uuid
 
 import pytest
 
+from ecosemantic.conformance.installs import InstallConformance
+from ecosemantic.conformance.launchers import InstallLauncherConformance
 from ecosemantic.ports.install import InstallLauncher, InstallPort
 from ecosemantic.ports.types import Account, DatabaseSource
-from tests.conformance.installs import InstallConformance
-from tests.conformance.launchers import InstallLauncherConformance
 from tests.memory_installs import MemoryInstaller, MemoryInstalls
 
 

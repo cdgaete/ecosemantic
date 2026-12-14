@@ -1,0 +1,11 @@
+{
+  "@type": "Parameter",
+  "@id": "5000a34c-5c44-5bab-a9bc-7e0a8b027fed",
+  "description": "fabric per shirt",
+  "isInputParameter": true,
+  "lastChange": "2026-12-09T19:07:49.607297+00:00",
+  "name": "cotton_tshirt__fabric_mass",
+  "parameterScope": "GLOBAL_SCOPE",
+  "value": 0.2,
+  "version": "01.00.000"
+}

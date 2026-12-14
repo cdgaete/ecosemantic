@@ -18,6 +18,7 @@ export interface ChosenEntry {
 }
 
 export type InspectorMode = 'open' | 'widened' | 'closed'
+export type ProfilePlacement = 'dock' | 'nav'
 export type SheetKind = 'explorer' | 'results'
 export interface Offset {
   x: number
@@ -38,6 +39,7 @@ interface UiState {
   toolsOpen: boolean
   navOpen: boolean
   paletteOpen: boolean
+  profileMenu: ProfilePlacement | null
   pinned: EditorTab[]
   details: EditorTab | null
   lastDetails: EditorTab | null
@@ -56,7 +58,7 @@ interface UiState {
   scaledView: boolean
   minimapOpen: boolean | null
   setTheme: (theme: Theme) => void
-  setPerson: (person: string) => void
+  setPerson: (person: string | null) => void
   setInspector: (mode: InspectorMode) => void
   setInspectorWidth: (width: number | null) => void
   setResultWidth: (width: number | null) => void
@@ -68,6 +70,7 @@ interface UiState {
   setToolsOpen: (open: boolean) => void
   setNavOpen: (open: boolean) => void
   setPaletteOpen: (open: boolean) => void
+  setProfileMenu: (menu: ProfilePlacement | null) => void
   setCanvasSystem: (id: string | null) => void
   setCanvasVariant: (variant: string | null) => void
   chooseEntry: (entry: ChosenEntry | null) => void
@@ -81,7 +84,7 @@ interface UiState {
   pin: () => void
   unpin: (id: string) => void
   unpinWhere: (test: (tab: EditorTab) => boolean) => void
-  toggleSection: (key: string) => void
+  setSectionCollapsed: (key: string, collapsed: boolean) => void
   toggleNavDatabase: (name: string) => void
   setFormulaValues: (shown: boolean) => void
   setScaledView: (scaled: boolean) => void
@@ -146,6 +149,7 @@ export const useUi = create<UiState>()(
       toolsOpen: false,
       navOpen: false,
       paletteOpen: false,
+      profileMenu: null,
       pinned: [],
       details: null,
       lastDetails: null,
@@ -167,7 +171,7 @@ export const useUi = create<UiState>()(
         stamp(theme)
         set({ theme })
       },
-      setPerson: (person) => set({ person }),
+      setPerson: (person) => set({ person: person === null || person.trim() === '' ? null : person.trim() }),
       setInspector: (inspector) => set({ inspector }),
       setInspectorWidth: (inspectorWidth) => set({ inspectorWidth }),
       setResultWidth: (resultWidth) => set({ resultWidth }),
@@ -179,6 +183,7 @@ export const useUi = create<UiState>()(
       setToolsOpen: (open) => set(open ? { toolsOpen: true, sheetOpen: false } : { toolsOpen: false }),
       setNavOpen: (navOpen) => set({ navOpen }),
       setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+      setProfileMenu: (profileMenu) => set({ profileMenu }),
       setCanvasSystem: (canvasSystemId) => set((state) => (state.canvasSystemId === canvasSystemId ? {} : { canvasSystemId, canvasVariant: null, chosenEntry: null, chosenProcess: null })),
       setCanvasVariant: (canvasVariant) => set({ canvasVariant }),
       chooseEntry: (chosenEntry) => set({ chosenEntry }),
@@ -209,7 +214,7 @@ export const useUi = create<UiState>()(
         }),
       unpin: (id) => set((state) => ({ pinned: state.pinned.filter((p) => p.id !== id) })),
       unpinWhere: (test) => set((state) => ({ pinned: state.pinned.filter((p) => !test(p)) })),
-      toggleSection: (key) => set((state) => ({ collapsed: { ...state.collapsed, [key]: !state.collapsed[key] } })),
+      setSectionCollapsed: (key, collapsed) => set((state) => ({ collapsed: { ...state.collapsed, [key]: collapsed } })),
       toggleNavDatabase: (name) => set((state) => ({ navDatabases: { ...state.navDatabases, [name]: !state.navDatabases[name] } })),
       setFormulaValues: (shown) => set({ formulaValues: shown }),
       setScaledView: (scaledView) => set({ scaledView }),

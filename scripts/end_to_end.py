@@ -26,9 +26,9 @@ from fastmcp.client.transports import StdioTransport
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ecosemantic.cli.clients import installed_command  # noqa: E402
+from ecosemantic.conformance.background import fixture_bundle  # noqa: E402
+from ecosemantic.conformance.data import CODES, FIXTURE_DB  # noqa: E402
 from ecosemantic.mcp.server import ROSTER  # noqa: E402
-from tests.engine_fixture import fixture_bundle  # noqa: E402
-from tests.fixture_data import CODES, FIXTURE_DB  # noqa: E402
 
 TELEMETRY_OFF = {"ECOSEMANTIC_TELEMETRY": "off"}
 ACCENTED = "Cátodo de cobre — Chile (ruta pirometalúrgica), ñandú"
@@ -118,7 +118,7 @@ async def checks(
         await answer(client, "export_product_system", product_system_id=system, path=str(exported))
         await answer(client, "delete_product_system", product_system_id=system)
         back = await answer(client, "import_product_system", path=str(exported))
-        read = await answer(client, "get_product_system", product_system_id=system)
+        read = await answer(client, "get_product_system", product_system_id=system, detail="full")
         listed = await answer(client, "list_product_systems")
         names = [card["name"] for card in listed["value"]]
         method = (await answer(client, "search_methods", database=FIXTURE_DB, query="gwp"))[

@@ -26,13 +26,14 @@ from ecosemantic.tables.results import (
     write_impact,
     write_inventory,
 )
-from ecosemantic.view.api import json_object, structured
+from ecosemantic.view.api import structured
 from ecosemantic.view.handling import (
     ContextHandler,
     DownloadContent,
     created,
     download_name,
     for_caller,
+    json_object,
     sent,
     unchanged,
     uploaded,

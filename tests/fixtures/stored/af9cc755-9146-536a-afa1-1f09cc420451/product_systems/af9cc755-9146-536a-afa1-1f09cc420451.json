@@ -1,0 +1,141 @@
+{
+  "@type": "ProductSystem",
+  "@id": "af9cc755-9146-536a-afa1-1f09cc420451",
+  "description": "One cotton t-shirt, cradle to gate.",
+  "lastChange": "2026-12-09T20:41:13.809387+00:00",
+  "name": "cotton_tshirt",
+  "parameterSets": [
+    {
+      "description": "size S",
+      "isBaseline": false,
+      "name": "small",
+      "parameters": [
+        {
+          "name": "cotton_tshirt__fabric_mass",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "description": "size L",
+      "isBaseline": false,
+      "name": "large",
+      "parameters": [
+        {
+          "name": "cotton_tshirt__fabric_mass",
+          "value": 0.25
+        }
+      ]
+    }
+  ],
+  "processLinks": [
+    {
+      "exchange": {
+        "internalId": 2
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "1bba1036-fad4-593a-8e7f-57e7f0402455",
+        "flowType": "PRODUCT_FLOW",
+        "name": "cotton fabric"
+      },
+      "process": {
+        "@type": "Process",
+        "@id": "455917e7-5eb3-52ef-b3d3-aba613e471ec",
+        "name": "cotton t-shirt, assembled"
+      },
+      "provider": {
+        "@type": "Process",
+        "@id": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+        "name": "cotton fabric"
+      }
+    },
+    {
+      "exchange": {
+        "internalId": 2
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "a3310888-bd2b-51f7-afc2-d53bc65e2e5c",
+        "flowType": "PRODUCT_FLOW",
+        "name": "cotton yarn"
+      },
+      "process": {
+        "@type": "Process",
+        "@id": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+        "name": "cotton fabric"
+      },
+      "provider": {
+        "@type": "Process",
+        "@id": "74e8d39b-53c4-57e7-85ff-6cf827e375b2",
+        "name": "cotton yarn"
+      }
+    },
+    {
+      "exchange": {
+        "internalId": 6
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "8024da05-c469-5b57-8250-6f8af0f6e9ca",
+        "flowType": "PRODUCT_FLOW",
+        "name": "organic cotton yarn"
+      },
+      "process": {
+        "@type": "Process",
+        "@id": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+        "name": "cotton fabric"
+      },
+      "provider": {
+        "@type": "Process",
+        "@id": "a09cd23a-3846-51cf-99ae-ec74283af1e1",
+        "name": "organic cotton yarn"
+      }
+    }
+  ],
+  "processes": [
+    {
+      "@type": "Process",
+      "@id": "455917e7-5eb3-52ef-b3d3-aba613e471ec",
+      "name": "cotton t-shirt, assembled"
+    },
+    {
+      "@type": "Process",
+      "@id": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+      "name": "cotton fabric"
+    },
+    {
+      "@type": "Process",
+      "@id": "74e8d39b-53c4-57e7-85ff-6cf827e375b2",
+      "name": "cotton yarn"
+    },
+    {
+      "@type": "Process",
+      "@id": "a09cd23a-3846-51cf-99ae-ec74283af1e1",
+      "name": "organic cotton yarn"
+    }
+  ],
+  "refExchange": {
+    "internalId": 1
+  },
+  "refProcess": {
+    "@type": "Process",
+    "@id": "455917e7-5eb3-52ef-b3d3-aba613e471ec",
+    "name": "cotton t-shirt, assembled"
+  },
+  "tags": [
+    "ecosemantic:base=423c956a739892214dea9518f27670147b521f2a27eb0f300ffff938e502360c:3"
+  ],
+  "targetAmount": 1.0,
+  "targetFlowProperty": {
+    "@type": "FlowProperty",
+    "@id": "01846770-4cfe-4a25-8ad9-919d8d378345",
+    "name": "Number of items"
+  },
+  "targetUnit": {
+    "@type": "Unit",
+    "@id": "6dabe201-aaac-4509-92f0-d00c26cb72ab",
+    "name": "Item(s)"
+  },
+  "version": "01.00.000"
+}

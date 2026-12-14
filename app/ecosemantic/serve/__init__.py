@@ -29,6 +29,7 @@ from ecosemantic.bridge.relay import Relay
 from ecosemantic.bridge.start import BridgeStart, engine_version
 from ecosemantic.errors import Invalid, Unauthorised, Unavailable
 from ecosemantic.events import EventBus
+from ecosemantic.files import create_whole
 from ecosemantic.mcp.accounts import ACCOUNTS_PATH
 from ecosemantic.mcp.context import AccountStart, ServerContext, Start
 from ecosemantic.mcp.reach import BRIDGE_EXTENSION
@@ -188,18 +189,21 @@ def stop_route(systems_dir: Path, on_stop: Callable[[], None]) -> Route:
 
 
 def token_for(systems_dir: Path, wanted: bool) -> str | None:
-    """The workspace's token when the link carries one, minted on first use and kept at 0600."""
+    """The workspace's token when the link carries one, minted on first use and written whole for
+    its owner alone; `Unavailable` for a token file that holds no token, which would leave the page
+    ungated."""
     if not wanted:
         return None
     stored = systems_dir / "token"
-    try:
-        handle = os.open(stored, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError:
-        return stored.read_text(encoding="utf-8").strip()
     minted = secrets.token_urlsafe(24)
-    with os.fdopen(handle, "w", encoding="utf-8") as opened:
-        opened.write(minted)
-    return minted
+    if create_whole(stored, minted.encode("utf-8")):
+        return minted
+    held = stored.read_text(encoding="utf-8").strip()
+    if not held:
+        raise Unavailable(
+            f"{stored} holds no token", hint="delete it, and the next start mints a new one"
+        )
+    return held
 
 
 def routed_address() -> str:
@@ -271,11 +275,13 @@ def account_start(
     bridged_url: str | None,
     environ: Mapping[str, str],
     platform: str,
+    account: str | None = None,
 ) -> AccountStart:
-    """How this engine was started, the accounts screen its listener serves at the port bound, and
-    the bridge page's address where it is bridged. An engine carrying a token names no screen,
-    since the page's calls need the token no advice carries, and neither does one bound to an
-    address that is neither loopback nor every address, which a browser on its computer reaches
+    """How this engine was started, the accounts screen its listener serves at the port bound, the
+    bridge page's address where it is bridged, and the account page's address the bridge or the
+    platform serving the page names, without a trailing slash. An engine carrying a token names no
+    screen, since the page's calls need the token no advice carries, and neither does one bound to
+    an address that is neither loopback nor every address, which a browser on its computer reaches
     from no loopback peer."""
     start: Start
     if settings.tray:
@@ -290,7 +296,12 @@ def account_start(
         if token is None and looped
         else None
     )
-    return AccountStart(start=start, screen=screen, page=bridged_url)
+    return AccountStart(
+        start=start,
+        screen=screen,
+        page=bridged_url,
+        account=None if account is None else account.rstrip("/"),
+    )
 
 
 def _url_host(host: str) -> str:
@@ -308,17 +319,18 @@ def listener_for(
     bridged: Callable[[str, str], bool] | None = None,
     bridge: Callable[[], BridgeHealth] | None = None,
     on_stop: Callable[[], None] | None = None,
+    account: str | None = None,
 ) -> Listener:
     """Bind, mint the token, announce, and build the server, counting on the meter provider
     handed, and the view on that URL, with the handover routes and, over HTTP, the MCP endpoint
     mounted beside the view's routes. A bridge names the announced address, reports its tunnel at
-    the page's health and verifies the proof a bridged request carries; a stop callback mounts the
-    route that ends the server."""
+    the page's health and verifies the proof a bridged request carries, and its own address is the
+    account page the page links to; a stop callback mounts the route that ends the server."""
     sock = bind_or_yield(settings, systems_dir)
     token = token_for(systems_dir, settings.token)
     url = announce(settings, sock.getsockname()[1], token, os.environ, bridged=bridged_url)
     start = account_start(
-        settings, sock.getsockname()[1], token, bridged_url, os.environ, sys.platform
+        settings, sock.getsockname()[1], token, bridged_url, os.environ, sys.platform, account
     )
     bound = dataclasses.replace(context, view_url=url, accounts=start)
     server = build_server(bound, meter_provider=meter_provider)
@@ -460,6 +472,7 @@ async def run(
         bridged=None if bridge is None else bridge.check,
         bridge=bridge_report,
         on_stop=on_stop if settings.transport == "http" else None,
+        account=None if bridge is None else bridge.bridge_url,
     )
     print(f"view: {listener.url}", file=sys.stderr, flush=True)
     web = uvicorn.Server(

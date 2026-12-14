@@ -8,9 +8,9 @@ import duckdb
 import pytest
 
 from ecosemantic.backends.native.catalog import TABLES, Rows, Table, catalog_rows, write_catalog
+from ecosemantic.conformance.background import fixture_bundle
+from ecosemantic.conformance.data import FIXTURE_DB
 from ecosemantic.package.background import read_background
-from tests.engine_fixture import fixture_bundle
-from tests.fixture_data import FIXTURE_DB
 
 ROUNDED = 0.037399999999999996
 

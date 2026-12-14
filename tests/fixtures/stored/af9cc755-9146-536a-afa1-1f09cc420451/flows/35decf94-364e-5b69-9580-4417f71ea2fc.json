@@ -1,0 +1,25 @@
+{
+  "@type": "Flow",
+  "@id": "35decf94-364e-5b69-9580-4417f71ea2fc",
+  "category": "ecosemantic/cotton_tshirt",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "01846770-4cfe-4a25-8ad9-919d8d378345",
+        "name": "Number of items"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T20:41:13.808684+00:00",
+  "location": {
+    "@type": "Location",
+    "@id": "d88fc6ed-f21e-3464-935f-f76288b84103",
+    "name": "CH"
+  },
+  "name": "cotton t-shirt",
+  "version": "01.00.000"
+}

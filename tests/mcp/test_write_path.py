@@ -8,10 +8,10 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, GWP
 from ecosemantic.model.entities import method_id
 from ecosemantic.package.log import verify_chain
 from ecosemantic.ports.types import LogEntry
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, GWP
 
 GWP_ID = method_id(" > ".join(GWP))
 
@@ -118,7 +118,9 @@ async def test_parallel_writes_both_persist(full_server: FastMCP) -> None:
     async with Client(full_server) as client:
         system_id = await _build_widget(client)
         whole = (
-            await client.call_tool("get_product_system", {"product_system_id": system_id})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": system_id, "detail": "full"}
+            )
         ).structured_content["value"]
         widget = next(p for p in whole["processes"] if p["code"] == "widget")
         steel, elec = widget["exchanges"][1]["id"], widget["exchanges"][2]["id"]
@@ -135,7 +137,9 @@ async def test_parallel_writes_both_persist(full_server: FastMCP) -> None:
         seqs = sorted(r.structured_content["entry"]["seq"] for r in (first, second))
         assert seqs == [10, 11]
         stored = (
-            await client.call_tool("get_product_system", {"product_system_id": system_id})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": system_id, "detail": "full"}
+            )
         ).structured_content["value"]
         amounts = {e["id"]: e["amount"] for p in stored["processes"] for e in p["exchanges"]}
         assert amounts[steel] == 1.0 and amounts[elec] == 2.0
@@ -199,7 +203,9 @@ async def test_a_write_answer_carries_its_entity_once_and_the_reads_stay_bounded
                 "reference_product": "extra",
             },
         )
-        whole = await client.call_tool("get_product_system", {"product_system_id": system_id})
+        whole = await client.call_tool(
+            "get_product_system", {"product_system_id": system_id, "detail": "full"}
+        )
         log = await client.call_tool("get_product_system_log", {"product_system_id": system_id})
     answer = created.structured_content
     assert all(change["after"] is None for change in answer["entry"]["changes"])
@@ -223,7 +229,9 @@ async def test_a_log_entry_for_an_exchange_names_the_flow_and_its_process(
 ) -> None:
     async with Client(full_server) as client:
         system_id = await _build_widget(client)
-        whole = await client.call_tool("get_product_system", {"product_system_id": system_id})
+        whole = await client.call_tool(
+            "get_product_system", {"product_system_id": system_id, "detail": "full"}
+        )
         widget = next(
             p for p in whole.structured_content["value"]["processes"] if p["code"] == "widget"
         )

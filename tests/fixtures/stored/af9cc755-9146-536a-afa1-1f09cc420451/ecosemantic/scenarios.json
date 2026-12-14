@@ -1,0 +1,34 @@
+[
+ {
+  "name": "organic",
+  "description": "organic cotton, half the sewing electricity, less waste",
+  "overrides": [
+   {
+    "kind": "exchange",
+    "exchange_id": "f060bd51-abf7-50fe-8f3d-8b45a8810123",
+    "amount": null,
+    "multiplier": 0.5,
+    "input": null,
+    "name": null
+   },
+   {
+    "kind": "exchange",
+    "exchange_id": "0dca2616-3bca-5ed1-ab65-c5c70850088b",
+    "amount": null,
+    "multiplier": null,
+    "input": {
+     "kind": "background",
+     "database": "ecoinvent-3.11-cutoff",
+     "id": "10539bd3-2a95-58ee-be03-ad93e37d475f_afcf15ae-7b2a-5cdc-87de-6ecd1ae7fb0c"
+    },
+    "name": "organic cotton fibre"
+   },
+   {
+    "kind": "parameter",
+    "name": "waste_rate",
+    "value": 0.05
+   }
+  ],
+  "base_hash": "2d2be1ef9b3e7d0f2b12a6ce3fdebaba7f8008253ac9bf82fb85636875dcfd95"
+ }
+]

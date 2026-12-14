@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import uuid
 
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.model.entities import Exchange, Process, ProductSystem
 from ecosemantic.model.stages import stage_of, stage_order
-from tests.conftest import fixture_system
 
 
 def _restaged(system: ProductSystem, stages: dict[str, str | None]) -> ProductSystem:

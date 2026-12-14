@@ -1,0 +1,175 @@
+{
+  "@type": "Process",
+  "@id": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+  "category": "ecosemantic/cotton_tshirt",
+  "exchanges": [
+    {
+      "amount": 1.0,
+      "flow": {
+        "@type": "Flow",
+        "@id": "1bba1036-fad4-593a-8e7f-57e7f0402455",
+        "flowType": "PRODUCT_FLOW",
+        "name": "cotton fabric"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "internalId": 1,
+      "isInput": false,
+      "isQuantitativeReference": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+        "name": "kg"
+      }
+    },
+    {
+      "amount": 1.1,
+      "defaultProvider": {
+        "@type": "Process",
+        "@id": "74e8d39b-53c4-57e7-85ff-6cf827e375b2",
+        "name": "cotton yarn"
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "a3310888-bd2b-51f7-afc2-d53bc65e2e5c",
+        "flowType": "PRODUCT_FLOW",
+        "name": "cotton yarn"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "internalId": 2,
+      "isInput": true,
+      "uncertainty": {
+        "distributionType": "TRIANGLE_DISTRIBUTION",
+        "maximum": 1.2,
+        "minimum": 1.05,
+        "mode": 1.1
+      },
+      "unit": {
+        "@type": "Unit",
+        "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+        "name": "kg"
+      }
+    },
+    {
+      "amount": 2.0,
+      "defaultProvider": {
+        "@type": "Process",
+        "@id": "53105f9c-a17b-3aff-8804-80d5af4dd240",
+        "location": "CH",
+        "name": "medium-voltage electricity supply",
+        "processType": "UNIT_PROCESS"
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "fae3d96c-c660-513c-9700-d60d9583ce75",
+        "flowType": "PRODUCT_FLOW",
+        "name": "medium-voltage electricity"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "f6811440-ee37-11de-8a39-0800200c9a66",
+        "name": "Energy"
+      },
+      "internalId": 3,
+      "isInput": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "86ad2244-1f0e-4912-af53-7865283103e4",
+        "name": "kWh"
+      }
+    },
+    {
+      "amount": 50.0,
+      "defaultProvider": {
+        "@type": "Process",
+        "@id": "8ee2a43d-7a33-3555-8090-b6caf54ed51c",
+        "location": "CH",
+        "name": "tap water supply",
+        "processType": "UNIT_PROCESS"
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "2554429f-e5f7-5d86-b3c9-3a5d367d5f80",
+        "flowType": "PRODUCT_FLOW",
+        "name": "tap water"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "internalId": 4,
+      "isInput": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+        "name": "kg"
+      }
+    },
+    {
+      "amount": 0.02,
+      "flow": {
+        "@type": "Flow",
+        "@id": "c1bc38df-6279-5b53-8fe2-4c0f480aff48",
+        "flowType": "ELEMENTARY_FLOW",
+        "name": "Water, river"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-22da-a746-0800200c9a66",
+        "name": "Volume"
+      },
+      "internalId": 5,
+      "isInput": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "1c3a9695-398d-4b1f-b07e-a8715b610f70",
+        "name": "m3"
+      }
+    },
+    {
+      "amount": 0.0,
+      "amountFormula": "1.1 * cotton_tshirt__organic_share",
+      "defaultProvider": {
+        "@type": "Process",
+        "@id": "a09cd23a-3846-51cf-99ae-ec74283af1e1",
+        "name": "organic cotton yarn"
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "8024da05-c469-5b57-8250-6f8af0f6e9ca",
+        "flowType": "PRODUCT_FLOW",
+        "name": "organic cotton yarn"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "internalId": 6,
+      "isInput": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+        "name": "kg"
+      }
+    }
+  ],
+  "lastChange": "2026-12-09T19:07:49.607093+00:00",
+  "lastInternalId": 6,
+  "location": {
+    "@type": "Location",
+    "@id": "d88fc6ed-f21e-3464-935f-f76288b84103",
+    "name": "CH"
+  },
+  "name": "cotton fabric",
+  "processType": "UNIT_PROCESS",
+  "version": "01.00.000"
+}

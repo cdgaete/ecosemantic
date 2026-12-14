@@ -3,7 +3,7 @@ import { useCancelRun, useRun, useSystem } from '@/api/queries'
 import { useSystemStream } from '@/api/stream'
 import type { Drawn, Method, MonteCarloResult, ProductSystem, Run, Scope, Stopped } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { backwardsTreatmentNote, categoryLabel, creditLoopNote, formatAmount, methodById, shortHash, formatAgo } from '@/lib/format'
+import { backwardsTreatmentNote, categoryLabel, creditLoopNote, formatAmount, methodById, shortHash } from '@/lib/format'
 import { movedSince } from '@/lib/hashes'
 import { paths, useGo } from '@/lib/paths'
 import { AppLink } from '@/lib/router'
@@ -11,6 +11,7 @@ import { RequestAction } from '@/requests/RequestAction'
 import { EditorHeader } from '@/window/EditorHeader'
 import { FieldGrid, PENDING } from '@/window/FieldGrid'
 import { Section } from '@/window/Section'
+import { When } from '@/window/When'
 import { useEditorTab } from '@/window/useEditorTab'
 import { SimulationResults } from './SimulationResults'
 
@@ -68,10 +69,6 @@ function ran(result: MonteCarloResult, methods: Method[]): string {
 
 function named(ids: string[], methods: Method[]): string {
   return ids.map((id) => categoryLabel(methodById(methods, id))).join(', ')
-}
-
-function When({ instant }: { instant: string }) {
-  return <span title={instant}>{formatAgo(instant)}</span>
 }
 
 export function SimulationEditor() {

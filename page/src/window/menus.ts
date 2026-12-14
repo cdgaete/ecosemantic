@@ -29,6 +29,7 @@ export interface MenuContext {
   openNavigation: () => void
   importFile: (format: Format) => void
   downloadResult: (kind: ResultKind) => void
+  pinResult: () => void
   inspector: InspectorMode
   inspectorShown: boolean
   openInspector: () => void
@@ -50,6 +51,8 @@ export function menus(context: MenuContext): Menu[] {
       label: 'File',
       items: [
         { key: 'all-systems', label: 'All product systems', to: paths.home() },
+        { key: 'reports', label: 'Reports', to: paths.reports() },
+        { key: 'brand', label: 'Brand…', to: paths.brand() },
         { key: 'open', label: 'Open product system…', run: context.openNavigation },
         {
           key: 'export',
@@ -78,6 +81,7 @@ export function menus(context: MenuContext): Menu[] {
         { key: 'impact', label: 'Impact result…', disabled: none, to: paths.results(system, 'setup', '') },
         { key: 'simulation', label: 'Monte Carlo simulation…', disabled: none, to: paths.results(system, 'setup', '?kind=simulation') },
         { key: 'results', label: 'All results', disabled: none, to: paths.resultList(system) },
+        { key: 'pin-result', label: 'Pin result to report…', disabled: none || !context.resultOpen, run: context.pinResult },
         {
           key: 'download',
           label: 'Download result as files',

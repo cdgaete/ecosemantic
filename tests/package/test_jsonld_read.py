@@ -7,22 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from ecosemantic.errors import Invalid, NotFound
-from ecosemantic.model.canonical import content_hash
-from ecosemantic.model.entities import ProductSystem, Uncertainty
-from ecosemantic.model.refs import BackgroundRef
-from ecosemantic.package.jsonld import read_jsonld, write_jsonld
-from ecosemantic.package.log import diff_product_systems
-from ecosemantic.package.sidecar import (
-    ActivityRecord,
-    Identities,
-    ProjectRecord,
-    Sidecar,
-    read_sidecar,
-    write_sidecar,
-)
-from ecosemantic.ports.resolver import BackgroundInfo
-from tests.conftest import (
+from ecosemantic.conformance.dict_resolver import DictResolver
+from ecosemantic.conformance.systems import (
     BACKGROUNDS,
     CO2,
     ELEC_CH,
@@ -31,7 +17,21 @@ from tests.conftest import (
     label_system,
     tshirt_labelled,
 )
-from tests.dict_resolver import DictResolver
+from ecosemantic.errors import Invalid, NotFound
+from ecosemantic.model.canonical import content_hash
+from ecosemantic.model.entities import ProductSystem, Uncertainty
+from ecosemantic.model.refs import BackgroundRef
+from ecosemantic.package.jsonld import read_jsonld, write_jsonld
+from ecosemantic.package.log import diff_product_systems
+from ecosemantic.package.sidecar import (
+    ActivityRecord,
+    ProjectRecord,
+    Sidecar,
+    read_sidecar,
+    write_sidecar,
+)
+from ecosemantic.ports.records import Identities
+from ecosemantic.ports.resolver import BackgroundInfo
 from tests.package.test_jsonld_write import bounded
 
 

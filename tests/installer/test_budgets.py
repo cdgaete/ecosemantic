@@ -27,6 +27,9 @@ from ecosemantic.backends.native.store import (
     build_dir,
     served_build,
 )
+from ecosemantic.conformance.background import fixture_bundle
+from ecosemantic.conformance.data import FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.databases.bafu import profile as bafu_profile
 from ecosemantic.databases.ecoinvent import profile as ecoinvent_profile
 from ecosemantic.databases.uslci import profile as uslci_profile
@@ -39,9 +42,6 @@ from ecosemantic.ports.types import checked_agent
 from ecosemantic.serve import STOP_NONCE_FILE, YIELD_NONCE_FILE, nonce_path, token_for
 from ecosemantic.view.installs import upload_path
 from scripts.payload import longest_path
-from tests.conftest import fixture_system
-from tests.engine_fixture import fixture_bundle
-from tests.fixture_data import FIXTURE_DB
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 BUDGETS = json.loads((REPOSITORY / "installer" / "budgets.json").read_text(encoding="utf-8"))

@@ -5,10 +5,16 @@ import { AccountsScreen } from '@/accounts/AccountsScreen'
 import { rememberToken } from '@/api/client'
 import { useHeldStream } from '@/api/stream'
 import { DatabasesEditor } from '@/editors/databases/DatabasesEditor'
+import { BrandPage } from '@/editors/brand/BrandPage'
 import { DatasetPeek } from '@/editors/explorer/DatasetPeek'
 import { ExplorerEditor } from '@/editors/explorer/ExplorerEditor'
 import { NoEditor } from '@/editors/NoEditor'
 import { ProcessEditor } from '@/editors/process/ProcessEditor'
+import { ReportHistory } from '@/editors/reports/ReportHistory'
+import { ReportEditor } from '@/editors/reports/ReportEditor'
+import { ReportReading } from '@/editors/reports/ReportReading'
+import { ReportVersion } from '@/editors/reports/ReportVersion'
+import { ReportsList } from '@/editors/reports/ReportsList'
 import { ResultsEditor } from '@/editors/results/ResultsEditor'
 import { SimulationEditor } from '@/editors/simulation/SimulationEditor'
 import { SystemEditor, VersionEditor } from '@/editors/system/SystemEditor'
@@ -43,6 +49,12 @@ export function Screens() {
           <Route path="systems/:id/datasets/:database/*" element={<DatasetPeek />} />
           <Route path="databases" element={<DatabasesEditor />} />
           <Route path="databases/:name/*" element={<ExplorerEditor />} />
+          <Route path="brand" element={<BrandPage />} />
+          <Route path="reports" element={<ReportsList />} />
+          <Route path="reports/:id/history" element={<ReportHistory />} />
+          <Route path="reports/:id/versions/:seq" element={<ReportVersion />} />
+          <Route path="reports/:id/edit" element={<ReportEditor />} />
+          <Route path="reports/:id" element={<ReportReading />} />
           <Route path="systems/:id/simulations/:runId" element={<SimulationEditor />} />
           <Route path="systems/:id/*" element={<SystemEditor />} />
           <Route path="*" element={<NoEditor />} />

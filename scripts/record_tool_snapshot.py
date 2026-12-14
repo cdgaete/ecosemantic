@@ -10,9 +10,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from ecosemantic.conformance.background import install_fixtures
 from ecosemantic.local import build_context
 from ecosemantic.mcp.server import build_server
-from tests.engine_fixture import install_fixtures
 from tests.tool_snapshot import snapshot
 
 RECORDED = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "tools.json"

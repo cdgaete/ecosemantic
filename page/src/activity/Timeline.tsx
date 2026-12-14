@@ -4,15 +4,15 @@ import { useEffect, useRef } from 'react'
 import { openTrailQuery, useAgents, useLog } from '@/api/queries'
 import type { Call } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { formatAgo } from '@/lib/format'
+import { formatAgo, said } from '@/lib/format'
 import { paths, useGo } from '@/lib/paths'
 import { cn } from '@/lib/utils'
 import { useRequestDialog } from '@/requests/useRequestDialog'
 import { useUi } from '@/store/ui'
 import { useInspectorShown, openInspector } from '@/window/inspector'
 import { useWidth } from '@/window/useWidth'
-import { actorOf, colourOfEntry, quietSince } from './agents'
-import { digestOf, digestPhrases, said } from './digest'
+import { actorOf, clientTitle, colourOfEntry, quietSince } from './agents'
+import { digestOf, digestPhrases } from './digest'
 import { folded, foldedLine, type Folded } from './fold'
 import { Message } from './Message'
 import { timelineFits } from './timeline'
@@ -45,8 +45,8 @@ function AgentCard({ work }: { work: AtWork }) {
   const earlier = parts.slice(0, -3).reduce((count, part) => count + callsOf(part), 0)
   return (
     <li className="min-w-0 rounded-md border border-dashed border-chart-5 bg-background px-2 py-1.5">
-      <p className="text-xs font-medium [overflow-wrap:anywhere]">
-        {work.agent} ·{' '}
+      <p className="text-xs font-medium [overflow-wrap:anywhere]" title={clientTitle(work.agent, work.lastCallAt)}>
+        client {work.agent} ·{' '}
         {quiet ? (
           <>
             last active{' '}

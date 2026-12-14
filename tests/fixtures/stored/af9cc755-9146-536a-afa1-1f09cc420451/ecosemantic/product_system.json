@@ -1,0 +1,36 @@
+{
+ "id": "af9cc755-9146-536a-afa1-1f09cc420451",
+ "name": "cotton_tshirt",
+ "description": "One cotton t-shirt, cradle to gate.",
+ "notes": "Fixture.",
+ "database": {
+  "name": "ecoinvent-3.11-cutoff",
+  "elementary_flows": "ecoinvent-3.11-biosphere",
+  "scheme": "ecoinvent",
+  "version": "3.11",
+  "system_model": "cutoff",
+  "fingerprint": null,
+  "revision": null
+ },
+ "hash": "423c956a739892214dea9518f27670147b521f2a27eb0f300ffff938e502360c",
+ "protected": false,
+ "format": 1,
+ "processes": [
+  {
+   "id": "455917e7-5eb3-52ef-b3d3-aba613e471ec",
+   "code": "tshirt"
+  },
+  {
+   "id": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+   "code": "fabric"
+  },
+  {
+   "id": "74e8d39b-53c4-57e7-85ff-6cf827e375b2",
+   "code": "yarn"
+  },
+  {
+   "id": "a09cd23a-3846-51cf-99ae-ec74283af1e1",
+   "code": "organic_yarn"
+  }
+ ]
+}

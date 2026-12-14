@@ -59,6 +59,7 @@ known-third-party = ["mcp"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S104", "S106", "S310", "S314", "S603", "ANN"]
+"app/ecosemantic/conformance/**" = ["S101", "S104", "S106", "S310", "S314", "S603", "ANN"]
 "scripts/**" = ["S101", "S603"]
 "scripts/payload.py" = ["S310"]
 "app/ecosemantic/settings/handover.py" = ["S104", "S310"]

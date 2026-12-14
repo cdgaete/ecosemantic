@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "97eb61b8-aa41-5de4-8d15-f1415f03a146",
+  "category": "Elementary flows/air",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "ELEMENTARY_FLOW",
+  "lastChange": "2026-12-09T19:07:49.607193+00:00",
+  "name": "Methane, fossil",
+  "version": "01.00.000"
+}

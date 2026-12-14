@@ -23,6 +23,7 @@ from ecosemantic.model.entities import (
     ExchangeOverride,
     Override,
     Parameter,
+    ParameterPatch,
     ProductSystem,
     Scenario,
 )
@@ -65,7 +66,7 @@ async def get_parameters(
 async def set_parameters(
     context: ServerContext,
     product_system_id: str,
-    parameters: list[Parameter] | None = None,
+    parameters: list[ParameterPatch] | None = None,
     cases: list[Case] | None = None,
     delete_parameters: list[str] | None = None,
     delete_cases: list[str] | None = None,
@@ -158,11 +159,15 @@ def register(server: FastMCP) -> None:
         name="set_parameters",
         annotations=WRITE,
         description=(
-            "Write the parameter space in one call: parameters replaced whole by name, one "
-            "of value or formula each; cases replaced whole by name, each a set of values "
-            "over literal parameters; and names to delete. A literal parameter takes an "
-            "uncertainty of the kinds an exchange takes, centred on its value within a "
-            "relative 1e-9; a formula parameter takes none, its spread following from what "
+            "Write the parameter space in one call: a parameter replaces the one of its name "
+            'in the fields it gives and keeps what it omits, so {"name": "elec", '
+            '"value": 0.353} changes the value alone, a new value carries the existing '
+            'distribution onto it, "" clears a text and null clears a distribution; a new '
+            "parameter states one of value or formula, and both together are refused. Cases "
+            "are replaced whole by name, each a set of values over literal parameters; and "
+            "names to delete go in delete_parameters and delete_cases. A literal parameter "
+            "takes an uncertainty of the kinds an exchange takes, centred on its value within "
+            "a relative 1e-9; a formula parameter takes none, its spread following from what "
             "it reads. Refused: a distribution on an exchange whose formula reads an "
             "uncertain parameter, a distribution on a parameter an uncertain exchange reads, "
             "and a case value the parameter's distribution cannot follow. A parameter a "

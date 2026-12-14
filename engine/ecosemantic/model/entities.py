@@ -28,6 +28,15 @@ NAME_RE = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 CODE_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 METADATA_KEYS = ("life_cycle_stage", "hierarchy_level", "supply_chain_tier")
 
+
+def named(value: str, what: str) -> str:
+    """A value a record holds as a name, refused for one that does not match `NAME_RE`. `what`
+    names the field, so a caller reads which name is wrong and what a name takes."""
+    if not NAME_RE.match(value):
+        raise ValueError(f"{what} must match {NAME_RE.pattern}")
+    return value
+
+
 ExchangeType = Literal["production", "product", "elementary"]
 UncertaintyType = Literal["lognormal", "normal", "uniform", "triangular"]
 Scope = Literal["full", "biosphere_only"]
@@ -228,6 +237,11 @@ class Process(BaseModel):
         return any(e.type == "production" and e.amount == 0 for e in self.exchanges)
 
 
+def _parameter_name(value: str) -> str:
+    """The parameter name as given; refused for one that is no name."""
+    return named(value, "parameter name")
+
+
 class Parameter(BaseModel):
     """A named product system value, literal or derived by formula."""
 
@@ -241,9 +255,7 @@ class Parameter(BaseModel):
     @field_validator("name")
     @classmethod
     def _check_name(cls, value: str) -> str:
-        if not NAME_RE.match(value):
-            raise ValueError(f"parameter name must match {NAME_RE.pattern}")
-        return value
+        return _parameter_name(value)
 
     @model_validator(mode="after")
     def _value_xor_formula(self) -> Parameter:
@@ -253,6 +265,29 @@ class Parameter(BaseModel):
             raise ValueError(
                 "a formula parameter takes no distribution: its spread follows from what it reads"
             )
+        return self
+
+
+class ParameterPatch(BaseModel):
+    """A change to a parameter: the fields it gives replace them, and each field it omits keeps
+    what the parameter holds."""
+
+    name: str
+    value: float | None = None
+    formula: str | None = None
+    unit: str | None = None
+    description: str | None = None
+    uncertainty: Uncertainty | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _check_name(cls, value: str) -> str:
+        return _parameter_name(value)
+
+    @model_validator(mode="after")
+    def _value_or_formula(self) -> ParameterPatch:
+        if self.value is not None and self.formula is not None:
+            raise ValueError("provide at most one of value or formula")
         return self
 
 
@@ -478,6 +513,7 @@ class ProductSystem(BaseModel):
     cases: list[Case] = Field(default_factory=list)
     scenarios: list[Scenario] = Field(default_factory=list)
     reference_process: str | None = None
+    protected: bool = False
     hash: str | None = None
 
     @model_validator(mode="after")

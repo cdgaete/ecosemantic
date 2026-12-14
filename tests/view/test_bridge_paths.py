@@ -37,7 +37,7 @@ def client(request: pytest.FixtureRequest, store: ServerContext) -> Iterator[Tes
 
 
 @pytest.mark.parametrize("effect", ["read", "write"])
-@pytest.mark.parametrize("tool", ["export_product_system", "export_tables"])
+@pytest.mark.parametrize("tool", ["export_product_system", "export_tables", "export_report"])
 async def test_the_page_reruns_no_call_that_names_a_path(
     client: TestClient,
     store: ServerContext,

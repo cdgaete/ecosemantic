@@ -62,8 +62,10 @@ describe('stream', () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ['parameters', 's1'] })
   })
 
-  it("writes a run event into that run's read and refreshes the list", async () => {
+  it("writes a run event into that run's read, patches the cached list and refreshes the list", async () => {
     const client = new QueryClient()
+    const initial = { ...run.value, status: 'running', open: true, result: null, progress: { iterations: 9, worst_rel_se: 0.3 } }
+    client.setQueryData(keys.runs('s1'), { value: [initial], hint: null, view_url: null })
     const spy = vi.spyOn(client, 'invalidateQueries')
     render(
       <QueryClientProvider client={client}>
@@ -71,9 +73,10 @@ describe('stream', () => {
       </QueryClientProvider>,
     )
     const source = FakeSource.instances[0]
-    const moving = { ...run.value, status: 'running', open: true, result: null, progress: { iterations: 9, worst_rel_se: 0.3 } }
+    const moving = { ...initial, progress: { iterations: 60, worst_rel_se: 0.12 } }
     act(() => source.emit('run', { kind: 'run', product_system_id: 's1', entry: null, request: null, run: moving }))
     expect(client.getQueryData(keys.run(moving.id))).toEqual({ value: moving, hint: null, view_url: null })
+    expect(client.getQueryData(keys.runs('s1'))).toEqual({ value: [moving], hint: null, view_url: null })
     await act(() => new Promise(requestAnimationFrame))
     expect(spy).toHaveBeenCalledWith({ queryKey: keys.runs('s1') })
   })

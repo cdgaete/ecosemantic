@@ -3,8 +3,9 @@ import { ApiError } from '@/api/client'
 import { useReturnPackage, useReturnTables } from '@/api/queries'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { useUi } from '@/store/ui'
 import type { Format } from './menus'
+import { ProfileLink } from './Profile'
+import { useIdentity } from './identity'
 
 const TITLE: Record<Format, string> = { tables: 'Import tables', openlca: 'Import an openLCA package' }
 const CARRIES: Record<Format, string> = {
@@ -16,9 +17,7 @@ const CARRIES: Record<Format, string> = {
 type Refusal = Record<string, string | number | null>
 
 export function ImportDialog({ systemId, format, onClose }: { systemId: string; format: Format; onClose: () => void }) {
-  const person = useUi((s) => s.person)
-  const setPerson = useUi((s) => s.setPerson)
-  const [actor, setActor] = useState(person ?? '')
+  const { actor, unnamed } = useIdentity()
   const [file, setFile] = useState<File | null>(null)
   const [atEntry, setAtEntry] = useState('')
   const tables = useReturnTables(systemId)
@@ -31,12 +30,6 @@ export function ImportDialog({ systemId, format, onClose }: { systemId: string; 
       <DialogContent>
         <DialogTitle>{TITLE[format]}</DialogTitle>
         <p className="text-xs text-muted-foreground">{CARRIES[format]}</p>
-        {person ? null : (
-          <label className="flex flex-col gap-1 text-xs">
-            Your name
-            <input className="rounded-sm border bg-background px-1.5 py-1" value={actor} onChange={(e) => setActor(e.target.value)} />
-          </label>
-        )}
         <label className="flex flex-col gap-1 text-xs">
           File
           <input type="file" accept=".zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -74,22 +67,30 @@ export function ImportDialog({ systemId, format, onClose }: { systemId: string; 
         ) : null}
         {sent.data && 'message' in sent.data ? <p className="text-xs text-muted-foreground">{sent.data.message}</p> : null}
         {sent.data && 'seq' in sent.data ? <p className="text-xs text-success">Imported as entry #{sent.data.seq}</p> : null}
-        <div className="flex justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={onClose}>
-            Close
-          </Button>
-          <Button
-            size="sm"
-            disabled={file === null || actor === '' || sent.isPending}
-            onClick={() => {
-              if (file === null) return
-              if (!person) setPerson(actor)
-              if (format === 'openlca') openlca.mutate({ file, actor, atEntry })
-              else tables.mutate({ file, actor })
-            }}
-          >
-            Import
-          </Button>
+        <div className="flex items-center justify-between gap-2">
+          {unnamed ? (
+            <p className="min-w-0 text-xs text-muted-foreground">
+              Add your name in <ProfileLink onOpen={onClose} /> to import.
+            </p>
+          ) : (
+            <span />
+          )}
+          <div className="flex shrink-0 gap-2">
+            <Button size="sm" variant="outline" onClick={onClose}>
+              Close
+            </Button>
+            <Button
+              size="sm"
+              disabled={file === null || unnamed || sent.isPending}
+              onClick={() => {
+                if (file === null) return
+                if (format === 'openlca') openlca.mutate({ file, actor, atEntry })
+                else tables.mutate({ file, actor })
+              }}
+            >
+              Import
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

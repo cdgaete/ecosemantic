@@ -1,0 +1,21 @@
+{
+  "hint": null,
+  "value": [
+    {
+      "block_count": 0,
+      "groups": [],
+      "id": "29f6a2b4-f00d-4ef0-a5dd-48cc161f0b1b",
+      "moved": [],
+      "seq": 2,
+      "sources": [],
+      "title": "Retired study",
+      "updated_at": "2026-12-14T06:40:14.177813Z",
+      "updated_by": {
+        "id": null,
+        "kind": "person",
+        "name": "Carlos"
+      }
+    }
+  ],
+  "view_url": null
+}

@@ -18,3 +18,10 @@ are those of the International Standard Industrial Classification of All
 Economic Activities, Revision 4, published by the United Nations Statistics
 Division at
 https://unstats.un.org/unsd/classifications/Econ/Download/In%20Text/ISIC_Rev_4_english_structure.Txt
+
+The fonts the looks carry in ecosemantic/tables/typesetting/looks/ inside
+ecosemantic-core are under the SIL Open Font License 1.1. Lato, Copyright (c)
+2010-2011 Lukasz Dziedzic, comes from http://www.latofonts.com; Liberation
+Fonts, digitized data copyright (c) 2010 Google Corporation and Copyright (c)
+2012 Red Hat, Inc., come from https://github.com/liberationfonts. The licence of
+each family is the copyright file of its Debian package, beside its fonts.

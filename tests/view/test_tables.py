@@ -16,13 +16,13 @@ from starlette.testclient import TestClient
 
 from ecosemantic.cli import main
 from ecosemantic.compute.edits import set_parameter_space
+from ecosemantic.conformance.data import CODES, GWP
+from ecosemantic.conformance.systems import frame_system
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import Method, Parameter, ProductSystem, method_id
 from ecosemantic.tables.folder import folder_name
 from ecosemantic.view.app import build_view
-from tests.conftest import frame_system
-from tests.fixture_data import CODES, GWP
 from tests.memory_background import MemoryInventory
 
 GWP_ID = method_id(" > ".join(GWP))
@@ -187,7 +187,7 @@ def test_each_run_folder_names_a_positive_input_to_a_treatment(
     treating = dataclasses.replace(context, inventory=MemoryInventory({CODES["steel"]}))
     view = build_view(treating, build_server(treating), static=Path("/nonexistent-static"))
     base = f"/api/product-systems/{fixture_system_stored.id}"
-    named = ["frame · steel at 2.4", "widget · steel at 0.5"]
+    named = ["widget · steel at 0.5", "frame · steel at 2.4"]
     with TestClient(view) as client:
         for table, body in (
             ("impact", {"method_id": GWP_ID}),

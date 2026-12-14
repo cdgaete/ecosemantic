@@ -1,6 +1,6 @@
 import { Command } from 'cmdk'
 import { useLocation } from 'react-router-dom'
-import { useDatabases, useSystem, useSystems } from '@/api/queries'
+import { useDatabases, useReports, useSystem, useSystems } from '@/api/queries'
 import { places } from '@/editors/explorer/sections'
 import { beginsAWord } from '@/lib/matching'
 import { distinguishingId, sharedNames } from '@/lib/names'
@@ -31,6 +31,7 @@ export function Palette({ menus, go }: { menus: Menu[]; go: (path: string) => vo
   const systemId = useUi((s) => s.canvasSystemId)
   const systems = useSystems()
   const databases = useDatabases()
+  const reports = useReports()
   const system = useSystem(systemId ?? '', systemId !== null)
   const listed = systems.data?.value ?? []
   const shared = sharedNames(listed)
@@ -83,6 +84,13 @@ export function Palette({ menus, go }: { menus: Menu[]; go: (path: string) => vo
               </Command.Item>
             )
           })}
+        </Command.Group>
+        <Command.Group heading="Reports" className={GROUP}>
+          {(reports.data?.value ?? []).map((report) => (
+            <Command.Item key={report.id} value={`report ${report.id}`} keywords={[report.title]} className={ITEM} onSelect={() => run(() => go(paths.report(report.id)))}>
+              <span className="min-w-0 break-words">{report.title}</span>
+            </Command.Item>
+          ))}
         </Command.Group>
         <Command.Group heading="Databases" className={GROUP}>
           {(databases.data?.value ?? []).flatMap((database) => [

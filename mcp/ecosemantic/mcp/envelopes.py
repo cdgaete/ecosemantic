@@ -7,7 +7,7 @@ import inspect
 import json
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
@@ -15,9 +15,10 @@ from fastmcp.exceptions import ValidationError as ArgumentsInvalid
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools.base import Tool, ToolResult
 from mcp.types import CallToolRequestParams
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from ecosemantic.compute.consequences import Consequences
+from ecosemantic.compute.reports import HydratedReport, NarrativeCheck
 from ecosemantic.errors import (
     EcoSemanticError,
     ErrorEnvelope,
@@ -33,9 +34,17 @@ from ecosemantic.errors import (
 )
 from ecosemantic.mcp.calls import calling, note
 from ecosemantic.model.summary import Summarising, Summary, listed
+from ecosemantic.ports.reports import ReportBlock, ReportFormat, ReportLogEntry
 from ecosemantic.ports.types import LogEntry, Page
 
 T = TypeVar("T")
+CompactKind = Literal["compact"]
+
+
+def object_schema(answer: Any) -> dict[str, Any]:
+    """The output schema of a tool answering `answer`, whose every shape is an object: the shapes
+    discriminated by their kind, under the object type MCP requires of an output schema."""
+    return {"type": "object", **TypeAdapter(answer).json_schema(mode="serialization")}
 
 
 class Listing(BaseModel, Generic[T]):
@@ -68,6 +77,14 @@ class Answer(BaseModel, Generic[T]):
         return None
 
 
+class ReportAnswer(Answer[HydratedReport]):
+    """One report, with the page it is read at, its history and its PDF download, each when a view
+    is served."""
+
+    history_url: str | None = None
+    pdf_url: str | None = None
+
+
 class Written(BaseModel, Generic[T]):
     """A write's answer: the entity as stored, the entry, what the write left stale, the open
     requests, the link, a hint."""
@@ -85,6 +102,34 @@ class WrittenPath(BaseModel):
 
     path: str
     hash: str
+
+
+class ReportWritten(BaseModel, Generic[T]):
+    """A report write's answer: the report or the block as stored, the log entry the write
+    appended to the report's log, its page, and a hint when the caller should do something next."""
+
+    value: T
+    logged: ReportLogEntry
+    view_url: str | None = None
+    hint: str | None = None
+
+
+class WrittenReport(BaseModel):
+    """A report written outside the store: the path it landed at, the format it was written in and
+    the seq of the report it holds."""
+
+    path: str
+    format: ReportFormat
+    seq: int
+
+
+class PlacedBlock(BaseModel):
+    """A block as a write placed it: the group that holds it, the block, and the check a narrative
+    block's prose answered when it was written; no check for a block of another kind."""
+
+    group_id: str
+    block: ReportBlock
+    check: NarrativeCheck | None
 
 
 def written(

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import { useLocation } from 'react-router-dom'
 import { useLayout, usePlaceCards, useReleaseCards, useSystemAs } from '@/api/queries'
 import type { Arrangement, ContributionResult, LogEntry, ProductSystem } from '@/api/types'
+import type { Band } from '@/editors/results/useBand'
 import { paths, processOfPath, useGo } from '@/lib/paths'
 import { useUi } from '@/store/ui'
 import { ISLAND_GAP, useClearance, type Clearance } from '@/window/clearance'
@@ -33,6 +34,7 @@ interface GraphProps {
   outlines?: Outlines
   owns?: Map<string, OwnShown>
   split?: ContributionResult
+  band?: Band | null
   calculate?: ReactNode
 }
 
@@ -54,7 +56,7 @@ function titleBox(frame: HTMLElement | null, code: string): DOMRect | null {
   return box !== undefined && box.width > 0 && box.height > 0 ? box : null
 }
 
-function Graph({ system, latest, outlines, owns, split, calculate }: GraphProps) {
+function Graph({ system, latest, outlines, owns, split, band, calculate }: GraphProps) {
   const flow = useReactFlow<GraphNode>()
   const theme = useUi((s) => s.theme)
   const chooseProcess = useUi((s) => s.chooseProcess)
@@ -408,6 +410,7 @@ function Graph({ system, latest, outlines, owns, split, calculate }: GraphProps)
       <InSlot name="tools">
         <CanvasToolbar
           system={system}
+          band={narrow ? undefined : band}
           calculate={narrow ? undefined : calculate}
           grip={narrow ? undefined : <ToolsGrip />}
           notes={notes}

@@ -8,6 +8,9 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
+from ecosemantic.conformance.background import looped_background
+from ecosemantic.conformance.data import CODES, FIXTURE_DB, LOOP_CODES, LOOP_DB, LOOP_GWP
+from ecosemantic.conformance.systems import fixture_system, split_system
 from ecosemantic.engine.background import Background, Exchanges, Factors, Rows
 from ecosemantic.engine.calculation import Calculation
 from ecosemantic.engine.montecarlo import (
@@ -40,10 +43,8 @@ from ecosemantic.model.entities import (
     method_id,
 )
 from ecosemantic.model.refs import BackgroundRef, DemandItem, ForegroundRef
-from tests.conftest import fixture_system, needs_pardiso, split_system
+from tests.conftest import needs_pardiso
 from tests.engine.conftest import GWP_METHOD, SMALL, SMALL_GWP, WATER_METHOD, WIDGET
-from tests.engine_fixture import looped_background
-from tests.fixture_data import CODES, FIXTURE_DB, LOOP_CODES, LOOP_DB, LOOP_GWP
 
 LOOP_METHOD = Method(
     id=method_id(" > ".join(LOOP_GWP)),

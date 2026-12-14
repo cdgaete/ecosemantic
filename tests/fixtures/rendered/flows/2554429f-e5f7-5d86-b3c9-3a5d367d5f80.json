@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "2554429f-e5f7-5d86-b3c9-3a5d367d5f80",
+  "category": "ecoinvent-3.11-cutoff/products",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T19:07:49.606992+00:00",
+  "name": "tap water",
+  "version": "01.00.000"
+}

@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
-from ecosemantic.errors import NotSupported
+from ecosemantic.errors import Conflict, Invalid, NotSupported
 from ecosemantic.mcp.accounts import ARRIVAL
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.reach import reach
@@ -15,6 +16,7 @@ OPERATOR_INSTALLS = "the host's operator installs databases"
 OPERATOR_ACCOUNTS = "the host's operator enters database accounts"
 DOWNLOAD_PACKAGE = "download the openLCA package from the product system's page"
 DOWNLOAD_TABLES = "download the tables from the product system's page"
+DOWNLOAD_REPORT = "download the report from its page"
 RETURN_TABLES = "return the edited tables on the product system's page"
 IMPORT_THERE = "import it on the computer where EcoSemantic runs"
 UPLOAD_ZIP = "upload the zip on the page's Databases editor"
@@ -34,8 +36,22 @@ HOST_PATHS: Mapping[str, HostPath] = {
     "import_product_system": HostPath(argument="path", instead=IMPORT_THERE),
     "export_tables": HostPath(argument="path", instead=DOWNLOAD_TABLES),
     "import_tables": HostPath(argument="path", instead=RETURN_TABLES),
+    "export_report": HostPath(argument="path", instead=DOWNLOAD_REPORT),
     "install_database": HostPath(argument="package", instead=UPLOAD_ZIP),
 }
+
+
+def output_file(path: str, *, replace: bool) -> Path:
+    """The path a tool writes a file at: Invalid where its parent is not a directory and where it
+    names a directory, Conflict where a file is there and the write may not replace it."""
+    destination = Path(path)
+    if not destination.parent.is_dir():
+        raise Invalid(f"{str(destination.parent)!r} does not exist")
+    if destination.is_dir():
+        raise Invalid(f"{str(destination)!r} is a directory; name the file to write")
+    if destination.exists() and not replace:
+        raise Conflict(f"{str(destination)!r} exists; pass replace to write over it")
+    return destination
 
 
 def refuse_host(context: ServerContext, named: str, instead: str | None = None) -> None:

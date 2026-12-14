@@ -1,0 +1,13 @@
+{
+  "@type": "FlowProperty",
+  "@id": "01846770-4cfe-4a25-8ad9-919d8d378345",
+  "flowPropertyType": "PHYSICAL_QUANTITY",
+  "lastChange": "2026-12-09T19:07:49.606408+00:00",
+  "name": "Number of items",
+  "unitGroup": {
+    "@type": "UnitGroup",
+    "@id": "5beb6eed-33a9-47b8-9ede-1dfe8f679159",
+    "name": "Units of items"
+  },
+  "version": "01.00.000"
+}

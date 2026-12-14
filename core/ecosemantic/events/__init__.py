@@ -1,25 +1,33 @@
 """What happens in a server process, told to whoever listens: one bus per process, fed by the
 storage every write goes through, by the watcher of each run the process started and by what any
-process writes to an install's record, and read by the stream the page follows."""
+process writes to a report's record or an install's, and read by the stream the page follows."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
-from ecosemantic.errors import Unavailable
+from ecosemantic.errors import NotFound, Unavailable
 from ecosemantic.model.entities import Actor, ProductSystem
 from ecosemantic.ports.install import InstallPort
+from ecosemantic.ports.reports import (
+    ReportDocument,
+    ReportLogEntry,
+    ReportPort,
+    ReportSummary,
+    StoredReport,
+)
 from ecosemantic.ports.run import RunPort
 from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import (
     Call,
+    DeletionRecord,
     Install,
     Layout,
     LogEntry,
@@ -33,12 +41,14 @@ from ecosemantic.ports.types import (
     StoreChange,
 )
 
-EventKind = Literal["entry", "request", "resolution", "deleted", "layout", "run", "install", "call"]
+EventKind = Literal[
+    "entry", "request", "resolution", "deleted", "layout", "run", "install", "call", "report"
+]
 
 
 class Event(BaseModel):
-    """One thing that happened: to a product system, an install, or a tool call that names
-    neither."""
+    """One thing that happened: to a product system, an install, a report, or a tool call that
+    names neither."""
 
     kind: EventKind
     product_system_id: uuid.UUID | None = None
@@ -47,6 +57,7 @@ class Event(BaseModel):
     run: Run | None = None
     install: Install | None = None
     call: Call | None = None
+    report_id: uuid.UUID | None = None
 
 
 class EventBus:
@@ -115,6 +126,9 @@ class NotifyingStorage:
         await self.inner.delete_product_system(product_system_id, actor)
         self.bus.publish(Event(kind="deleted", product_system_id=product_system_id))
 
+    async def deletions(self) -> list[DeletionRecord]:
+        return await self.inner.deletions()
+
     async def log(self, product_system_id: uuid.UUID) -> list[LogEntry]:
         return await self.inner.log(product_system_id)
 
@@ -178,6 +192,52 @@ class NotifyingStorage:
         return restored
 
 
+class NotifyingReports:
+    """The report port over another, publishing an event after every write."""
+
+    def __init__(self, inner: ReportPort, bus: EventBus) -> None:
+        self.inner = inner
+        self.bus = bus
+
+    async def list_reports(self, *, deleted: bool = False) -> list[ReportSummary]:
+        return await self.inner.list_reports(deleted=deleted)
+
+    async def get_report(self, report_id: uuid.UUID) -> StoredReport:
+        return await self.inner.get_report(report_id)
+
+    async def get_version(self, report_id: uuid.UUID, seq: int) -> StoredReport:
+        return await self.inner.get_version(report_id, seq)
+
+    async def put_report(
+        self, document: ReportDocument, actor: Actor, message: str, *, base: int | None
+    ) -> ReportLogEntry:
+        entry = await self.inner.put_report(document, actor, message, base=base)
+        self.bus.publish(Event(kind="report", report_id=document.id))
+        return entry
+
+    async def delete_report(
+        self,
+        report_id: uuid.UUID,
+        actor: Actor,
+        *,
+        base: int | None,
+        for_good: bool = False,
+    ) -> ReportSummary:
+        summary = await self.inner.delete_report(report_id, actor, base=base, for_good=for_good)
+        self.bus.publish(Event(kind="report", report_id=report_id))
+        return summary
+
+    async def restore_report(
+        self, report_id: uuid.UUID, seq: int | None, actor: Actor, *, base: int | None
+    ) -> StoredReport:
+        restored = await self.inner.restore_report(report_id, seq, actor, base=base)
+        self.bus.publish(Event(kind="report", report_id=report_id))
+        return restored
+
+    def changes(self) -> AsyncIterator[uuid.UUID]:
+        return self.inner.changes()
+
+
 class _Cursor:
     """What a pump has already published, so a change publishes the difference."""
 
@@ -198,21 +258,27 @@ class _Cursor:
 
     async def events_for(self, storage: StoragePort, change: StoreChange) -> list[Event]:
         """The events one change is worth: the entries, requests and resolutions this cursor has
-        not published yet, and nothing it has."""
+        not published yet, and nothing it has. A system the store does not hold is announced
+        deleted, since a deletion may commit between a change and the read it announces."""
         system = change.product_system_id
         if change.gone:
             self.forget(system)
             return [Event(kind="deleted", product_system_id=system)]
         events: list[Event] = []
         since = self.seq.get(system, 0)
-        log = await storage.log(system)
+        try:
+            log = await storage.log(system)
+            requests = await storage.list_requests(system)
+        except NotFound:
+            self.forget(system)
+            return [Event(kind="deleted", product_system_id=system)]
         for entry in log:
             if entry.seq > since:
                 events.append(Event(kind="entry", product_system_id=system, entry=entry))
         self.seq[system] = max([since, *(entry.seq for entry in log)])
         known = self.requests.setdefault(system, set())
         settled = self.resolved.setdefault(system, set())
-        for request in await storage.list_requests(system):
+        for request in requests:
             if request.id not in known:
                 known.add(request.id)
                 events.append(Event(kind="request", product_system_id=system, request=request))
@@ -248,7 +314,8 @@ async def pump_runs(runs: RunPort, bus: EventBus, ready: asyncio.Event | None = 
     """Publish a run any process moved, until cancelled.
 
     `ready`, when given, is set once the watch is armed, so a caller that waits for it knows a
-    later write is one this pump will publish.
+    later write is one this pump will publish. A run the store does not hold is passed over, since
+    a deletion may commit between a change and the read it announces.
     """
     changes = runs.changes()
     if ready is not None:
@@ -256,7 +323,10 @@ async def pump_runs(runs: RunPort, bus: EventBus, ready: asyncio.Event | None = 
     async for change in changes:
         if change.run_id is None:
             continue
-        run = await runs.get_run(change.run_id)
+        try:
+            run = await runs.get_run(change.run_id)
+        except NotFound:
+            continue
         bus.publish(Event(kind="run", product_system_id=run.product_system_id, run=run))
 
 
@@ -273,6 +343,21 @@ async def pump_installs(
         ready.set()
     async for install_id in changes:
         bus.publish(Event(kind="install", install=await installs.get_install(install_id)))
+
+
+async def pump_reports(
+    reports: ReportPort, bus: EventBus, ready: asyncio.Event | None = None
+) -> None:
+    """Publish a report any process wrote, until cancelled.
+
+    `ready`, when given, is set once the watch is armed, so a caller that waits for it knows a
+    later write is one this pump will publish.
+    """
+    changes = reports.changes()
+    if ready is not None:
+        ready.set()
+    async for report_id in changes:
+        bus.publish(Event(kind="report", report_id=report_id))
 
 
 async def _started(pumps: list[asyncio.Task[None]], ready: tuple[asyncio.Event, ...]) -> None:
@@ -298,23 +383,48 @@ async def _started(pumps: list[asyncio.Task[None]], ready: tuple[asyncio.Event, 
 
 @contextlib.asynccontextmanager
 async def following(
-    storage: StoragePort, runs: RunPort, installs: InstallPort, bus: EventBus
+    storage: StoragePort,
+    runs: RunPort,
+    installs: InstallPort,
+    bus: EventBus,
+    *,
+    reports: ReportPort,
+    ended: Callable[[BaseException | None], None] | None = None,
 ) -> AsyncIterator[None]:
     """Publish what other processes write to one store, for as long as the caller serves it.
 
-    Entering returns once the three pumps are armed and the stored state is taken as published, or
-    raises the error of a pump that ended first; leaving cancels all three and awaits them.
+    Entering returns once the four pumps are armed and the stored state is taken as published, or
+    raises the error of a pump that ended first; leaving cancels all four and awaits them. `ended`,
+    when given, is called once when a pump ends while the store is served, with the pump's error
+    or None for a stream that ended; leaving calls it for nothing.
     """
-    ready = (asyncio.Event(), asyncio.Event(), asyncio.Event())
+    ready = (asyncio.Event(), asyncio.Event(), asyncio.Event(), asyncio.Event())
     pumps = [
         asyncio.create_task(pump_storage(storage, bus, ready[0])),
         asyncio.create_task(pump_runs(runs, bus, ready[1])),
         asyncio.create_task(pump_installs(installs, bus, ready[2])),
+        asyncio.create_task(pump_reports(reports, bus, ready[3])),
     ]
+    reporter: asyncio.Task[None] | None = None
     try:
         await _started(pumps, ready)
+        if ended is not None:
+            reporter = asyncio.create_task(_reported(pumps, ended))
         yield
     finally:
+        if reporter is not None:
+            reporter.cancel()
+            await asyncio.gather(reporter, return_exceptions=True)
         for pump in pumps:
             pump.cancel()
         await asyncio.gather(*pumps, return_exceptions=True)
+
+
+async def _reported(
+    pumps: list[asyncio.Task[None]], ended: Callable[[BaseException | None], None]
+) -> None:
+    """Report the first pump that ends by itself, with its error or None for a stream that ended."""
+    done, _ = await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
+    for pump in done:
+        ended(None if pump.cancelled() else pump.exception())
+        return

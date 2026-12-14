@@ -5,12 +5,12 @@ import math
 import pytest
 
 from ecosemantic.compute.draws import ParameterDraws
+from ecosemantic.conformance.data import CODES, FIXTURE_DATABASE, FIXTURE_DB
+from ecosemantic.conformance.systems import uid
 from ecosemantic.engine.montecarlo import PARAMETER_STREAM, generator, parameter_key
 from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import Exchange, Parameter, Process, ProductSystem, Uncertainty
 from ecosemantic.model.refs import BackgroundRef
-from tests.conftest import uid
-from tests.fixture_data import CODES, FIXTURE_DATABASE, FIXTURE_DB
 
 
 def lognormal(amount: float, scale: float) -> Uncertainty:

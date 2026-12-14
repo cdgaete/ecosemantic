@@ -9,7 +9,7 @@ import threading
 import time
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,16 +17,20 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
 from ecosemantic.compute.parameters import materialize
+from ecosemantic.conformance.data import CODES, FIXTURE_DATABASE, GWP, WATER
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.local import build_context
 from ecosemantic.mcp.calculation import demand_of
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
+from ecosemantic.mcp.watcher import reap
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Method, ProductSystem, method_id
 from ecosemantic.model.refs import DemandItem
 from ecosemantic.package.resolver import InventoryResolver
 from ecosemantic.ports.run import RunLauncher, RunPort
 from ecosemantic.ports.types import (
+    STALE_SECONDS,
     VALUE_CHOICES,
     MonteCarloCategory,
     MonteCarloConfig,
@@ -39,9 +43,9 @@ from ecosemantic.ports.types import (
     WeightingFactor,
     WeightingSet,
 )
-from tests.conftest import drawn_counts, fixture_system
-from tests.fixture_data import CODES, FIXTURE_DATABASE, GWP, WATER
+from tests.conftest import drawn_counts
 from tests.memory_background import MemoryInventory
+from tests.memory_runs import MemoryRuns
 
 GWP_ID = method_id(" > ".join(GWP))
 WATER_ID = method_id(" > ".join(WATER))
@@ -395,7 +399,7 @@ async def test_a_run_names_each_positive_input_to_a_treatment_from_the_moment_it
         )
         run_id = answer.structured_content["value"]["id"]
         read = await client.call_tool("get_run", {"run_id": run_id})
-    named = ["frame · steel at 2.4", "widget · steel at 0.5"]
+    named = ["widget · steel at 0.5", "frame · steel at 2.4"]
     assert answer.structured_content["value"]["treatments_run_backwards"] == named
     assert read.structured_content["value"]["treatments_run_backwards"] == named
 
@@ -603,3 +607,55 @@ async def test_a_run_on_a_family_answers_one_total_per_set(
     assert [total["summary"]["n"] for total in totals] == [3, 3]
     assert [total["value_choices"] for total in totals] == [VALUE_CHOICES, VALUE_CHOICES]
     assert totals[0]["samples"] == pytest.approx([2.0 * draw for draw in totals[1]["samples"]])
+
+
+async def unstarted(fixture_system_stored: ProductSystem) -> tuple[MemoryRuns, Run]:
+    """A queued run in memory that no launcher carries."""
+    runs = MemoryRuns()
+    return runs, await runs.post_run(
+        RunDraft(
+            product_system_id=fixture_system_stored.id,
+            at_hash="0" * 64,
+            demand=[],
+            methods=[],
+            config=MonteCarloConfig(n=2),
+        )
+    )
+
+
+async def test_a_queued_run_nothing_carries_is_failed_after_its_grace(
+    fixture_system_stored: ProductSystem,
+) -> None:
+    runs, posted = await unstarted(fixture_system_stored)
+    settled = await reap(
+        runs,
+        RecordingLauncher(),
+        posted,
+        now=posted.posted_at + timedelta(seconds=STALE_SECONDS),
+    )
+    assert settled.status == "failed" and settled.finished_at is not None
+    assert settled.error is not None and settled.error.error == "failed"
+    assert str(posted.id) in settled.error.message
+    assert (await runs.get_run(posted.id)).status == "failed"
+
+
+async def test_a_queued_run_within_its_grace_or_carried_is_left_as_it_is(
+    fixture_system_stored: ProductSystem,
+) -> None:
+    runs, posted = await unstarted(fixture_system_stored)
+    launcher = RecordingLauncher()
+    within = await reap(
+        runs,
+        launcher,
+        posted,
+        now=posted.posted_at + timedelta(seconds=STALE_SECONDS - 1),
+    )
+    assert within.status == "queued" and within.finished_at is None
+    launcher.start(posted.id)
+    carried = await reap(
+        runs,
+        launcher,
+        posted,
+        now=posted.posted_at + timedelta(seconds=STALE_SECONDS * 10),
+    )
+    assert carried.status == "queued" and carried.finished_at is None

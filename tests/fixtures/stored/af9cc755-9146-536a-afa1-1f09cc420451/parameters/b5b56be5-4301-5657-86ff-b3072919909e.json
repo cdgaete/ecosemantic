@@ -1,0 +1,11 @@
+{
+  "@type": "Parameter",
+  "@id": "b5b56be5-4301-5657-86ff-b3072919909e",
+  "description": "organic yarn share",
+  "isInputParameter": true,
+  "lastChange": "2026-12-09T20:41:13.809372+00:00",
+  "name": "cotton_tshirt__organic_share",
+  "parameterScope": "GLOBAL_SCOPE",
+  "value": 0.5,
+  "version": "01.00.000"
+}

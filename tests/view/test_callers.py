@@ -18,16 +18,17 @@ from pydantic import SecretStr
 from starlette.routing import Route
 from starlette.types import ASGIApp
 
+from ecosemantic.conformance.data import GWP
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.errors import Unavailable
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Person, ProductSystem, method_id
+from ecosemantic.ports.reports import ReportDocument
 from ecosemantic.ports.types import Account, CallDraft, MonteCarloConfig, RunDraft
 from ecosemantic.view.app import build_view
 from tests.callers import BASE, PERSON, Host, signed_in, store_of
-from tests.conftest import fixture_system
-from tests.fixture_data import GWP
 from tests.view.test_installs import OPENLCA, zipped
 from tests.view.test_tables import rezipped
 
@@ -96,6 +97,13 @@ async def _write(store: ServerContext, system_id: uuid.UUID, message: str) -> No
     current = await store.storage.get_product_system(system_id)
     current.description = message
     await store.storage.put_product_system(current, store.actor, message)
+
+
+async def _reported(store: ServerContext, title: str) -> uuid.UUID:
+    """A report this store keeps, pinning nothing, as the report port holds it."""
+    document = ReportDocument(id=uuid.uuid4(), title=title)
+    await store.reports.put_report(document, store.actor, "created the report", base=None)
+    return document.id
 
 
 async def _recorded(store: ServerContext, agent: str, system: uuid.UUID) -> uuid.UUID:
@@ -303,6 +311,8 @@ async def test_each_caller_s_pages_hold_their_store_alone(context: ServerContext
     await _recorded(ben, "ben-agent", ben_system.id)
     ana_run = await _run(ana, ana_system)
     ben_run = await _run(ben, ben_system)
+    ana_report = await _reported(ana, "ana-report")
+    ben_report = await _reported(ben, "ben-report")
     view = _view(host)
     async with _client(view, "ana") as mine, _client(view, "ben") as theirs:
         mine_home = (await mine.get("/api/home")).json()["value"]
@@ -317,9 +327,12 @@ async def test_each_caller_s_pages_hold_their_store_alone(context: ServerContext
         theirs_runs = (await theirs.get(f"/api/product-systems/{ben_system.id}/runs")).json()[
             "value"
         ]
+        mine_reports = (await mine.get("/api/reports")).json()["value"]
+        theirs_reports = (await theirs.get("/api/reports")).json()["value"]
         stray_runs = (await theirs.get(f"/api/product-systems/{ana_system.id}/runs")).json()[
             "value"
         ]
+        stray_report = await theirs.get(f"/api/reports/{ana_report}")
         missing = await theirs.get(f"/api/product-systems/{ana_system.id}")
         stray_layout = await theirs.get(f"/api/product-systems/{ana_system.id}/layout")
         crossed = [
@@ -338,7 +351,11 @@ async def test_each_caller_s_pages_hold_their_store_alone(context: ServerContext
     assert [agent["agent"] for agent in theirs_agents] == ["ben-agent"]
     assert [run["id"] for run in mine_runs] == [str(ana_run)]
     assert [run["id"] for run in theirs_runs] == [str(ben_run)]
+    assert [report["id"] for report in mine_reports] == [str(ana_report)]
+    assert [report["id"] for report in theirs_reports] == [str(ben_report)]
     assert stray_runs == []
+    assert stray_report.status_code == 404
+    assert stray_report.json()["error"] == "not_found"
     assert missing.status_code == 404
     assert stray_layout.status_code == 404
     assert stray_layout.json()["error"] == "not_found"

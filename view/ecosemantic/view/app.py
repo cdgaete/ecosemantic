@@ -23,12 +23,14 @@ from ecosemantic.mcp.reach import BRIDGE_EXTENSION, reach
 from ecosemantic.view.activity import routes as activity_routes
 from ecosemantic.view.api import GATE_PARAMETER
 from ecosemantic.view.api import routes as api_routes
+from ecosemantic.view.brand import routes as brand_routes
 from ecosemantic.view.credentials import routes as credential_routes
 from ecosemantic.view.explorer import routes as explorer_routes
 from ecosemantic.view.handling import answering, error_response
 from ecosemantic.view.home import routes as home_routes
 from ecosemantic.view.installs import routes as install_routes
 from ecosemantic.view.olca import routes as olca_routes
+from ecosemantic.view.reports import routes as report_routes
 from ecosemantic.view.stream import routes as stream_routes
 from ecosemantic.view.tables import routes as tables_routes
 
@@ -161,6 +163,8 @@ def build_view(
         *explorer_routes(context),
         *home_routes(context),
         *tables_routes(server, context),
+        *report_routes(server, context),
+        *brand_routes(context),
         *routes,
         Route(
             "/api/{path:path}",

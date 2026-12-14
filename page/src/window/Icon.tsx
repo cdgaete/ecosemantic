@@ -3,6 +3,7 @@ import {
   Database,
   Dices,
   Factory,
+  FileText,
   Folder,
   History,
   Layers,
@@ -26,6 +27,7 @@ export type IconName =
   | 'log'
   | 'request'
   | 'simulation'
+  | 'report'
 
 const ICONS: Record<IconName, LucideIcon> = {
   system: Layers,
@@ -39,6 +41,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   log: History,
   request: MessageSquare,
   simulation: Dices,
+  report: FileText,
 }
 
 export function Icon({ name, className }: { name: IconName; className?: string }) {

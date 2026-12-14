@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "1797970a-471f-535b-8b6d-aca520374b9f",
+  "category": "ecoinvent-3.11-cutoff/products",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T20:41:13.809198+00:00",
+  "name": "cotton fibre",
+  "version": "01.00.000"
+}

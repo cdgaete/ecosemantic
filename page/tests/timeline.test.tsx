@@ -46,7 +46,11 @@ const cards = (view: { container: HTMLElement }): HTMLElement[] => Array.from(vi
 describe('the build timeline', () => {
   it('puts the trail in progress first and the newest entries after it', async () => {
     const view = renderAt('/', <Timeline systemId={id} />)
-    await screen.findByText('fixture-agent · work in progress')
+    const heading = await screen.findByText('client fixture-agent · work in progress')
+    expect(heading).toHaveAttribute(
+      'title',
+      'Calls grouped by client fixture-agent, split after 30 minutes of inactivity · 2026-11-19T15:55:50.767677Z',
+    )
     await waitFor(() => expect(cards(view)).toHaveLength(4))
     const all = cards(view)
     expect(all[0]).toHaveTextContent('work in progress')
@@ -59,7 +63,7 @@ describe('the build timeline', () => {
 
   it('opens a request on the system', async () => {
     renderAt('/', <Timeline systemId={id} />)
-    await screen.findByText('fixture-agent · work in progress')
+    await screen.findByText('client fixture-agent · work in progress')
     fireEvent.click(screen.getByRole('button', { name: 'New request' }))
     expect(useRequestDialog.getState().target).toEqual({ systemId: id })
   })

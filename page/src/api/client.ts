@@ -3,6 +3,7 @@ import type {
   AgentSummary,
   Answer,
   BackgroundProcess,
+  Brand,
   Call,
   ClassificationNode,
   ClassificationScheme,
@@ -23,20 +24,32 @@ import type {
   InventoryListing,
   Install,
   InstallDraft,
+  Json,
   ListedDatabase,
+  ListedReport,
   Listing,
   LogEntry,
+  NamedGroup,
   ParameterSpace,
   Arrangement,
-  Method,
   MethodFamily,
+  MethodListing,
   MonteCarloConfig,
   Page,
+  PlacedBlock,
   ProcessHit,
   ProductSystem,
+  ReportAnswer,
+  ReportBlock,
+  ReportCover,
   Request,
   RequestDraft,
+  ReportDocument,
   Rerun,
+  ReportFormat,
+  ReportSummary,
+  ReportWritten,
+  SourceRef,
   Run,
   RunState,
   ServerInfo,
@@ -74,21 +87,31 @@ export function currentToken(): string | null {
   return token
 }
 
+/** A path's address, its query and its hash, which is drawn last whatever the query holds. */
+function parts(path: string): { address: string; search: string; hash: string } {
+  const hashed = path.indexOf('#')
+  const hash = hashed === -1 ? '' : path.slice(hashed)
+  const rest = hashed === -1 ? path : path.slice(0, hashed)
+  const asked = rest.indexOf('?')
+  if (asked === -1) return { address: rest, search: '', hash }
+  return { address: rest.slice(0, asked), search: rest.slice(asked + 1), hash }
+}
+
 export function withToken(path: string): string {
   if (!token) return path
-  const [base, search = ''] = path.split('?')
+  const { address, search, hash } = parts(path)
   const params = new URLSearchParams(search)
   params.set('token', token)
-  return `${base}?${params.toString()}`
+  return `${address}?${params.toString()}${hash}`
 }
 
 export function withoutToken(path: string): string {
-  const [base, search] = path.split('?')
-  if (search === undefined) return path
+  const { address, search, hash } = parts(path)
+  if (search === '') return path
   const params = new URLSearchParams(search)
   params.delete('token')
   const rest = params.toString()
-  return rest ? `${base}?${rest}` : base
+  return (rest ? `${address}?${rest}` : address) + hash
 }
 
 export interface ResultFile {
@@ -139,11 +162,22 @@ function query(params: Record<string, string | number | string[] | undefined>): 
 
 const systems = '/api/product-systems'
 const databases = '/api/databases'
+const reports = '/api/reports'
 
-async function postForm(path: string, field: string, file: File, actor: string, stated: Record<string, string> = {}): Promise<LogEntry | Unchanged> {
+export interface NamedWrite {
+  actor: string | null
+}
+
+/** A write's body as the routes read it: the fields given, and `actor` only for a form that names the person a local engine writes as. */
+function named<T extends NamedWrite>(body: T): string {
+  const { actor, ...rest } = body
+  return JSON.stringify(actor === null ? rest : { actor, ...rest })
+}
+
+async function postForm(path: string, field: string, file: File, actor: string | null, stated: Record<string, string> = {}): Promise<LogEntry | Unchanged> {
   const form = new FormData()
   form.set(field, file)
-  form.set('actor', actor)
+  if (actor !== null) form.set('actor', actor)
   for (const [name, value] of Object.entries(stated)) form.set(name, value)
   const response = await fetch(withToken(path), { method: 'POST', body: form })
   const body: unknown = await response.json()
@@ -159,7 +193,7 @@ export const api = {
   searchElementaryFlows: (database: string, params: { query: string; compartment?: string; limit?: number; cursor?: string }) =>
     call<Listing<ElementaryFlowHit>>(`${databases}/${database}/elementary-flows${query(params)}`),
   searchMethods: (database: string, params: { query: string; limit?: number; cursor?: string }) =>
-    call<Listing<Method>>(`${databases}/${database}/methods${query(params)}`),
+    call<MethodListing>(`${databases}/${database}/methods${query(params)}`),
   backgroundProcess: (database: string, ref: string) => call<Answer<BackgroundProcess>>(`${databases}/${database}/processes/${ref}`),
   elementaryFlow: (database: string, id: string) => call<Answer<ElementaryFlow>>(`${databases}/${database}/elementary-flows/${id}`),
   elementaryFlows: (database: string, ids: string[]) =>
@@ -240,15 +274,69 @@ export const api = {
   putCredential: (kind: CredentialKind, account: Credential) => call<null>(`/api/credentials/${kind}`, { method: 'PUT', body: JSON.stringify(account) }),
   deleteCredential: (kind: CredentialKind) => call<null>(`/api/credentials/${kind}`, { method: 'DELETE' }),
   server: () => call<ServerInfo>('/api/server'),
+  brand: () => call<Brand>('/api/brand'),
+  setBrand: (body: { name: string; primary: string; accent: string }) =>
+    call<Brand>('/api/brand', { method: 'POST', body: JSON.stringify(body) }),
+  brandLogoUrl: (sha256: string) => withToken(`/api/brand/logo?v=${sha256}`),
+  uploadBrandLogo: async (file: File): Promise<Brand> => {
+    const form = new FormData()
+    form.set('file', file)
+    const response = await fetch(withToken('/api/brand/logo'), { method: 'POST', body: form })
+    const body: unknown = await response.json()
+    if (!response.ok) throw new ApiError(response.status, body as ErrorEnvelope)
+    return body as Brand
+  },
+  deleteBrandLogo: () => call<Brand>('/api/brand/logo/delete', { method: 'POST' }),
   monteCarlo: () => call<Answer<MonteCarloConfig>>('/api/monte-carlo'),
+  reports: (deleted = false) => call<Answer<ListedReport[]>>(`/api/reports${query({ deleted: deleted ? 'true' : undefined })}`),
+  report: (id: string, seq?: number) => call<ReportAnswer>(`/api/reports/${id}${query({ seq })}`),
+  reportExportUrl: (id: string, format: ReportFormat) => withToken(`/api/reports/${id}/export?format=${format}`),
+  createReport: (body: NamedWrite & { title: string; description: string }) =>
+    call<ReportWritten<ReportDocument>>(reports, { method: 'POST', body: named(body) }),
+  updateReport: (id: string, body: NamedWrite & { base: number; title?: string; description?: string; look?: string; cover?: ReportCover }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}`, { method: 'POST', body: named(body) }),
+  deleteReport: (id: string, body: NamedWrite & { base: number; for_good?: boolean }) =>
+    call<ReportSummary>(`${reports}/${id}/delete`, { method: 'POST', body: named(body) }),
+  restoreReport: (id: string, body: NamedWrite & { base: number; seq?: number }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/restore`, { method: 'POST', body: named(body) }),
+  addReportSource: (id: string, body: NamedWrite & { base: number; source: SourceRef }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/sources`, { method: 'POST', body: named(body) }),
+  changeReportSource: (
+    id: string,
+    alias: string,
+    body: NamedWrite & { base: number; quantity?: number; variant?: string | null; role?: string | null; metadata?: Record<string, Json> },
+  ) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/sources/${encodeURIComponent(alias)}`, { method: 'POST', body: named(body) }),
+  removeReportSource: (id: string, alias: string, body: NamedWrite & { base: number }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/sources/${encodeURIComponent(alias)}/delete`, { method: 'POST', body: named(body) }),
+  rebaseReportSources: (id: string, body: NamedWrite & { base: number; alias?: string }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/rebase`, { method: 'POST', body: named(body) }),
+  addReportGroup: (id: string, body: NamedWrite & { base: number; group: NamedGroup; position?: number }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/groups`, { method: 'POST', body: named(body) }),
+  changeReportGroup: (
+    id: string,
+    groupId: string,
+    body: NamedWrite & { base: number; title?: string; description?: string; position?: number },
+  ) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/groups/${encodeURIComponent(groupId)}`, { method: 'POST', body: named(body) }),
+  removeReportGroup: (id: string, groupId: string, body: NamedWrite & { base: number }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/groups/${encodeURIComponent(groupId)}/delete`, { method: 'POST', body: named(body) }),
+  addReportBlock: (id: string, body: NamedWrite & { base: number; group_id: string; block: ReportBlock; position?: number }) =>
+    call<ReportWritten<PlacedBlock>>(`${reports}/${id}/blocks`, { method: 'POST', body: named(body) }),
+  replaceReportBlock: (id: string, blockId: string, body: NamedWrite & { base: number; block: ReportBlock }) =>
+    call<ReportWritten<PlacedBlock>>(`${reports}/${id}/blocks/${encodeURIComponent(blockId)}`, { method: 'POST', body: named(body) }),
+  moveReportBlock: (id: string, blockId: string, body: NamedWrite & { base: number; group_id: string; position?: number }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/blocks/${encodeURIComponent(blockId)}/move`, { method: 'POST', body: named(body) }),
+  removeReportBlock: (id: string, blockId: string, body: NamedWrite & { base: number }) =>
+    call<ReportWritten<ReportDocument>>(`${reports}/${id}/blocks/${encodeURIComponent(blockId)}/delete`, { method: 'POST', body: named(body) }),
   requests: (id: string) => call<Answer<Request[]>>(`${systems}/${id}/requests`),
   postRequest: (id: string, draft: RequestDraft) => call<Request>(`${systems}/${id}/requests`, { method: 'POST', body: JSON.stringify(draft) }),
   packageUrl: (id: string) => withToken(`${systems}/${id}/package.zip`),
   tablesUrl: (id: string) => withToken(`${systems}/${id}/tables.zip`),
   eventsUrl: (id: string) => withToken(`${systems}/${id}/events`),
-  returnPackage: (id: string, file: File, actor: string, atEntry: string) =>
+  returnPackage: (id: string, file: File, actor: string | null, atEntry: string) =>
     postForm(`${systems}/${id}/return`, 'package', file, actor, atEntry ? { at_entry: atEntry } : {}),
-  returnTables: (id: string, file: File, actor: string) => postForm(`${systems}/${id}/tables`, 'tables', file, actor),
+  returnTables: (id: string, file: File, actor: string | null) => postForm(`${systems}/${id}/tables`, 'tables', file, actor),
   resultZip: async (id: string, kind: 'impact' | 'contributions' | 'inventory', body: object): Promise<ResultFile> => {
     const response = await fetch(withToken(`${systems}/${id}/${kind}.zip`), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     if (!response.ok) throw new ApiError(response.status, (await response.json()) as ErrorEnvelope)

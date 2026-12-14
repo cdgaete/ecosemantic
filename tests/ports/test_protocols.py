@@ -24,6 +24,9 @@ class FakeStorage:
     async def delete_product_system(self, product_system_id: uuid.UUID, actor):
         raise NotImplementedError
 
+    async def deletions(self):
+        return []
+
     async def log(self, product_system_id: uuid.UUID):
         return []
 

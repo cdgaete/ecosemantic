@@ -6,6 +6,8 @@ import pytest
 from ecosemantic.backends.native.calculation import NativeCalculation
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.compute.overrides import apply_case
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, LOOP_DB
+from ecosemantic.conformance.systems import fixture_system, frame_system, uid, widget_linking
 from ecosemantic.errors import Invalid
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import (
@@ -25,9 +27,7 @@ from ecosemantic.ports.types import (
     MonteCarloConfig,
     System,
 )
-from tests.conftest import fixture_system, frame_system, uid, widget_linking
 from tests.engine.test_montecarlo import feeding, lognormal, looped_demand
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, LOOP_DB
 
 GWP = Method.of(("fixture", "gwp", "climate change", "GWP100"), "kg CO2-Eq")
 WATER = Method.of(("fixture", "water", "water use", "m3"), "m3")

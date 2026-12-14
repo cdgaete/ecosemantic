@@ -5,9 +5,11 @@ import type {
   BackgroundExchange,
   BackgroundProcess,
   BackgroundRef,
+  BodyPart,
   CardGeometry,
   Case,
   Change,
+  CitedFigure,
   ClassificationNode,
   ClassificationScheme,
   Compartment,
@@ -25,16 +27,28 @@ import type {
   Exchange,
   ExchangeOverride,
   Factor,
+  FigureRun,
   FlowHotspot,
   ForegroundRef,
+  GateFinding,
+  GroupHeading,
   Hotspot,
+  HydratedGate,
+  HydratedNarrative,
+  HydratedReport,
+  HydratedSection,
+  HydratedSource,
+  HydratedTable,
   ImpactResult,
   InventoryListing,
   InventoryRow,
+  LabelledMethod,
   LinkedProcessRef,
   ListedDatabase,
+  ListedReport,
   Listing,
   LogEntry,
+  LookState,
   Method,
   MethodCategory,
   MethodFamily,
@@ -44,16 +58,31 @@ import type {
   MonteCarloResult,
   MonteCarloSummary,
   MonteCarloTotal,
+  MovedFigure,
+  MovedSource,
+  NamedGroup,
+  NarrativeCheck,
+  NarrativeBlock,
+  NarrativeStatus,
   Outcome,
   Override,
   Page,
   PairedDelta,
   Parameter,
   ParameterOverride,
+  PlaceholderPart,
   Placement,
   Process,
   ProcessHit,
   ProductSystem,
+  ProseRun,
+  ReportAnswer,
+  ReportCheck,
+  ReportCover,
+  ReportDocument,
+  ReportLogEntry,
+  ReportMethod,
+  ReportSummary,
   Request,
   Region,
   Run,
@@ -61,7 +90,9 @@ import type {
   RunProgress,
   Scenario,
   Score,
+  SectionItem,
   SharedSupplier,
+  SourceRef,
   StageInput,
   StagePart,
   StageProcess,
@@ -70,7 +101,11 @@ import type {
   SystemCard,
   SystemRead,
   SystemRef,
+  TableColumn,
+  TableRow,
   Term,
+  TextPart,
+  TextRun,
   Total,
   TreeNode,
   Uncertainty,
@@ -115,6 +150,10 @@ import explorerCompartments from './fixtures/explorer_compartments.json'
 import explorerFlows from './fixtures/explorer_flows.json'
 import explorerMethods from './fixtures/explorer_methods.json'
 import explorerFactors from './fixtures/explorer_factors.json'
+import reports from './fixtures/reports.json'
+import reportsDeleted from './fixtures/reports_deleted.json'
+import report from './fixtures/report.json'
+import reportCheck from './fixtures/report_check.json'
 
 function expectKeys<T extends object>(value: T, keys: Record<keyof T, true>): void {
   expect(Object.keys(value).sort()).toEqual(Object.keys(keys).sort())
@@ -175,6 +214,7 @@ const PRODUCT_SYSTEM_KEYS = {
   cases: true,
   scenarios: true,
   reference_process: true,
+  protected: true,
   hash: true,
 } satisfies Record<keyof ProductSystem, true>
 
@@ -226,14 +266,16 @@ const SYSTEM_CARD_KEYS = {
   description: true,
   database: true,
   hash: true,
+  protected: true,
   view_url: true,
 } satisfies Record<keyof SystemCard, true>
 
 const ANSWER_KEYS = { value: true, hint: true, view_url: true } satisfies Record<keyof Answer<unknown>, true>
+const REPORT_ANSWER_KEYS = { value: true, hint: true, view_url: true, history_url: true, pdf_url: true } satisfies Record<keyof ReportAnswer, true>
 const LISTING_KEYS = { items: true, has_more: true, next_cursor: true, hint: true, view_url: true } satisfies Record<keyof Listing<unknown>, true>
 const METHOD_LISTING_KEYS = { ...LISTING_KEYS, weighting_sets: true } satisfies Record<keyof MethodListing, true>
 const INVENTORY_LISTING_KEYS = { ...LISTING_KEYS, database: true, credit_loops: true, linked_credit_loops: true, treatments_run_backwards: true, floor: true, dropped: true, variant: true } satisfies Record<keyof InventoryListing, true>
-const SYSTEM_READ_KEYS = { value: true, hint: true, view_url: true, open_requests: true } satisfies Record<keyof SystemRead, true>
+const SYSTEM_READ_KEYS = { kind: true, value: true, hint: true, view_url: true, open_requests: true, uncertain_reads: true } satisfies Record<keyof SystemRead, true>
 
 const METHOD_KEYS = {
   id: true,
@@ -244,6 +286,8 @@ const METHOD_KEYS = {
   impact_category: true,
   indicator: true,
 } satisfies Record<keyof Method, true>
+
+const LABELLED_METHOD_KEYS = { ...METHOD_KEYS, short_label: true } satisfies Record<keyof LabelledMethod, true>
 
 const SCORE_KEYS = { value: true, unit: true, method_id: true } satisfies Record<keyof Score, true>
 
@@ -259,7 +303,7 @@ const WEIGHTING_FACTOR_KEYS = { method_id: true, normalisation: true, weighting:
 const WEIGHTING_SET_KEYS = { impact_method: true, name: true, unit: true, factors: true } satisfies Record<keyof WeightingSet, true>
 const MONTE_CARLO_RESULT_KEYS = { database: true, n: true, stopped: true, gating_method: true, constant: true, indistinguishable_from_zero: true, scope: true, drawn: true, credit_loops: true, dropped_draws: true, dropped_loops: true, dropped_background: true, linked_credit_loops: true, dropped_linked_loops: true, categories: true, totals: true } satisfies Record<keyof MonteCarloResult, true>
 
-const IMPACT_RESULT_KEYS = { product_system: true, database: true, methods: true, scores: true, demand: true, totals: true, credit_loops: true, linked_credit_loops: true, links_behind: true, treatments_run_backwards: true, variants: true, uncertainty: true } satisfies Record<keyof ImpactResult, true>
+const IMPACT_RESULT_KEYS = { product_system: true, database: true, methods: true, scores: true, demand: true, totals: true, credit_loops: true, linked_credit_loops: true, links_behind: true, treatments_run_backwards: true, variants: true, uncertainty: true, product_system_id: true, at_hash: true } satisfies Record<keyof ImpactResult, true>
 
 const MONTE_CARLO_CONFIG_KEYS = { n_min: true, n_max: true, rel_se_target: true, seed: true, scope: true, n: true } satisfies Record<keyof MonteCarloConfig, true>
 const DEMAND_ITEM_KEYS = { ref: true, amount: true } satisfies Record<keyof DemandItem, true>
@@ -347,6 +391,8 @@ const CONTRIBUTION_RESULT_KEYS = {
   stages: true,
   cut: true,
   variant: true,
+  product_system_id: true,
+  at_hash: true,
 } satisfies Record<keyof ContributionResult, true>
 
 const CUT_KEYS = { cutoff: true, below: true, share: true, below_score: true, unlisted: true, unlisted_share: true, unlisted_score: true } satisfies Record<keyof Cut, true>
@@ -508,6 +554,241 @@ const TERM_KEYS = { value: true, detail: true } satisfies Record<keyof Term, tru
 
 const ERROR_ENVELOPE_KEYS = { error: true, message: true, details: true } satisfies Record<keyof ErrorEnvelope, true>
 
+const SOURCE_REF_KEYS = {
+  alias: true,
+  product_system_id: true,
+  content_hash: true,
+  variant: true,
+  quantity: true,
+  role: true,
+  metadata: true,
+} satisfies Record<keyof SourceRef, true>
+
+const GROUP_HEADING_KEYS = { id: true, title: true, number: true } satisfies Record<keyof GroupHeading, true>
+
+const REPORT_SUMMARY_KEYS = {
+  id: true,
+  title: true,
+  seq: true,
+  updated_at: true,
+  updated_by: true,
+  sources: true,
+  groups: true,
+  block_count: true,
+} satisfies Record<keyof ReportSummary, true>
+
+const LISTED_REPORT_KEYS = { ...REPORT_SUMMARY_KEYS, moved: true } satisfies Record<keyof ListedReport, true>
+
+const NAMED_GROUP_KEYS = {
+  id: true,
+  title: true,
+  description: true,
+  blocks: true,
+} satisfies Record<keyof NamedGroup, true>
+
+const REPORT_DOCUMENT_KEYS = {
+  id: true,
+  title: true,
+  description: true,
+  look: true,
+  cover: true,
+  sources: true,
+  groups: true,
+} satisfies Record<keyof ReportDocument, true>
+
+const REPORT_COVER_KEYS = {
+  client: true,
+  author: true,
+  version: true,
+  date: true,
+} satisfies Record<keyof ReportCover, true>
+
+const HYDRATED_SOURCE_KEYS = {
+  alias: true,
+  label: true,
+  product_system_id: true,
+  content_hash: true,
+  short_hash: true,
+  variant: true,
+  quantity: true,
+  role: true,
+  metadata: true,
+  name: true,
+  current_hash: true,
+  current: true,
+  unit: true,
+  reference_product: true,
+  database: true,
+  state: true,
+  reason: true,
+} satisfies Record<keyof HydratedSource, true>
+
+const TABLE_COLUMN_KEYS = { key: true, label: true, short_label: true, unit: true } satisfies Record<keyof TableColumn, true>
+const TABLE_ROW_KEYS = { key: true, label: true, cells: true, printed: true, terms: true } satisfies Record<keyof TableRow, true>
+
+const HYDRATED_TABLE_KEYS = {
+  form: true,
+  kind: true,
+  id: true,
+  title: true,
+  state: true,
+  reason: true,
+  method_id: true,
+  total: true,
+  columns: true,
+  rows: true,
+  missing: true,
+} satisfies Record<keyof HydratedTable, true>
+
+const GATE_FINDING_KEYS = { check: true, outcome: true, detail: true } satisfies Record<keyof GateFinding, true>
+
+const HYDRATED_GATE_KEYS = {
+  form: true,
+  kind: true,
+  id: true,
+  title: true,
+  passed: true,
+  findings: true,
+  notices: true,
+} satisfies Record<keyof HydratedGate, true>
+
+const MOVED_FIGURE_KEYS = { key: true, pinned: true, current: true, unit: true, grade: true } satisfies Record<keyof MovedFigure, true>
+const MOVED_SOURCE_KEYS = { alias: true, pinned_hash: true, current_hash: true } satisfies Record<keyof MovedSource, true>
+
+const NARRATIVE_BLOCK_KEYS = {
+  kind: true,
+  id: true,
+  title: true,
+  width: true,
+  body: true,
+  declared_ranks: true,
+  declared_signs: true,
+  pinned: true,
+  pinned_hashes: true,
+} satisfies Record<keyof NarrativeBlock, true>
+
+const NARRATIVE_CHECK_KEYS = {
+  rendered: true,
+  terms: true,
+  missing: true,
+  bare_numbers: true,
+  claim_errors: true,
+  staleness: true,
+  moved: true,
+  moved_sources: true,
+  open_points: true,
+} satisfies Record<keyof NarrativeCheck, true>
+
+const HYDRATED_NARRATIVE_KEYS = {
+  form: true,
+  kind: true,
+  id: true,
+  title: true,
+  check: true,
+  runs: true,
+  parts: true,
+  moved: true,
+} satisfies Record<keyof HydratedNarrative, true>
+
+const CITED_FIGURE_KEYS = {
+  key: true,
+  placeholder: true,
+  label: true,
+  printed: true,
+  block_id: true,
+  alias: true,
+  content_hash: true,
+  short_hash: true,
+} satisfies Record<keyof CitedFigure, true>
+
+const TEXT_PART_KEYS = { kind: true, text: true } satisfies Record<keyof TextPart, true>
+
+const PLACEHOLDER_PART_KEYS = {
+  kind: true,
+  source: true,
+  term: true,
+  printed: true,
+} satisfies Record<keyof PlaceholderPart, true>
+
+const REPORT_METHOD_KEYS = {
+  id: true,
+  short_label: true,
+  label: true,
+  unit: true,
+  family: true,
+} satisfies Record<keyof ReportMethod, true>
+
+const TEXT_RUN_KEYS = { kind: true, text: true } satisfies Record<keyof TextRun, true>
+
+const FIGURE_RUN_KEYS = {
+  kind: true,
+  text: true,
+  term: true,
+  derivation: true,
+  cites: true,
+} satisfies Record<keyof FigureRun, true>
+
+const HYDRATED_REPORT_KEYS = {
+  document: true,
+  look: true,
+  seq: true,
+  log: true,
+  sources: true,
+  blocks: true,
+  values: true,
+  figures: true,
+  methods: true,
+  sections: true,
+  about: true,
+  check: true,
+} satisfies Record<keyof HydratedReport, true>
+
+const LOOK_STATE_KEYS = { name: true, held: true, looks: true } satisfies Record<keyof LookState, true>
+
+const SECTION_ITEM_KEYS = {
+  id: true,
+  number: true,
+  label: true,
+  caption: true,
+  footnote: true,
+  chart: true,
+  table: true,
+  width: true,
+} satisfies Record<keyof SectionItem, true>
+
+const HYDRATED_SECTION_KEYS = {
+  id: true,
+  number: true,
+  title: true,
+  description: true,
+  items: true,
+} satisfies Record<keyof HydratedSection, true>
+
+const REPORT_LOG_ENTRY_KEYS = {
+  seq: true,
+  timestamp: true,
+  actor: true,
+  message: true,
+} satisfies Record<keyof ReportLogEntry, true>
+
+const NARRATIVE_STATUS_KEYS = {
+  block_id: true,
+  staleness: true,
+  moved: true,
+  moved_sources: true,
+  open_points: true,
+} satisfies Record<keyof NarrativeStatus, true>
+
+const REPORT_CHECK_KEYS = {
+  id: true,
+  seq: true,
+  sources: true,
+  sources_current: true,
+  narratives: true,
+  gates: true,
+  passed: true,
+} satisfies Record<keyof ReportCheck, true>
+
 function expectRefKeys(ref: BackgroundRef | ForegroundRef | SystemRef | LinkedProcessRef | ElementaryFlowRef | null): void {
   if (ref === null) return
   if (ref.kind === 'background') expectKeys(ref, BACKGROUND_REF_KEYS)
@@ -515,6 +796,11 @@ function expectRefKeys(ref: BackgroundRef | ForegroundRef | SystemRef | LinkedPr
   else if (ref.kind === 'elementary_flow') expectKeys(ref, ELEMENTARY_FLOW_REF_KEYS)
   else if (ref.kind === 'system') expectKeys(ref, SYSTEM_REF_KEYS)
   else expectKeys(ref, LINKED_PROCESS_REF_KEYS)
+}
+
+function expectBodyPartKeys(part: BodyPart): void {
+  if (part.kind === 'text') expectKeys(part, TEXT_PART_KEYS)
+  else expectKeys(part, PLACEHOLDER_PART_KEYS)
 }
 
 function expectExchangeKeys(exchange: Exchange): void {
@@ -638,6 +924,10 @@ const typedExplorerCompartments = explorerCompartments as Answer<Compartment[]>
 const typedExplorerFlows = explorerFlows as Answer<Page<ElementaryFlowHit>>
 const typedExplorerMethods = explorerMethods as Answer<MethodFamily[]>
 const typedExplorerFactors = explorerFactors as Answer<Page<Factor>>
+const typedReports = reports as Answer<ListedReport[]>
+const typedReportsDeleted = reportsDeleted as Answer<ListedReport[]>
+const typedReport = report as unknown as ReportAnswer
+const typedReportCheck = reportCheck as unknown as Answer<ReportCheck>
 
 describe('recorded responses', () => {
   it('carry the fields the page reads', () => {
@@ -674,7 +964,7 @@ describe('recorded response keys match the types field for field', () => {
       expectRefKeys(hit.ref)
     })
     expectKeys(typedSearchMethods, METHOD_LISTING_KEYS)
-    typedSearchMethods.items.forEach((method) => expectKeys(method, METHOD_KEYS))
+    typedSearchMethods.items.forEach((method) => expectKeys(method, LABELLED_METHOD_KEYS))
     const families = [...new Set(typedSearchMethods.items.map((method) => method.impact_method))].sort()
     expect(Object.keys(typedSearchMethods.weighting_sets).sort()).toEqual(families)
     expectKeys(typedSearchElementaryFlows, LISTING_KEYS)
@@ -963,5 +1253,116 @@ describe('recorded response keys match the types field for field', () => {
 
   it('the not-found error envelope', () => {
     expectKeys(typedNotFound, ERROR_ENVELOPE_KEYS)
+  })
+
+  it('the reports the store holds', () => {
+    expectKeys(typedReports, ANSWER_KEYS)
+    expect(typedReports.value.length).toBeGreaterThan(0)
+    typedReports.value.forEach((summary) => {
+      expectKeys(summary, LISTED_REPORT_KEYS)
+      expectActorKeys(summary.updated_by)
+      summary.sources.forEach((source) => expectKeys(source, SOURCE_REF_KEYS))
+      summary.groups.forEach((group) => expectKeys(group, GROUP_HEADING_KEYS))
+    })
+    expect(typedReports.value[0].moved).toEqual([])
+    expect(typedReports.value[0].groups.map((group) => group.number)).toEqual(['1'])
+  })
+
+  it('the reports the store holds as deleted', () => {
+    expectKeys(typedReportsDeleted, ANSWER_KEYS)
+    expect(typedReportsDeleted.value.length).toBeGreaterThan(0)
+    typedReportsDeleted.value.forEach((summary) => {
+      expectKeys(summary, LISTED_REPORT_KEYS)
+      expectActorKeys(summary.updated_by)
+      summary.sources.forEach((source) => expectKeys(source, SOURCE_REF_KEYS))
+      summary.groups.forEach((group) => expectKeys(group, GROUP_HEADING_KEYS))
+    })
+  })
+
+  it('one report, its document and every block it answered', () => {
+    expectKeys(typedReport, REPORT_ANSWER_KEYS)
+    expectKeys(typedReport.value, HYDRATED_REPORT_KEYS)
+    expectKeys(typedReport.value.look, LOOK_STATE_KEYS)
+    expect(typedReport.value.figures.length).toBeGreaterThan(0)
+    typedReport.value.figures.forEach((figure) => {
+      expectKeys(figure, CITED_FIGURE_KEYS)
+      expect(figure.placeholder).toBe('{{' + figure.key + '}}')
+    })
+    expect(typedReport.value.methods.length).toBeGreaterThan(0)
+    typedReport.value.methods.forEach((method) => expectKeys(method, REPORT_METHOD_KEYS))
+    typedReport.value.log.forEach((entry) => {
+      expectKeys(entry, REPORT_LOG_ENTRY_KEYS)
+      expectActorKeys(entry.actor)
+    })
+    expectKeys(typedReport.value.document, REPORT_DOCUMENT_KEYS)
+    expectKeys(typedReport.value.document.cover, REPORT_COVER_KEYS)
+    typedReport.value.document.sources.forEach((source) => expectKeys(source, SOURCE_REF_KEYS))
+    typedReport.value.document.groups.forEach((group) => {
+      expectKeys(group, NAMED_GROUP_KEYS)
+      group.blocks.forEach((held) => {
+        if (held.kind === 'narrative') expectKeys(held, NARRATIVE_BLOCK_KEYS)
+      })
+    })
+    typedReport.value.sources.forEach((source) => {
+      expectKeys(source, HYDRATED_SOURCE_KEYS)
+      if (source.database) expectKeys(source.database, DATABASE_KEYS)
+    })
+    expect(Object.keys(typedReport.value.blocks).length).toBeGreaterThan(0)
+    expect(typedReport.value.sections.length).toBeGreaterThan(0)
+    typedReport.value.sections.forEach((section) => {
+      expectKeys(section, HYDRATED_SECTION_KEYS)
+      section.items.forEach((item) => expectKeys(item, SECTION_ITEM_KEYS))
+    })
+    expectKeys(typedReport.value.check, REPORT_CHECK_KEYS)
+    Object.values(typedReport.value.blocks).forEach((block) => {
+      if (block.form === 'table') {
+        expectKeys(block, HYDRATED_TABLE_KEYS)
+        block.columns.forEach((column) => expectKeys(column, TABLE_COLUMN_KEYS))
+        block.rows.forEach((row) => expectKeys(row, TABLE_ROW_KEYS))
+      } else if (block.form === 'gate') {
+        expectKeys(block, HYDRATED_GATE_KEYS)
+        block.findings.forEach((finding) => expectKeys(finding, GATE_FINDING_KEYS))
+      } else {
+        expectKeys(block, HYDRATED_NARRATIVE_KEYS)
+        expectKeys(block.check, NARRATIVE_CHECK_KEYS)
+        block.moved.forEach((line) => expect(typeof line).toBe('string'))
+        block.check.moved.forEach((figure) => expectKeys(figure, MOVED_FIGURE_KEYS))
+        block.check.moved_sources.forEach((source) => expectKeys(source, MOVED_SOURCE_KEYS))
+        const parts: BodyPart[] = block.parts
+        expect(parts.length).toBeGreaterThan(0)
+        parts.forEach(expectBodyPartKeys)
+        const written = typedReport.value.document.groups
+          .flatMap((group) => group.blocks)
+          .find((held) => held.id === block.id)
+        if (written?.kind === 'narrative') {
+          expect(parts.map((part) => (part.kind === 'text' ? part.text : part.source)).join('')).toBe(written.body)
+        }
+        const runs: ProseRun[] = block.runs ?? []
+        expect(runs.length).toBeGreaterThan(0)
+        runs.forEach((run) => {
+          if (run.kind === 'text') {
+            expectKeys(run, TEXT_RUN_KEYS)
+          } else {
+            expectKeys(run, FIGURE_RUN_KEYS)
+            run.cites.forEach((cite) => expectKeys(cite, CITED_FIGURE_KEYS))
+          }
+        })
+      }
+    })
+  })
+
+  it('the check of a report', () => {
+    expectKeys(typedReportCheck, ANSWER_KEYS)
+    expectKeys(typedReportCheck.value, REPORT_CHECK_KEYS)
+    typedReportCheck.value.sources.forEach((source) => expectKeys(source, HYDRATED_SOURCE_KEYS))
+    typedReportCheck.value.narratives.forEach((narrative) => {
+      expectKeys(narrative, NARRATIVE_STATUS_KEYS)
+      narrative.moved.forEach((figure) => expectKeys(figure, MOVED_FIGURE_KEYS))
+      narrative.moved_sources.forEach((source) => expectKeys(source, MOVED_SOURCE_KEYS))
+    })
+    typedReportCheck.value.gates.forEach((gate) => {
+      expectKeys(gate, HYDRATED_GATE_KEYS)
+      gate.findings.forEach((finding) => expectKeys(finding, GATE_FINDING_KEYS))
+    })
   })
 })

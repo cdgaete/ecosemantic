@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 
+from ecosemantic.conformance.systems import frame_system, widget_linking
 from ecosemantic.errors import Invalid
 from ecosemantic.geometry import linked_code
 from ecosemantic.model.canonical import content_hash
@@ -11,7 +12,6 @@ from ecosemantic.model.entities import Database, Exchange, Process, ProductSyste
 from ecosemantic.model.refs import ForegroundRef, LinkedProcessRef, SystemRef
 from ecosemantic.ports.types import Activity
 from ecosemantic.scaling import scale, scaled_rows
-from tests.conftest import frame_system, widget_linking
 
 DATABASE = Database(
     name="d", elementary_flows="e", scheme="olca", version="1", system_model="unit process"

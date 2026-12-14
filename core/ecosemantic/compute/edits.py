@@ -28,6 +28,7 @@ from ecosemantic.model.entities import (
     ExchangeType,
     Override,
     Parameter,
+    ParameterPatch,
     Process,
     ProductSystem,
     Scenario,
@@ -79,9 +80,11 @@ def patch_product_system(
     description: str | None = None,
     notes: str | None = None,
     reference_process: str | None = None,
+    protected: bool | None = None,
 ) -> ProductSystem:
     """The document with the given fields replaced; at least one must be given, a name is not
-    blank, and a reference process must name a process of the document."""
+    blank, and a reference process must name a process of the document. `protected` is outside
+    the content hash, so setting it leaves the system's version where it is."""
     if name is not None:
         _stated(name, "the name of a product system")
     fields = {
@@ -89,10 +92,13 @@ def patch_product_system(
         "description": description,
         "notes": notes,
         "reference_process": reference_process,
+        "protected": protected,
     }
     given = {key: value for key, value in fields.items() if value is not None}
     if not given:
-        raise Invalid("name at least one of name, description, notes or reference_process")
+        raise Invalid(
+            "name at least one of name, description, notes, reference_process or protected"
+        )
     try:
         return ProductSystem.model_validate({**system.model_dump(), **given})
     except ValidationError as error:
@@ -546,17 +552,72 @@ def _parameter_users(system: ProductSystem, name: str) -> list[str]:
     return users
 
 
+def _merge_parameter(existing: Parameter | None, patch: Parameter | ParameterPatch) -> Parameter:
+    """The parameter a patch makes: each field it gives replaces the existing one's, and each
+    field it omits keeps it. A patch that names no existing parameter states a value or a
+    formula of its own."""
+    if existing is None:
+        if isinstance(patch, Parameter):
+            return patch
+        try:
+            return Parameter(
+                name=patch.name,
+                value=patch.value,
+                formula=patch.formula,
+                unit=patch.unit or "",
+                description=patch.description or "",
+                uncertainty=patch.uncertainty,
+            )
+        except ValidationError as error:
+            raise invalid(error) from error
+    sent = patch.model_fields_set
+    value = existing.value
+    formula = existing.formula
+    if "value" in sent and patch.value is not None:
+        value, formula = patch.value, None
+    elif "formula" in sent and patch.formula is not None:
+        value, formula = None, patch.formula
+    unit = patch.unit if "unit" in sent and patch.unit is not None else existing.unit
+    description = (
+        patch.description
+        if "description" in sent and patch.description is not None
+        else existing.description
+    )
+    if "uncertainty" in sent:
+        uncertainty = patch.uncertainty
+    elif formula is not None:
+        uncertainty = None
+    elif value is not None and value != existing.value:
+        uncertainty = followed(existing.uncertainty, value, f"parameter {patch.name!r}")
+    else:
+        uncertainty = existing.uncertainty
+    try:
+        return Parameter(
+            name=patch.name,
+            value=value,
+            formula=formula,
+            unit=unit,
+            description=description,
+            uncertainty=uncertainty,
+        )
+    except ValidationError as error:
+        raise invalid(error) from error
+
+
 def set_parameter_space(
     system: ProductSystem,
-    parameters: Sequence[Parameter] = (),
+    parameters: Sequence[Parameter | ParameterPatch] = (),
     cases: Sequence[Case] = (),
     delete_parameters: Sequence[str] = (),
     delete_cases: Sequence[str] = (),
 ) -> ProductSystem:
-    """The document with parameters and cases replaced by name and the named ones removed.
+    """The document with parameters patched by name, cases replaced by name and the named ones
+    removed.
 
-    A deleted name is refused when something that survives the write still uses it, so one
-    call can drop a parameter together with the formula and the case cells that used it.
+    A parameter patch keeps every field it omits, and a value it changes carries the existing
+    distribution onto the new value. A deleted name is refused when something that survives the
+    write still uses it, so one call can drop a parameter together with the formula and the case
+    cells that used it.
     """
     if not (parameters or cases or delete_parameters or delete_cases):
         raise Invalid("name parameters or cases to set or delete")
@@ -568,7 +629,7 @@ def set_parameter_space(
     by_case = {c.name: c for c in out.cases if c.name not in delete_cases}
     by_name = {p.name: p for p in out.parameters if p.name not in delete_parameters}
     for parameter in parameters:
-        by_name[parameter.name] = parameter
+        by_name[parameter.name] = _merge_parameter(by_name.get(parameter.name), parameter)
     out.parameters = list(by_name.values())
     literal = {p.name for p in out.parameters if p.formula is None}
     for case in cases:

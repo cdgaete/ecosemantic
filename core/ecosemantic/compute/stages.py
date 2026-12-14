@@ -10,7 +10,7 @@ from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import Process, ProductSystem
 from ecosemantic.model.refs import BackgroundRef, ForegroundRef, LinkedProcessRef
 from ecosemantic.model.stages import stage_of, stage_order
-from ecosemantic.ports.types import OwnPart, OwnParts, fraction_of
+from ecosemantic.ports.types import Decomposition, OwnPart, OwnParts, fraction_of
 
 StageInputKind = Literal["process", "remainder"]
 
@@ -91,6 +91,14 @@ def _process(process: Process, part: OwnPart, total: float, floor: float) -> Sta
         direct=part.direct,
         inputs=_inputs(part, total, floor),
     )
+
+
+def default_decomposition(system: ProductSystem) -> Decomposition:
+    """The decomposition a caller naming none gets: by stage when any process of the system
+    states a life-cycle stage, by process otherwise."""
+    if any(stage_of(process) is not None for process in system.processes):
+        return "stage"
+    return "process"
 
 
 def by_stage(system: ProductSystem, parts: OwnParts, cutoff: float) -> list[StagePart]:

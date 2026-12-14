@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -11,6 +12,8 @@ import pytest
 from fastmcp import Client
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from ecosemantic.conformance.data import FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.local import build_context
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.host import HOST_PATHS
@@ -18,8 +21,6 @@ from ecosemantic.mcp.reach import BRIDGE_EXTENSION
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import ProductSystem
 from tests.callers import PATH, posted
-from tests.conftest import fixture_system
-from tests.fixture_data import FIXTURE_DB
 from tests.mcp.test_installs import sources
 from tests.memory_installs import MemoryInstaller, MemoryInstalls
 
@@ -122,6 +123,12 @@ def arguments_of(tool: str, system: ProductSystem, work: Path) -> dict[str, obje
             "replace": True,
         },
         "export_tables": {"product_system_id": str(system.id), "path": str(work), "replace": True},
+        "export_report": {
+            "report_id": str(uuid.uuid4()),
+            "path": str(work / "mine.txt"),
+            "format": "json",
+            "replace": True,
+        },
         "import_product_system": {"path": str(work / "mine.txt")},
         "import_tables": {"path": str(work)},
         "install_database": {

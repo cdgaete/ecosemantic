@@ -6,11 +6,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.engine.background import Background, Factors, Rows
 from ecosemantic.errors import Conflict, Invalid, NotFound
 from ecosemantic.model.entities import Method, Uncertainty
 from tests.engine.conftest import SMALL, SMALL_GWP, small
-from tests.fixture_data import FIXTURE_DATABASE
 
 
 def test_a_dataset_using_its_own_product_sums_onto_the_diagonal() -> None:

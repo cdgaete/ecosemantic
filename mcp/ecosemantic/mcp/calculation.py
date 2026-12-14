@@ -19,7 +19,7 @@ from ecosemantic.compute.results import (
     PinBehind,
     VariantScores,
 )
-from ecosemantic.compute.stages import by_stage
+from ecosemantic.compute.stages import by_stage, default_decomposition
 from ecosemantic.compute.totals import total_deltas, totals_of, with_totals
 from ecosemantic.errors import Invalid, NotFound, StaleScenario
 from ecosemantic.mcp.context import ServerContext
@@ -169,6 +169,14 @@ async def one_method(
     return methods[0], hint
 
 
+def named_by_store[T: (ContributionResult, ImpactResult)](result: T, base: ProductSystem) -> T:
+    """The result, naming the stored system it was read from and the hash it was calculated at,
+    both None for a system no store holds."""
+    result.product_system_id = None if base.hash is None else base.id
+    result.at_hash = base.hash
+    return result
+
+
 async def impact_of(
     calculation: CalculationPort,
     base: ProductSystem,
@@ -248,7 +256,7 @@ async def impact_of(
                 paired_deltas=paired,
             )
         )
-    return result
+    return named_by_store(result, base)
 
 
 def result_link(
@@ -432,13 +440,13 @@ async def contributions_of(
             treatments_run_backwards=backwards,
             variant=variant,
         )
-    return value
+    return named_by_store(value, base)
 
 
 async def contribution_analysis(
     context: ServerContext,
     product_system_id: str,
-    by: Decomposition = "process",
+    by: Decomposition | None = None,
     method_id: str | None = None,
     impact_method: str | None = None,
     demand: list[DemandItem] | None = None,
@@ -451,6 +459,7 @@ async def contribution_analysis(
     stored = await context.storage.get_product_system(as_uuid(product_system_id))
     linked = await linked_documents(stored, context.storage.get_version)
     base = materialize(stored) if variant is None else await variant_of(context, stored, variant)
+    chosen = default_decomposition(base) if by is None else by
     method, hint = await one_method(
         context.inventory, stored.database.name, method_id, impact_method
     )
@@ -462,7 +471,7 @@ async def contribution_analysis(
         linked,
         method,
         items,
-        by,
+        chosen,
         top_n,
         max_level,
         max_nodes,
@@ -472,7 +481,7 @@ async def contribution_analysis(
     link = result_link(
         context,
         stored,
-        DECOMPOSITION_PAGES[by],
+        DECOMPOSITION_PAGES[chosen],
         method_id,
         impact_method,
         demand=demand,
@@ -589,6 +598,8 @@ def register(server: FastMCP) -> None:
             "metadata names, in the order a walk from the functional unit meets them, processes "
             "of no stage last: each stage holds each of its processes' own part, its direct "
             "emissions and each input's cumulative score, and the stages sum to the total. "
+            "Without by it splits by stage where any process names a stage, which is the split "
+            "the page's cards draw, and by process where none does. "
             "variant names a case or a scenario to decompose in place of the base. Same "
             f"total every way. by='path' stops at max_level (default {MAX_LEVEL}) and "
             f"max_nodes (default {MAX_NODES}) and folds a branch below cutoff (default "

@@ -15,6 +15,8 @@ from mcp.types import Implementation
 from starlette.testclient import TestClient
 
 from ecosemantic import workspace as python_api
+from ecosemantic.conformance.data import FIXTURE_BIO, FLOW_IDS
+from ecosemantic.conformance.systems import fixture_system, frame_system, widget_linking
 from ecosemantic.errors import NotFound
 from ecosemantic.geometry import LINKED_HEIGHT, ROW_HEIGHT
 from ecosemantic.layout import arrange
@@ -36,13 +38,13 @@ from ecosemantic.model.entities import (
 from ecosemantic.model.refs import ElementaryFlowRef, ForegroundRef
 from ecosemantic.package.sidecar import LAYOUT_FILE, SIDECAR_DIR
 from ecosemantic.ports.inventory import InventoryPort, no_flow
+from ecosemantic.ports.resolver import FlowInfo
 from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import ElementaryFlow, Layout, Spot
 from ecosemantic.troubles import score, troubles
 from ecosemantic.view.app import build_view
-from tests.conftest import fixture_system, frame_system, widget_linking
-from tests.fixture_data import FIXTURE_BIO, FLOW_IDS
 from tests.layout_fixtures import staged_nine
+from tests.memory_storage import MemoryStorage
 
 
 async def test_the_map_names_every_card_and_says_what_is_wrong(
@@ -478,13 +480,37 @@ async def test_a_layout_reads_its_flows_in_one_call_per_database(
     assert one_read == await graph_layout(context, str(system.id), detail="full")
 
 
+class _AnswersOneFlow:
+    """The context's resolver, and one elementary flow its database lacks: a store renders what
+    it saves, so the save resolves every reference the system names."""
+
+    def __init__(self, resolver, absent: ElementaryFlowRef) -> None:
+        self.resolver = resolver
+        self.absent = absent
+
+    def background(self, ref):
+        return self.resolver.background(ref)
+
+    def flow(self, ref):
+        if ref == self.absent:
+            return FlowInfo(
+                name="Methane, fossil",
+                compartment="air",
+                sub_compartment=None,
+                unit="kilogram",
+                flow_type="emission",
+            )
+        return self.resolver.flow(ref)
+
+
 async def test_a_layout_names_the_flow_its_database_lacks(ports_only: ServerContext) -> None:
     system = _with_an_extra_emission(fixture_system().product_system)
     absent = ElementaryFlowRef(database=FIXTURE_BIO, id=FLOW_IDS["ch4"][:-1] + "0")
     system.process("widget").exchanges[-1].input = absent
-    await ports_only.storage.put_product_system(system, ports_only.actor, "created")
     counted = CountedFlows(ports_only.inventory)
-    wrapped = dataclasses.replace(ports_only, inventory=counted)
+    storage = MemoryStorage(_AnswersOneFlow(ports_only.resolver, absent))
+    wrapped = dataclasses.replace(ports_only, storage=storage, inventory=counted)
+    await storage.put_product_system(system, wrapped.actor, "created")
     with pytest.raises(NotFound) as raised:
         await graph_layout(wrapped, str(system.id))
     assert str(raised.value) == str(no_flow(absent))
@@ -1207,7 +1233,9 @@ async def test_a_slow_arrangement_leaves_the_event_loop_free(
     finally:
         answered.set()
         await sampler
-    assert max(gaps) < 0.25
+    # an arrangement on the loop holds it for its whole 1 s; the SDK's list of every tool, which
+    # each call makes, holds it 0.21-0.23 s under coverage
+    assert max(gaps) < 1.0
 
 
 async def test_an_unreadable_layout_names_release_all_and_no_path(

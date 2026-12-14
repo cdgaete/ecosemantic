@@ -68,6 +68,10 @@ describe('activity', () => {
   it("shows an agent's work in progress, with a failed call in the destructive colour", async () => {
     renderAt('/', <LogPage view={view} />)
     const progress = await screen.findByLabelText('Work in progress')
+    const heading = await within(progress).findByTitle(
+      'Calls grouped by client fixture-agent, split after 30 minutes of inactivity · 2026-11-19T15:55:50.767677Z',
+    )
+    expect(heading).toHaveTextContent(/^client fixture-agent · /)
     const line = await within(progress).findByRole('button', { name: 'search_processes · get_background_process, 1 failed' })
     expect(line).toHaveClass('text-destructive')
     fireEvent.click(line)

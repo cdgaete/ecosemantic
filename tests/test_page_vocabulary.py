@@ -8,6 +8,14 @@ from pathlib import Path
 from typing import get_args
 from urllib.parse import parse_qs, urlsplit
 
+from ecosemantic.compute.reports import (
+    BlockState,
+    ChartKind,
+    FigureLabel,
+    GateOutcome,
+    SourceState,
+    StalenessGrade,
+)
 from ecosemantic.compute.stages import StageInputKind
 from ecosemantic.events import EventKind
 from ecosemantic.mcp.accounts import ACCOUNTS_PATH, Reach
@@ -15,6 +23,7 @@ from ecosemantic.mcp.calculation import DECOMPOSITION_PAGES, result_link
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.discovery import VocabularyKind
 from ecosemantic.mcp.installs import databases_link
+from ecosemantic.mcp.reports import report_link
 from ecosemantic.mcp.runs import simulation_link
 from ecosemantic.model.entities import (
     ActorKind,
@@ -25,6 +34,20 @@ from ecosemantic.model.entities import (
 )
 from ecosemantic.model.refs import DemandItem, ForegroundRef, Scheme
 from ecosemantic.model.summary import SummaryKind
+from ecosemantic.ports.brand import LogoKind
+from ecosemantic.ports.calculation import CUTOFF, MAX_LEVEL, MAX_NODES, TOP_N
+from ecosemantic.ports.reports import (
+    BlockKind,
+    BlockWidth,
+    GateCheck,
+    NoticeWhen,
+    RankOrder,
+    ReportFormat,
+    RollupGrouping,
+    SensitivityMode,
+    ShowAs,
+    Sign,
+)
 from ecosemantic.ports.types import (
     CallOutcome,
     ChangeOp,
@@ -58,6 +81,8 @@ RESULTS_EDITOR = REPOSITORY / "page" / "src" / "editors" / "results" / "ResultsE
 RESULT_PARAMS = REPOSITORY / "page" / "src" / "editors" / "results" / "params.ts"
 CALCULATION = REPOSITORY / "mcp" / "ecosemantic" / "mcp" / "calculation.py"
 KINDS = REPOSITORY / "page" / "src" / "requests" / "kinds.ts"
+SETTINGS = REPOSITORY / "page" / "src" / "editors" / "reports" / "settings.ts"
+REPORT_EDITOR = REPOSITORY / "page" / "src" / "editors" / "reports" / "ReportEditor.tsx"
 
 VIEW = "http://127.0.0.1:8765"
 RESULT_QUERY = {"method_id", "impact_method", "variants", "amount", "variant"}
@@ -93,6 +118,23 @@ VOCABULARIES: dict[str, object] = {
     "SummaryKind": SummaryKind,
     "CallOutcome": CallOutcome,
     "Reach": Reach,
+    "ShowAs": ShowAs,
+    "BlockWidth": BlockWidth,
+    "BlockKind": BlockKind,
+    "RollupGrouping": RollupGrouping,
+    "SensitivityMode": SensitivityMode,
+    "GateCheck": GateCheck,
+    "NoticeWhen": NoticeWhen,
+    "RankOrder": RankOrder,
+    "Sign": Sign,
+    "ReportFormat": ReportFormat,
+    "SourceState": SourceState,
+    "BlockState": BlockState,
+    "GateOutcome": GateOutcome,
+    "StalenessGrade": StalenessGrade,
+    "FigureLabel": FigureLabel,
+    "ChartKind": ChartKind,
+    "LogoKind": LogoKind,
 }
 
 STRING_UNION = r"'[^']*'(?:\s*\|\s*'[^']*')+"
@@ -113,6 +155,9 @@ SINGLE_QUOTED = re.compile(r"'([^']*)'")
 KIND = re.compile(r"^  (\w+): \{$", re.MULTILINE)
 KIND_LABEL = re.compile(r"^    label: '([^']*)',$", re.MULTILINE)
 KIND_LINE = re.compile(r"^    line: '([^']*)',$", re.MULTILINE)
+LIMITS = re.compile(r"export const CONTRIBUTION_LIMITS = \{([^}]*)\}")
+LIMIT_FIELD = re.compile(r"(\w+):\s*(-?\d+(?:\.\d+)?)")
+NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])")
 
 
 def page_vocabularies(source: str | None = None) -> dict[str, set[str]]:
@@ -240,6 +285,7 @@ def test_every_page_route_python_writes_is_one_the_page_serves(
         simulation_link(bound, run),
         databases_link(bound),
         bound.page_at(ACCOUNTS_PATH),
+        report_link(bound, uuid.uuid4()),
     ):
         assert link is not None
         assert any(p.fullmatch(urlsplit(link).path) for p in builders.values()), link
@@ -260,3 +306,33 @@ def test_every_page_route_python_writes_is_one_the_page_serves(
         assert page in routed, page
         assert any(p.fullmatch(urlsplit(link).path) for p in builders.values()), link
         assert RESULT_QUERY <= set(parse_qs(urlsplit(link).query)) <= read, page
+
+
+def contribution_limits(source: str | None = None) -> dict[str, int | float]:
+    """The limits a new contribution starts at, under the names the calculation port writes."""
+    if source is None:
+        source = SETTINGS.read_text(encoding="utf-8")
+    declared = LIMITS.search(source)
+    assert declared is not None, "settings.ts declares no CONTRIBUTION_LIMITS"
+    return {name: float(number) for name, number in LIMIT_FIELD.findall(declared.group(1))}
+
+
+def new_block_body(source: str | None = None) -> str:
+    """The builder a new block is made by, as ReportEditor.tsx writes it."""
+    if source is None:
+        source = REPORT_EDITOR.read_text(encoding="utf-8")
+    start = source.index("function newBlock(")
+    return source[start : source.index("\n}\n", start)]
+
+
+def test_the_page_starts_a_contribution_at_the_server_s_limits() -> None:
+    """A new contribution names no limit of its own: settings.ts holds the port's four, once."""
+    assert contribution_limits() == {
+        "top_n": TOP_N,
+        "cutoff": CUTOFF,
+        "max_level": MAX_LEVEL,
+        "max_nodes": MAX_NODES,
+    }
+    body = new_block_body()
+    assert "...CONTRIBUTION_LIMITS" in body
+    assert set(NUMBER.findall(body)) == {"0"}

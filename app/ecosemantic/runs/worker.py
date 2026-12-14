@@ -5,13 +5,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from ecosemantic.backends.filesystem.run_folder import beat, run_dir
 from ecosemantic.backends.filesystem.runs import FilesystemRuns
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
+from ecosemantic.backends.filesystem.systems import FilesystemSystemRecords
 from ecosemantic.backends.native.calculation import NativeCalculation
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.store import NativeStore
@@ -21,51 +21,71 @@ from ecosemantic.compute.totals import with_totals
 from ecosemantic.engine.solver import DEFAULT_SOLVER, SOLVERS, SolverName
 from ecosemantic.errors import EcoSemanticError, error_payload, failure_payload
 from ecosemantic.package.resolver import InventoryResolver
+from ecosemantic.package.systems import StoredSystems
+from ecosemantic.ports.calculation import CalculationPort
+from ecosemantic.ports.run import RunPort
+from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import MonteCarloResult, RunPatch, RunProgress, System
 
 
+async def _beaten(beat: Callable[[], Awaitable[None]]) -> None:
+    """A run's beat, awaited on the loop a worker hands it to."""
+    await beat()
+
+
 def _reporter(
-    runs: FilesystemRuns, run_id: uuid.UUID, folder: Path
+    runs: RunPort,
+    run_id: uuid.UUID,
+    beat: Callable[[], Awaitable[None]],
+    loop: asyncio.AbstractEventLoop,
 ) -> Callable[[int, float | None], bool]:
     """A callback for the sampling loop: beat the heartbeat, record the iteration, and stop when
     asked.
 
-    It runs on the store's worker thread, so it reads and writes the record synchronously
-    and never touches the event loop.
+    The sampling loop calls it on the store's worker thread, which runs no event loop, so it hands
+    the beat and the patch to the loop `carry_run` runs on and waits for them.
     """
 
     def watch(iterations: int, worst: float | None) -> bool:
-        beat(folder)
-        patched = runs.apply_patch(
-            run_id, RunPatch(progress=RunProgress(iterations=iterations, worst_rel_se=worst))
-        )
+        asyncio.run_coroutine_threadsafe(_beaten(beat), loop).result()
+        patched = asyncio.run_coroutine_threadsafe(
+            runs.update_run(
+                run_id, RunPatch(progress=RunProgress(iterations=iterations, worst_rel_se=worst))
+            ),
+            loop,
+        ).result()
         return not patched.cancel_requested
 
     return watch
 
 
-async def _carry(
-    systems: Path, data: Path, runs_root: Path, run_id: uuid.UUID, solver: SolverName
+async def carry_run(
+    storage: StoragePort,
+    runs: RunPort,
+    calculation: CalculationPort,
+    run_id: uuid.UUID,
+    beat: Callable[[], Awaitable[None]],
 ) -> None:
-    runs = FilesystemRuns(runs_root)
-    folder = run_dir(runs_root, run_id)
-    beat(folder)
-    store = NativeStore(data, solver)
+    """Carry one run to a terminal status on the ports given, beating as it samples.
+
+    The one bridge from the sampling loop's thread to this loop, which the run store is written
+    from, is `_reporter`, so a store on an asynchronous pool carries a run as the folder store
+    does.
+    """
+    await beat()
+    run = await runs.get_run(run_id)
+    await runs.update_run(run_id, RunPatch(status="running", started_at=datetime.now(UTC)))
     try:
-        run = await runs.get_run(run_id)
-        await runs.update_run(run_id, RunPatch(status="running", started_at=datetime.now(UTC)))
-        resolver = InventoryResolver(NativeInventory(store))
-        storage = FilesystemStorage(systems, resolver)
         stored = await storage.get_version(run.product_system_id, run.at_hash)
         linked = await linked_documents(stored, storage.get_version)
         system = System.of(materialize(stored), linked)
         result: MonteCarloResult = with_totals(
-            await NativeCalculation(store).monte_carlo(
+            await calculation.monte_carlo(
                 system,
                 run.demand,
                 run.methods,
                 run.config,
-                on_iteration=_reporter(runs, run_id, folder),
+                on_iteration=_reporter(runs, run_id, beat, asyncio.get_running_loop()),
             ),
             run.weighting_sets,
             run.methods,
@@ -94,6 +114,22 @@ async def _carry(
             ),
         )
         raise
+
+
+async def _carry(
+    systems: Path, data: Path, runs_root: Path, run_id: uuid.UUID, solver: SolverName
+) -> None:
+    runs = FilesystemRuns(runs_root)
+    folder = run_dir(runs_root, run_id)
+    store = NativeStore(data, solver)
+    try:
+        resolver = InventoryResolver(NativeInventory(store))
+        storage = StoredSystems(FilesystemSystemRecords(systems), resolver)
+
+        async def beat_in_the_folder() -> None:
+            await asyncio.to_thread(beat, folder)
+
+        await carry_run(storage, runs, NativeCalculation(store), run_id, beat_in_the_folder)
     finally:
         store.close()
 

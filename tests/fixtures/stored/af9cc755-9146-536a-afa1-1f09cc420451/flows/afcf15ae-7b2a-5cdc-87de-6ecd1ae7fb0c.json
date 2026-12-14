@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "afcf15ae-7b2a-5cdc-87de-6ecd1ae7fb0c",
+  "category": "ecoinvent-3.11-cutoff/products",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T20:41:13.809311+00:00",
+  "name": "organic cotton fibre",
+  "version": "01.00.000"
+}

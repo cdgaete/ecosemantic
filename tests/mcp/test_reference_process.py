@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from fastmcp import Client, FastMCP
 
+from ecosemantic.conformance.data import GWP
 from ecosemantic.model.entities import ProductSystem, method_id
 from ecosemantic.package.package import read_package, unzip_package
-from tests.fixture_data import GWP
 
 GWP_ID = method_id(" > ".join(GWP))
 

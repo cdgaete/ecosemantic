@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from importlib import metadata
+from typing import cast
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
@@ -17,7 +18,7 @@ from ecosemantic.mcp.context import Callers, ServerContext
 from ecosemantic.mcp.direct import run_tool
 from ecosemantic.mcp.envelopes import Answer, Listing, as_uuid, envelope_of
 from ecosemantic.mcp.parameters import ParameterSpace, space_of
-from ecosemantic.mcp.systems import get_product_system
+from ecosemantic.mcp.systems import SystemRead, get_product_system
 from ecosemantic.model.validation import anchors
 from ecosemantic.ports.types import LogEntry, MonteCarloConfig, RequestDraft
 from ecosemantic.view.handling import (
@@ -26,6 +27,7 @@ from ecosemantic.view.handling import (
     created,
     envelope_response,
     for_caller,
+    json_object,
 )
 
 GATE_PARAMETER = "token"
@@ -62,17 +64,6 @@ async def call_tool(
         return JSONResponse(await structured(server, context, name, arguments, started))
     except ToolRefused as refused:
         return refused.response
-
-
-async def json_object(request: Request) -> dict[str, JsonValue]:
-    """The request body as a JSON object; Invalid when it is not one."""
-    try:
-        body = await request.json()
-    except ValueError as error:
-        raise Invalid("the body is not JSON") from error
-    if not isinstance(body, dict):
-        raise Invalid("the body is not a JSON object")
-    return body
 
 
 def arguments(query: Mapping[str, str]) -> dict[str, JsonValue]:
@@ -151,7 +142,11 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
             server,
             context,
             "get_product_system",
-            {"product_system_id": request.path_params["id"], "variant": args.get("variant")},
+            {
+                "product_system_id": request.path_params["id"],
+                "variant": args.get("variant"),
+                "detail": "full",
+            },
         )
 
     @for_caller(callers)
@@ -168,7 +163,10 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
                 "get_parameters",
                 {"product_system_id": request.path_params["id"], "content_hash": content_hash},
             )
-        read = await get_product_system(context, request.path_params["id"], variant)
+        read = cast(
+            SystemRead,
+            await get_product_system(context, request.path_params["id"], variant, "full"),
+        )
         return JSONResponse(
             Answer[ParameterSpace](value=space_of(read.value)).model_dump(mode="json")
         )
@@ -221,13 +219,17 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
 
     @for_caller(callers)
     async def server_details(request: Request, context: ServerContext) -> Response:
-        """The client that introduced itself, this package's version and the two directories."""
+        """The client that introduced itself, the person the request is signed in as, the account
+        page a bridge or a platform serves, this package's version and the two directories, which
+        a context that serves a person names not at all."""
         return JSONResponse(
             {
                 "client": context.client or None,
+                "person": None if context.person is None else context.person.model_dump(),
+                "account": context.accounts.account,
                 "version": metadata.version("ecosemantic"),
-                "data_dir": str(context.data_dir),
-                "systems_dir": str(context.systems_dir),
+                "data_dir": None if context.person is not None else str(context.data_dir),
+                "systems_dir": None if context.person is not None else str(context.systems_dir),
             }
         )
 

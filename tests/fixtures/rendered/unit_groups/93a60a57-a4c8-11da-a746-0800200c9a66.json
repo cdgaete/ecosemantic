@@ -1,0 +1,20 @@
+{
+  "@type": "UnitGroup",
+  "@id": "93a60a57-a4c8-11da-a746-0800200c9a66",
+  "defaultFlowProperty": {
+    "@type": "FlowProperty",
+    "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+    "name": "Mass"
+  },
+  "lastChange": "2026-12-09T19:07:49.606504+00:00",
+  "name": "Units of mass",
+  "units": [
+    {
+      "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+      "conversionFactor": 1.0,
+      "isRefUnit": true,
+      "name": "kg"
+    }
+  ],
+  "version": "01.00.000"
+}

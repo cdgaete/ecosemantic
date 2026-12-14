@@ -5,26 +5,11 @@ from __future__ import annotations
 import math
 
 import olca_schema as o
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from ecosemantic.errors import Invalid, NotSupported, said
 from ecosemantic.model.entities import REQUIRED_PARAMS, Uncertainty, UncertaintyType
-
-
-class WrittenLognormal(BaseModel):
-    """A lognormal's parameters as they were written, which the geometric mean and deviation
-    return only within their last place."""
-
-    loc: float
-    scale: float
-
-
-class Bounds(BaseModel):
-    """The range openLCA writes for a uniform and a triangular and holds nowhere for a lognormal
-    and a normal, either end None where the distribution states none."""
-
-    minimum: float | None = None
-    maximum: float | None = None
+from ecosemantic.ports.records import Bounds, WrittenLognormal
 
 
 def _states_its_range(uncertainty: Uncertainty) -> bool:

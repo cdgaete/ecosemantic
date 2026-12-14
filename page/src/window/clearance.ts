@@ -4,6 +4,7 @@ import { create } from 'zustand'
 export type Side = 'left' | 'top' | 'right' | 'bottom'
 export type Box = { left: number; top: number; right: number; bottom: number }
 export type Clearance = Record<Side, number>
+export type Measured = { side: Side; box: Box; tools?: boolean }
 
 export const ISLAND_GAP = 12
 
@@ -27,12 +28,14 @@ export function clearanceOf(frame: Box, islands: { side: Side; box: Box }[], gap
 
 interface ClearanceState {
   clearance: Clearance
-  setClearance: (clearance: Clearance) => void
+  measured: Measured[]
+  setClearance: (clearance: Clearance, measured?: Measured[]) => void
 }
 
 export const useClearance = create<ClearanceState>((set) => ({
   clearance: { left: ISLAND_GAP, top: ISLAND_GAP, right: ISLAND_GAP, bottom: ISLAND_GAP },
-  setClearance: (clearance) => set({ clearance }),
+  measured: [],
+  setClearance: (clearance, measured = []) => set({ clearance, measured }),
 }))
 
 function sideOf(element: HTMLElement): Side {
@@ -48,13 +51,10 @@ export function useIslandClearance(frame: RefObject<HTMLElement | null>, layout:
     const host = frame.current
     if (host === null || held) return
     const islands = Array.from(host.querySelectorAll<HTMLElement>('[data-clear]')).map((element) => ({ side: sideOf(element), element }))
-    const measure = () =>
-      setClearance(
-        clearanceOf(
-          host.getBoundingClientRect(),
-          islands.map(({ side, element }) => ({ side, box: element.getBoundingClientRect() })),
-        ),
-      )
+    const measure = () => {
+      const measured = islands.map(({ side, element }) => ({ side, box: element.getBoundingClientRect(), tools: element.hasAttribute('data-tools') }))
+      setClearance(clearanceOf(host.getBoundingClientRect(), measured), measured)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(host)

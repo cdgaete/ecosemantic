@@ -6,7 +6,7 @@ import { api, oldestPending } from './client'
 import { connectEvents, type EventStream } from './connect'
 import { keys } from './queries'
 import { STREAM_KINDS } from './streamKinds'
-import type { LogEntry, StreamEvent, SystemRead } from './types'
+import type { Answer, LogEntry, Run, RunState, StreamEvent, SystemRead } from './types'
 
 export type Connection = 'connecting' | 'open' | 'retrying' | 'closed'
 const MAX_ERRORS = 30
@@ -86,6 +86,16 @@ function withoutLatest(systemId: string): Record<string, LogEntry> {
   return Object.fromEntries(Object.entries(useLive.getState().latest).filter(([id]) => id !== systemId))
 }
 
+function patchRun(client: QueryClient, systemId: string, run: Run): void {
+  client.setQueryData(keys.run(run.id), { value: run, hint: null, view_url: null })
+  client.setQueryData<Answer<RunState[]>>(keys.runs(systemId), (current) => {
+    if (current === undefined) return current
+    const found = current.value.some((entry) => entry.id === run.id)
+    if (!found) return current
+    return { ...current, value: current.value.map((entry) => (entry.id === run.id ? run : entry)) }
+  })
+}
+
 function forSystem(systemId: string, client: QueryClient, event: StreamEvent): void {
   if (event.kind === 'entry') {
     const entry = event.entry
@@ -94,7 +104,7 @@ function forSystem(systemId: string, client: QueryClient, event: StreamEvent): v
   } else if (event.kind === 'layout') invalidate(client, keys.layouts(systemId))
   else if (event.kind === 'request' || event.kind === 'resolution') invalidate(client, keys.requests(systemId), keys.system(systemId))
   else if (event.kind === 'run') {
-    if (event.run) client.setQueryData(keys.run(event.run.id), { value: event.run, hint: null, view_url: null })
+    if (event.run) patchRun(client, systemId, event.run)
     invalidate(client, keys.runs(systemId))
   } else if (event.kind === 'deleted') {
     const gone = followed.get(systemId)
@@ -123,8 +133,15 @@ function forProcess(client: QueryClient, event: StreamEvent): void {
   } else if (event.kind === 'install') {
     invalidate(client, keys.installs)
     if (event.install?.status === 'done') invalidate(client, keys.databases)
+  } else if (event.kind === 'run' && event.product_system_id !== null) {
+    if (event.run) patchRun(client, event.product_system_id, event.run)
+    invalidate(client, keys.runs(event.product_system_id))
   } else if (event.kind === 'entry' || event.kind === 'deleted') invalidate(client, keys.systems)
   else if (event.kind === 'request' || event.kind === 'resolution') invalidate(client, keys.home)
+  else if (event.kind === 'report') {
+    invalidate(client, keys.reports)
+    if (event.report_id !== null) invalidate(client, keys.report(event.report_id))
+  }
 }
 
 function openShared(client: QueryClient): EventStream {

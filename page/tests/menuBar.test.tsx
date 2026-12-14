@@ -18,6 +18,7 @@ const all = menus({
   openNavigation: nothing,
   importFile: nothing,
   downloadResult: nothing,
+  pinResult: nothing,
   setTheme: nothing,
   newRequest: nothing,
   reorganise: nothing,

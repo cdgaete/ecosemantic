@@ -5,13 +5,13 @@ from __future__ import annotations
 import pytest
 
 from ecosemantic.compute.stages import by_stage
+from ecosemantic.conformance.calculation import GWP_METHOD
+from ecosemantic.conformance.data import CODES, FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import ProductSystem
 from ecosemantic.model.refs import BackgroundRef, ForegroundRef
 from ecosemantic.ports.types import InputPart, OwnPart, OwnParts, Score
-from tests.conformance.calculation import GWP_METHOD
-from tests.conftest import fixture_system
-from tests.fixture_data import CODES, FIXTURE_DB
 
 STEEL = BackgroundRef(database=FIXTURE_DB, id=CODES["steel"])
 ELEC = BackgroundRef(database=FIXTURE_DB, id=CODES["elec"])

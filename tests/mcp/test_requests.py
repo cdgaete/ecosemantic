@@ -64,7 +64,9 @@ async def test_a_request_rides_on_the_next_write_and_resolves_once(
         ).structured_content["value"]
         assert resolved["outcome"]["resolution"] == "overridden"
         read = (
-            await client.call_tool("get_product_system", {"product_system_id": bottle})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": bottle, "detail": "full"}
+            )
         ).structured_content
         assert read["open_requests"] == 0
         assert (

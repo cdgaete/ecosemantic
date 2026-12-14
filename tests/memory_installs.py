@@ -7,8 +7,8 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator
 
-from ecosemantic.errors import NotFound
 from ecosemantic.ports import posted
+from ecosemantic.ports.posted import no_record
 from ecosemantic.ports.types import (
     Account,
     DatabaseSource,
@@ -46,7 +46,7 @@ class MemoryInstalls:
     def read_record(self, install_id: uuid.UUID) -> Install:
         """One install, read synchronously, as the filesystem store reads one."""
         if install_id not in self._installs:
-            raise NotFound(f"no install {install_id}")
+            raise no_record("install", install_id)
         return self._installs[install_id]
 
     def apply_patch(self, install_id: uuid.UUID, patch: InstallPatch) -> Install:

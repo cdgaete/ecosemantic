@@ -1,0 +1,13 @@
+{
+  "@type": "FlowProperty",
+  "@id": "838aaa20-0117-11db-92e3-0800200c9a66",
+  "flowPropertyType": "PHYSICAL_QUANTITY",
+  "lastChange": "2026-12-09T20:41:13.808831+00:00",
+  "name": "Goods transport (mass*distance)",
+  "unitGroup": {
+    "@type": "UnitGroup",
+    "@id": "838aaa21-0117-11db-92e3-0800200c9a66",
+    "name": "Units of mass*length"
+  },
+  "version": "01.00.000"
+}

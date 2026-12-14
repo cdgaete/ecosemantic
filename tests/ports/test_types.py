@@ -7,6 +7,7 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
+from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.errors import (
     Conflict,
     EcoSemanticError,
@@ -61,7 +62,6 @@ from ecosemantic.ports.types import (
     source_credential,
 )
 from tests.conftest import drawn_counts
-from tests.fixture_data import FIXTURE_DATABASE
 
 
 def test_errors_share_a_base() -> None:

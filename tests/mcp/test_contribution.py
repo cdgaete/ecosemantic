@@ -11,6 +11,12 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
 from ecosemantic.compute.results import InventoryResult
+from ecosemantic.compute.stages import default_decomposition
+from ecosemantic.conformance.data import CODES as FIXTURE_CODES
+from ecosemantic.conformance.data import FIXTURE_BIO, FIXTURE_DB, FIXTURE_FINGERPRINT, GWP
+from ecosemantic.conformance.data import FLOW_IDS as FIXTURE_FLOW_IDS
+from ecosemantic.conformance.data import FLOWS as FIXTURE_FLOWS
+from ecosemantic.conformance.systems import NS, fixture_system
 from ecosemantic.mcp import calculation
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.entities import (
@@ -25,11 +31,6 @@ from ecosemantic.model.entities import (
 from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef
 from ecosemantic.ports.inventory import InventoryPort
 from ecosemantic.ports.types import InventoryOrder, Side
-from tests.conftest import NS, fixture_system
-from tests.fixture_data import CODES as FIXTURE_CODES
-from tests.fixture_data import FIXTURE_BIO, FIXTURE_DB, FIXTURE_FINGERPRINT, GWP
-from tests.fixture_data import FLOW_IDS as FIXTURE_FLOW_IDS
-from tests.fixture_data import FLOWS as FIXTURE_FLOWS
 from tests.registered import registered
 
 GWP_ID = method_id(" > ".join(GWP))
@@ -569,6 +570,53 @@ async def test_the_split_by_stage_through_the_tool_sums_to_calculate_impact(
     assert out["total"]["value"] == pytest.approx(4.158)
     assert out["total"]["value"] == pytest.approx(scored["scores"][0]["value"])
     assert "variant" not in parse_qs(urlsplit(split["view_url"]).query)
+
+
+async def test_an_omitted_by_splits_a_staged_system_by_stage(
+    page_server: FastMCP, staged: uuid.UUID
+) -> None:
+    args = {"product_system_id": str(staged), "method_id": GWP_ID}
+    async with Client(page_server) as client:
+        split = (await client.call_tool("contribution_analysis", args)).structured_content
+    out = split["value"]
+    assert out["by"] == "stage" and out["processes"] is None and out["root"] is None
+    assert [s["stage"] for s in out["stages"]] == ["assembly", "materials"]
+    assert [s["score"] for s in out["stages"]] == pytest.approx([2.49, 1.668])
+    assert out["total"]["value"] == pytest.approx(4.158)
+    assert urlsplit(split["view_url"]).path.endswith("/results/stages")
+
+
+async def test_an_omitted_by_splits_an_unstaged_system_by_process(
+    page_server: FastMCP, widget: uuid.UUID
+) -> None:
+    args = {"product_system_id": str(widget), "method_id": GWP_ID}
+    async with Client(page_server) as client:
+        split = (await client.call_tool("contribution_analysis", args)).structured_content
+    out = split["value"]
+    assert out["by"] == "process" and out["stages"] is None and out["root"] is None
+    assert out["total"]["value"] == pytest.approx(4.158)
+    assert sum(p["score"] for p in out["processes"]) == pytest.approx(4.158)
+    assert urlsplit(split["view_url"]).path.endswith("/results/processes")
+
+
+async def test_an_explicit_by_process_keeps_a_staged_system_flat(
+    server: FastMCP, staged: uuid.UUID
+) -> None:
+    args = {"product_system_id": str(staged), "method_id": GWP_ID, "by": "process"}
+    async with Client(server) as client:
+        out = (await client.call_tool("contribution_analysis", args)).structured_content["value"]
+    assert out["by"] == "process" and out["stages"] is None and out["root"] is None
+    assert sum(p["score"] for p in out["processes"]) == pytest.approx(4.158)
+
+
+def test_a_stage_of_space_names_no_stage() -> None:
+    whole = fixture_system().product_system
+    assert whole is not None
+    assert default_decomposition(whole) == "process"
+    whole.process("widget").metadata["life_cycle_stage"] = "  "
+    assert default_decomposition(whole) == "process"
+    whole.process("frame").metadata["life_cycle_stage"] = "materials"
+    assert default_decomposition(whole) == "stage"
 
 
 async def test_a_case_split_by_stage(page_server: FastMCP, staged_varied: uuid.UUID) -> None:

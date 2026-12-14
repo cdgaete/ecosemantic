@@ -4,7 +4,7 @@ import { useCategory } from '@/lib/address'
 import { hashLine } from '@/lib/hashes'
 import { useCanvasVariant, type CanvasVariant } from '@/window/useCanvasState'
 import { demandOf, type ResultParams, toImpactArguments } from './params'
-import { heldParams, latestOf, paramsOfCall, variantsOf } from './recorded'
+import { heldParams, latestOf, mergedVariants, paramsOfCall } from './recorded'
 
 export interface BandCase {
   name: string | null
@@ -31,8 +31,10 @@ export interface Band {
  * while `enabled` is false, where it asks the server nothing. */
 export function useBand(systemId: string, enabled = true): Band | null {
   const system = useSystem(systemId).data?.value
-  const call = latestOf(useCalculations(systemId, enabled).data?.value ?? [])
-  const held = call === undefined || system === undefined ? null : heldParams(paramsOfCall(call), system)
+  const calls = useCalculations(systemId, enabled).data?.value ?? []
+  const call = latestOf(calls)
+  const variants = call === undefined || system === undefined ? [] : mergedVariants(calls, call, system)
+  const held = call === undefined || system === undefined ? null : heldParams({ ...paramsOfCall(call), variants }, system)
   const root = system?.reference_process ?? null
   const hash = system?.hash ?? ''
   const body = held === null ? { variants: [] } : toImpactArguments(held.params, root)
@@ -42,7 +44,7 @@ export function useBand(systemId: string, enabled = true): Band | null {
   const answers = impact.data?.value.variants ?? []
   const { chosen, choose } = useCategory(scores, systemId, (category) => category.value)
   const canvas = useCanvasVariant(system)
-  const scored = canvas !== null && call !== undefined && variantsOf(call).includes(canvas.name)
+  const scored = canvas !== null && call !== undefined && variants.includes(canvas.name)
   const variant = scored ? canvas.name : null
   const unscored = canvas !== null && !scored ? canvas : null
   const demand = held === null ? undefined : demandOf(held.params, root)
@@ -60,7 +62,7 @@ export function useBand(systemId: string, enabled = true): Band | null {
       score: chosen === undefined ? null : (scores.find((score) => score.method_id === chosen.method_id)?.value ?? null),
       held: true,
     },
-    ...variantsOf(call).map((name) => {
+    ...variants.map((name) => {
       const kept = !held.missing.includes(name)
       const answered = answers.find((answer) => answer.name === name)
       const score = answered === undefined || chosen === undefined ? null : (answered.scores.find((one) => one.method_id === chosen.method_id)?.value ?? null)

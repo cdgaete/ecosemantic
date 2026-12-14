@@ -10,11 +10,11 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
 from ecosemantic.compute.parameters import materialize
+from ecosemantic.conformance.data import FIXTURE_DB
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.tables import apply_tables, result_key
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Actor, ProductSystem
-from tests.fixture_data import FIXTURE_DB
 
 
 @pytest_asyncio.fixture

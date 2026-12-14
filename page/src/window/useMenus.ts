@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { create } from 'zustand'
 import { useReleaseCards, useSystem } from '@/api/queries'
 import { useResultParams } from '@/editors/results/useResultParams'
 import { useGo } from '@/lib/paths'
@@ -11,6 +12,22 @@ import { menus, type Menu } from './menus'
 import { openNavigation } from './navigation'
 import { runCanvas } from './shortcuts'
 import { useCanvasVariant } from './useCanvasState'
+
+interface PinDialog {
+  open: boolean
+  show: () => void
+  hide: () => void
+}
+
+/**
+ * Whether the dialog that pins the result on screen to a report group is open: the state the
+ * *Calculate ▸ Pin result to report…* command sets and the results editor draws.
+ */
+export const usePinResultDialog = create<PinDialog>()((set) => ({
+  open: false,
+  show: () => set({ open: true }),
+  hide: () => set({ open: false }),
+}))
 
 export function useMenus(): { menus: Menu[]; dialog: ReactNode; go: (path: string) => void } {
   const go = useGo()
@@ -35,6 +52,7 @@ export function useMenus(): { menus: Menu[]; dialog: ReactNode; go: (path: strin
     openNavigation,
     importFile: files.importFile,
     downloadResult: files.downloadResult,
+    pinResult: () => usePinResultDialog.getState().show(),
     inspector,
     inspectorShown,
     openInspector,

@@ -10,13 +10,14 @@ import getpass
 import threading
 import typing
 import uuid
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from pydantic import JsonValue, TypeAdapter
 
 from ecosemantic.compute.edits import ExchangeClearable, ProcessClearable
+from ecosemantic.compute.reports import Comparison, ReportCheck
 from ecosemantic.compute.results import ContributionResult, ImpactResult
 from ecosemantic.engine.solver import DEFAULT_SOLVER, SolverName
 from ecosemantic.local import build_context, default_directories, defaulted
@@ -29,6 +30,7 @@ from ecosemantic.mcp.calculation import (
 )
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.discovery import (
+    MethodListing,
     Term,
     VocabularyKind,
     get_background_process,
@@ -39,7 +41,16 @@ from ecosemantic.mcp.discovery import (
     search_methods,
     search_processes,
 )
-from ecosemantic.mcp.envelopes import Answer, Listing, Written, WrittenPath
+from ecosemantic.mcp.envelopes import (
+    Answer,
+    Listing,
+    PlacedBlock,
+    ReportAnswer,
+    ReportWritten,
+    Written,
+    WrittenPath,
+    WrittenReport,
+)
 from ecosemantic.mcp.graph import Arrangement, CardSpot, arrange_graph, graph_layout
 from ecosemantic.mcp.installs import (
     cancel_install,
@@ -65,6 +76,28 @@ from ecosemantic.mcp.parameters import (
     rebase_scenario,
     set_parameters,
 )
+from ecosemantic.mcp.reports import (
+    check_report,
+    compare_product_systems,
+    create_report,
+    create_report_block,
+    create_report_group,
+    create_report_source,
+    delete_report,
+    delete_report_block,
+    delete_report_group,
+    delete_report_source,
+    export_report,
+    get_report,
+    list_reports,
+    move_report_block,
+    rebase_report_sources,
+    restore_report,
+    update_report,
+    update_report_block,
+    update_report_group,
+    update_report_source,
+)
 from ecosemantic.mcp.requests import list_requests, resolve_request
 from ecosemantic.mcp.runs import cancel_run, get_run, list_runs, start_monte_carlo
 from ecosemantic.mcp.systems import (
@@ -89,9 +122,9 @@ from ecosemantic.model.entities import (
     Case,
     Exchange,
     ExchangeType,
-    Method,
     Override,
     Parameter,
+    ParameterPatch,
     Scenario,
     Uncertainty,
 )
@@ -100,6 +133,15 @@ from ecosemantic.model.refs import Database as DatabaseRecord
 from ecosemantic.model.refs import DemandItem, ExchangeInput, ForegroundRef, SystemRef
 from ecosemantic.model.validation import ValidationReport
 from ecosemantic.ports.calculation import CUTOFF, MAX_LEVEL, MAX_NODES, TOP_N
+from ecosemantic.ports.reports import (
+    ListedReport,
+    ReportBlock,
+    ReportCover,
+    ReportDocument,
+    ReportFormat,
+    ReportSummary,
+    SourceRef,
+)
 from ecosemantic.ports.types import (
     BackgroundProcess,
     DatabaseSource,
@@ -165,6 +207,13 @@ def _plain(value: object) -> object:
     if isinstance(value, Mapping):
         return {key: _plain(item) for key, item in value.items()}
     return value
+
+
+def _patch_of(parameter: Parameter | ParameterPatch) -> ParameterPatch:
+    """The patch a parameter states: the fields it sets, and no other."""
+    if isinstance(parameter, ParameterPatch):
+        return parameter
+    return ParameterPatch.model_validate(parameter.model_dump(include=parameter.model_fields_set))
 
 
 def _id_of(value: str | ProductSystem | None) -> str | None:
@@ -305,6 +354,202 @@ class Workspace:
         """The `cancel_install` tool."""
         return self.call(cancel_install, install_id=install_id)
 
+    def list_reports(self, deleted: bool = False) -> Answer[list[ListedReport]]:
+        """The `list_reports` tool."""
+        return self.call(list_reports, deleted=deleted)
+
+    def get_report(self, report_id: str, seq: int | None = None) -> ReportAnswer:
+        """The `get_report` tool."""
+        return self.call(get_report, report_id=report_id, seq=seq)
+
+    def check_report(self, report_id: str) -> Answer[ReportCheck]:
+        """The `check_report` tool."""
+        return self.call(check_report, report_id=report_id)
+
+    def compare_product_systems(
+        self, sources: list[SourceRef], method_ids: list[str]
+    ) -> Answer[Comparison]:
+        """The `compare_product_systems` tool."""
+        return self.call(compare_product_systems, sources=sources, method_ids=method_ids)
+
+    def create_report(self, title: str, description: str = "") -> ReportWritten[ReportDocument]:
+        """The `create_report` tool."""
+        return self.call(create_report, title=title, description=description)
+
+    def update_report(
+        self,
+        report_id: str,
+        title: str | None = None,
+        description: str | None = None,
+        look: str | None = None,
+        cover: ReportCover | None = None,
+    ) -> ReportWritten[ReportDocument]:
+        """The `update_report` tool."""
+        return self.call(
+            update_report,
+            report_id=report_id,
+            title=title,
+            description=description,
+            look=look,
+            cover=cover,
+        )
+
+    def delete_report(self, report_id: str, for_good: bool = False) -> Answer[ReportSummary]:
+        """The `delete_report` tool."""
+        return self.call(delete_report, report_id=report_id, for_good=for_good)
+
+    def restore_report(
+        self, report_id: str, seq: int | None = None, base: int | None = None
+    ) -> ReportWritten[ReportDocument]:
+        """The `restore_report` tool."""
+        return self.call(restore_report, report_id=report_id, seq=seq, base=base)
+
+    def create_report_source(
+        self,
+        report_id: str,
+        alias: str,
+        product_system_id: str,
+        content_hash: str | None = None,
+        variant: str | None = None,
+        quantity: float = 1.0,
+        role: str | None = None,
+        metadata: dict[str, JsonValue] | None = None,
+    ) -> ReportWritten[ReportDocument]:
+        """The `create_report_source` tool."""
+        return self.call(
+            create_report_source,
+            report_id=report_id,
+            alias=alias,
+            product_system_id=product_system_id,
+            content_hash=content_hash,
+            variant=variant,
+            quantity=quantity,
+            role=role,
+            metadata=metadata,
+        )
+
+    def update_report_source(
+        self,
+        report_id: str,
+        alias: str,
+        quantity: float | None = None,
+        variant: str | None = None,
+        role: str | None = None,
+        metadata: dict[str, JsonValue] | None = None,
+    ) -> ReportWritten[ReportDocument]:
+        """The `update_report_source` tool."""
+        return self.call(
+            update_report_source,
+            report_id=report_id,
+            alias=alias,
+            quantity=quantity,
+            variant=variant,
+            role=role,
+            metadata=metadata,
+        )
+
+    def delete_report_source(self, report_id: str, alias: str) -> ReportWritten[ReportDocument]:
+        """The `delete_report_source` tool."""
+        return self.call(delete_report_source, report_id=report_id, alias=alias)
+
+    def rebase_report_sources(
+        self, report_id: str, alias: str | None = None
+    ) -> ReportWritten[ReportDocument]:
+        """The `rebase_report_sources` tool."""
+        return self.call(rebase_report_sources, report_id=report_id, alias=alias)
+
+    def create_report_group(
+        self,
+        report_id: str,
+        group_id: str,
+        title: str,
+        description: str = "",
+        position: int | None = None,
+    ) -> ReportWritten[ReportDocument]:
+        """The `create_report_group` tool."""
+        return self.call(
+            create_report_group,
+            report_id=report_id,
+            group_id=group_id,
+            title=title,
+            description=description,
+            position=position,
+        )
+
+    def update_report_group(
+        self,
+        report_id: str,
+        group_id: str,
+        title: str | None = None,
+        description: str | None = None,
+        position: int | None = None,
+    ) -> ReportWritten[ReportDocument]:
+        """The `update_report_group` tool."""
+        return self.call(
+            update_report_group,
+            report_id=report_id,
+            group_id=group_id,
+            title=title,
+            description=description,
+            position=position,
+        )
+
+    def delete_report_group(self, report_id: str, group_id: str) -> ReportWritten[ReportDocument]:
+        """The `delete_report_group` tool."""
+        return self.call(delete_report_group, report_id=report_id, group_id=group_id)
+
+    def create_report_block(
+        self,
+        report_id: str,
+        group_id: str,
+        block: ReportBlock,
+        position: int | None = None,
+    ) -> ReportWritten[PlacedBlock]:
+        """The `create_report_block` tool."""
+        return self.call(
+            create_report_block,
+            report_id=report_id,
+            group_id=group_id,
+            block=block,
+            position=position,
+        )
+
+    def update_report_block(self, report_id: str, block: ReportBlock) -> ReportWritten[PlacedBlock]:
+        """The `update_report_block` tool."""
+        return self.call(update_report_block, report_id=report_id, block=block)
+
+    def move_report_block(
+        self,
+        report_id: str,
+        block_id: str,
+        group_id: str,
+        position: int | None = None,
+    ) -> ReportWritten[ReportDocument]:
+        """The `move_report_block` tool."""
+        return self.call(
+            move_report_block,
+            report_id=report_id,
+            block_id=block_id,
+            group_id=group_id,
+            position=position,
+        )
+
+    def delete_report_block(self, report_id: str, block_id: str) -> ReportWritten[ReportDocument]:
+        """The `delete_report_block` tool."""
+        return self.call(delete_report_block, report_id=report_id, block_id=block_id)
+
+    def export_report(
+        self,
+        report_id: str,
+        path: str,
+        format: ReportFormat,
+        replace: bool = False,
+    ) -> Answer[WrittenReport]:
+        """The `export_report` tool."""
+        return self.call(
+            export_report, report_id=report_id, path=path, format=format, replace=replace
+        )
+
 
 class Database:
     """An installed database: the searches and reads that name it."""
@@ -360,7 +605,7 @@ class Database:
         query: str,
         limit: Limit = 20,
         cursor: str | None = None,
-    ) -> Listing[Method]:
+    ) -> MethodListing:
         """The `search_methods` tool."""
         return self.workspace.call(
             search_methods, database=self.name, query=query, limit=limit, cursor=cursor
@@ -398,9 +643,15 @@ class ProductSystem:
         return Process(self, code)
 
     def get_product_system(self, variant: str | None = None) -> SystemRead:
-        """The `get_product_system` tool."""
-        return self.workspace.call(
-            get_product_system, product_system_id=str(self.id), variant=variant
+        """The `get_product_system` tool, as `detail="full"` answers it."""
+        return cast(
+            SystemRead,
+            self.workspace.call(
+                get_product_system,
+                product_system_id=str(self.id),
+                variant=variant,
+                detail="full",
+            ),
         )
 
     def update_product_system(
@@ -409,6 +660,7 @@ class ProductSystem:
         description: str | None = None,
         notes: str | None = None,
         reference_process: str | None = None,
+        protected: bool | None = None,
     ) -> Written[SystemCard]:
         """The `update_product_system` tool."""
         return self.workspace.call(
@@ -418,6 +670,7 @@ class ProductSystem:
             description=description,
             notes=notes,
             reference_process=reference_process,
+            protected=protected,
         )
 
     def delete_product_system(self) -> Answer[SystemCard]:
@@ -583,7 +836,7 @@ class ProductSystem:
 
     def set_parameters(
         self,
-        parameters: list[Parameter] | None = None,
+        parameters: Sequence[Parameter | ParameterPatch] | None = None,
         cases: list[Case] | None = None,
         delete_parameters: list[str] | None = None,
         delete_cases: list[str] | None = None,
@@ -592,7 +845,7 @@ class ProductSystem:
         return self.workspace.call(
             set_parameters,
             product_system_id=str(self.id),
-            parameters=parameters,
+            parameters=None if parameters is None else [_patch_of(p) for p in parameters],
             cases=cases,
             delete_parameters=delete_parameters,
             delete_cases=delete_cases,
@@ -641,7 +894,7 @@ class ProductSystem:
 
     def contribution_analysis(
         self,
-        by: Decomposition = "process",
+        by: Decomposition | None = None,
         method_id: str | None = None,
         impact_method: str | None = None,
         demand: list[DemandItem] | None = None,

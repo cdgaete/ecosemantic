@@ -8,6 +8,14 @@ import pytest
 from fastmcp import Client, FastMCP
 from starlette.testclient import TestClient
 
+from ecosemantic.conformance.data import (
+    CODES,
+    FIXTURE_BIO,
+    FIXTURE_DATABASE,
+    FIXTURE_DB,
+    FLOW_IDS,
+    GWP,
+)
 from ecosemantic.installs.sources import install_source
 from ecosemantic.local import build_context
 from ecosemantic.mcp.context import AGENT, ServerContext
@@ -16,7 +24,6 @@ from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import method_id
 from ecosemantic.ports.types import InstallDraft, InstallProgress
 from ecosemantic.view.app import build_view
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DATABASE, FIXTURE_DB, FLOW_IDS, GWP
 from tests.openlca_fixture import NAME as OLCA_NAME
 from tests.openlca_fixture import PUBLISHER_FLOW_IDS, build_package
 

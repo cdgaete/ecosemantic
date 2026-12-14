@@ -5,9 +5,9 @@ import uuid
 import pytest
 from pydantic import ValidationError
 
+from ecosemantic.conformance.activity import SYSTEM, draft
 from ecosemantic.model.entities import Actor, Person
 from ecosemantic.ports.types import Call, trail
-from tests.conformance.activity import SYSTEM, draft
 
 
 def a_call(agent: str, minute: int, **fields: object) -> Call:

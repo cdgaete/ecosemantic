@@ -29,6 +29,7 @@ from ecosemantic.bridge.proofs import ProofCheck
 from ecosemantic.bridge.relay import Relay
 from ecosemantic.bridge.session import EngineTokenSession, TunnelSession
 from ecosemantic.bridge.signin import OpenIdProvider, SignedOut, provider
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.errors import Unauthorised, Unavailable
 from ecosemantic.events import Event
 from ecosemantic.local import build_context
@@ -49,7 +50,6 @@ from tests.bridge.fake_bridge import (
 )
 from tests.bridge.fake_logto import ISSUER as LOGTO_ISSUER
 from tests.bridge.fake_logto import TOKEN_PATH, FakeLogto
-from tests.conftest import fixture_system
 
 ENGINE = uuid.uuid4()
 OTHER_ENGINE = uuid.uuid4()

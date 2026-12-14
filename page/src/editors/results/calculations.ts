@@ -4,6 +4,11 @@ import type { Band } from './useBand'
 
 export const NEW_CALCULATION = 'New calculation…'
 
+/** Who ran `call`: the signed-in person, the page itself, or the agent that made the call. */
+export function ranBy(call: Call): string {
+  return call.person?.name ?? call.person?.id ?? (call.origin === 'view' ? 'page' : call.agent)
+}
+
 /** What repeating `call` repeats: its method and the cases it scored, or the base values. */
 export function runAgainLabel(call: Call, database: string): string {
   const variants = variantsOf(call)

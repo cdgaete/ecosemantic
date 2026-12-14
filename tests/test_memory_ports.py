@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
+from ecosemantic.conformance.inventory import InventoryConformance
+from ecosemantic.conformance.search import SearchConformance
 from ecosemantic.ports.inventory import InventoryPort
 from ecosemantic.ports.search import SearchPort
-from tests.conformance.inventory import InventoryConformance
-from tests.conformance.search import SearchConformance
 from tests.memory_background import MemoryInventory, MemorySearch
 
 

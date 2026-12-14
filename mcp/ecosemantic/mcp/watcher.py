@@ -19,16 +19,21 @@ INTERVAL = 1.0
 T = TypeVar("T")
 
 
-async def reap(runs: RunPort, launcher: RunLauncher, run: Run) -> Run:
-    """The run as it stands, or failed when it claims to be running and its worker is gone."""
-    if run.status != "running" or launcher.alive(run.id):
+async def reap(runs: RunPort, launcher: RunLauncher, run: Run, now: datetime | None = None) -> Run:
+    """The run as it stands, or failed when its worker is gone: a running one at once, and a queued
+    one once it has stood posted for `STALE_SECONDS` and no launcher carries it, so a run whose
+    worker never started holds no slot."""
+    at = datetime.now(UTC) if now is None else now
+    if not run.open or await asyncio.to_thread(launcher.alive, run.id):
+        return run
+    if run.status == "queued" and at - run.posted_at < timedelta(seconds=STALE_SECONDS):
         return run
     return await runs.update_run(
         run.id,
         RunPatch(
             status="failed",
             error=failure_payload(f"the worker for run {run.id} did not finish"),
-            finished_at=datetime.now(UTC),
+            finished_at=at,
         ),
     )
 
@@ -43,7 +48,7 @@ async def reap_install(
     queued one once it has stood posted for `STALE_SECONDS` without a beat, so a process that dies
     before its first beat holds no data directory."""
     at = datetime.now(UTC) if now is None else now
-    if not install.open or launcher.alive(install.id):
+    if not install.open or await asyncio.to_thread(launcher.alive, install.id):
         return install
     if install.status == "queued" and at - install.posted_at < timedelta(seconds=STALE_SECONDS):
         return install

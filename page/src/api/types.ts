@@ -81,6 +81,7 @@ export interface ProductSystem {
   cases: Case[]
   scenarios: Scenario[]
   reference_process: string | null
+  protected: boolean
   hash: string | null
 }
 export type ActorKind = 'agent' | 'person' | 'service'
@@ -153,18 +154,19 @@ export interface Request {
   open: boolean
 }
 export interface RequestDraft {
-  actor: string
+  actor?: string
   kind: RequestKind
   at_hash: string
   message: string
   entity?: Entity
   entity_id?: string
 }
-export interface SystemCard { id: string; name: string; description: string; database: string; hash: string; view_url: string | null }
+export interface SystemCard { id: string; name: string; description: string; database: string; hash: string; protected: boolean; view_url: string | null }
 export interface SystemRow { system: SystemCard; processes: number; last: LogEntry; validation: ValidationReport | null; unvalidated: ErrorEnvelope | null; open_requests: number }
 export interface Answer<T> { value: T; hint: string | null; view_url: string | null }
 export interface Listing<T> { items: T[]; has_more: boolean; next_cursor: string | null; hint: string | null; view_url: string | null }
-export interface MethodListing extends Listing<Method> { weighting_sets: Record<string, (string | null)[]> }
+export interface LabelledMethod extends Method { short_label: string }
+export interface MethodListing extends Listing<LabelledMethod> { weighting_sets: Record<string, (string | null)[]> }
 export interface InventoryListing extends Listing<InventoryRow> { database: Database; credit_loops: string[][]; linked_credit_loops: LinkedLoop[]; treatments_run_backwards: string[]; floor: number; dropped: number; variant: string | null }
 export interface Port { exchange_id: string; y: number }
 export interface CardGeometry { width: number; header_height: number; section_padding: number; section_label: number; row_height: number }
@@ -195,7 +197,7 @@ export interface Route { provider: string; consumer: string; exchange_id: string
 export type TroubleKind = 'cards_overlap' | 'edge_through_card' | 'edges_overlap' | 'edge_backwards' | 'edges_cross' | 'label_overlap'
 export interface Trouble { kind: TroubleKind; message: string; codes: string[]; exchange_ids: string[] }
 export interface Arrangement { kind: 'arrangement'; map: string | null; cards: Placement[]; edges: Route[]; troubles: Trouble[]; score: number; bounds: Record<string, number>; scaling: string | null; stages: StageRegions[]; shared_suppliers: SharedSupplier[]; card: CardGeometry }
-export interface SystemRead extends Answer<ProductSystem> { open_requests: number }
+export interface SystemRead extends Answer<ProductSystem> { kind: 'full'; open_requests: number; uncertain_reads: Record<string, string[]> }
 export interface Method {
   id: string
   tuple: string[]
@@ -252,7 +254,7 @@ export interface DrawnCount { there: number; carried: number; drawn: number; hel
 export interface Drawn { parameters: DrawnCount; foreground: DrawnCount; background: DrawnCount }
 export interface MonteCarloResult { database: Database; n: number; stopped: Stopped; gating_method: string | null; constant: string[]; indistinguishable_from_zero: string[]; scope: Scope; drawn: Drawn; credit_loops: string[][]; dropped_draws: number[]; dropped_loops: string[][]; dropped_background: string[]; linked_credit_loops: LinkedLoop[]; dropped_linked_loops: LinkedLoop[]; categories: MonteCarloCategory[]; totals: MonteCarloTotal[] }
 export interface PinBehind { product_system_id: string; name: string; at_hash: string }
-export interface ImpactResult { product_system: string; database: Database; methods: Method[]; scores: Score[]; demand: DemandItem[]; totals: Total[]; credit_loops: string[][]; linked_credit_loops: LinkedLoop[]; links_behind: PinBehind[]; treatments_run_backwards: string[]; variants: VariantScores[]; uncertainty: MonteCarloResult | null }
+export interface ImpactResult { product_system: string; database: Database; methods: Method[]; scores: Score[]; demand: DemandItem[]; totals: Total[]; credit_loops: string[][]; linked_credit_loops: LinkedLoop[]; links_behind: PinBehind[]; treatments_run_backwards: string[]; variants: VariantScores[]; uncertainty: MonteCarloResult | null; product_system_id: string | null; at_hash: string | null }
 export type RunStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
 export interface RunProgress { iterations: number; worst_rel_se: number | null }
 export interface Run {
@@ -292,6 +294,9 @@ export interface DatabaseSource {
 }
 export interface Credential { username: string; password: string; token?: string }
 export type Reach = 'here' | 'bridge' | 'network'
+export type LogoKind = 'png' | 'jpeg'
+export interface BrandLogo { kind: LogoKind; sha256: string }
+export interface Brand { name: string; primary: string; accent: string; logo: BrandLogo | null }
 export interface AccountEntry {
   reach: Reach
   here: boolean
@@ -329,9 +334,11 @@ export interface Install {
 }
 export interface ServerInfo {
   client: { name: string; version: string } | null
+  person: Person | null
+  account: string | null
   version: string
-  data_dir: string
-  systems_dir: string
+  data_dir: string | null
+  systems_dir: string | null
 }
 export interface Hotspot { rank: number; ref: BackgroundRef | ForegroundRef | LinkedProcessRef; name: string; location: string | null; reference_product: string; score: number; fraction: number | null }
 export interface FlowHotspot { rank: number; flow: ElementaryFlowRef; name: string; compartment: CompartmentName; sub_compartment: string | null; amount: number; unit: string; score: number; fraction: number | null }
@@ -395,6 +402,8 @@ export interface ContributionResult {
   stages: StagePart[] | null
   cut: Cut | null
   variant: string | null
+  product_system_id: string | null
+  at_hash: string | null
 }
 export type FlowType = 'emission' | 'natural resource' | 'inventory indicator' | 'economic'
 export type CompartmentName = 'air' | 'water' | 'soil' | 'immaterial' | 'natural resource' | 'economic' | 'inventory indicator'
@@ -500,8 +509,8 @@ export interface Factor {
 export type VocabularyKind = 'units' | 'locations' | 'compartments' | 'impact_methods' | 'impact_categories'
 export interface Term { value: string; detail: string | null }
 export interface ErrorEnvelope { error: string; message: string; details: Record<string, Json> }
-export type EventKind = 'entry' | 'request' | 'resolution' | 'deleted' | 'run' | 'call' | 'layout' | 'install'
-export interface StreamEvent { kind: EventKind; product_system_id: string | null; entry: LogEntry | null; request: Request | null; run: Run | null; call: Call | null; install: Install | null }
+export type EventKind = 'entry' | 'request' | 'resolution' | 'deleted' | 'run' | 'call' | 'layout' | 'install' | 'report'
+export interface StreamEvent { kind: EventKind; product_system_id: string | null; entry: LogEntry | null; request: Request | null; run: Run | null; call: Call | null; install: Install | null; report_id: string | null }
 export interface ImpactArguments {
   method_id?: string
   impact_method?: string
@@ -521,3 +530,221 @@ export interface ContributionArguments {
 }
 export interface InventoryArguments { demand?: DemandItem[]; side?: Side; order?: InventoryOrder; compartment?: string; query?: string; limit?: number; cursor?: string; variant?: string }
 export interface StartRunArguments { method_id?: string; impact_method?: string; demand?: DemandItem[]; monte_carlo?: Partial<MonteCarloConfig> }
+
+export type ShowAs = 'chart' | 'table' | 'both'
+export type BlockWidth = 'full' | 'half'
+export type BlockKind = 'comparison_matrix' | 'portfolio_rollup' | 'contribution' | 'difference_attribution' | 'sensitivity' | 'compliance_gate' | 'source_table' | 'narrative'
+export type RollupGrouping = 'source' | 'role' | 'stage' | 'direct_vs_upstream'
+export type SensitivityMode = 'monte_carlo' | 'tornado' | 'curve' | 'breakeven'
+export type GateCheck = 'hash_currency' | 'method_consistency' | 'database_consistency' | 'source_states' | 'prose_bindings' | 'narrative_staleness' | 'required_metadata'
+export type NoticeWhen = 'always' | 'failing'
+export type RankOrder = 'ascending' | 'descending'
+export type Sign = 'positive' | 'negative' | 'zero'
+export type ReportFormat = 'pdf' | 'xlsx' | 'json'
+export type SourceState = 'ok' | 'system_missing' | 'version_missing' | 'variant_missing' | 'variant_stale' | 'link_missing' | 'link_invalid' | 'database_missing' | 'other_build' | 'no_reference_process'
+export type BlockState = 'ok' | 'partial' | 'unavailable' | 'not_available'
+export type GateOutcome = 'pass' | 'warn' | 'fail'
+export type StalenessGrade = 'none' | 'review' | 'rewrite' | 'broken'
+export type FigureLabel = 'figure' | 'table'
+export type ChartKind = 'bars' | 'interval'
+export interface SourceRef {
+  alias: string
+  product_system_id: string
+  content_hash: string | null
+  variant: string | null
+  quantity: number
+  role: string | null
+  metadata: Record<string, Json>
+}
+export interface RankClaim { order: RankOrder; terms: string[] }
+export interface SignClaim { term: string; sign: Sign }
+export interface GateNotice { text: string; when: NoticeWhen }
+export interface ComparisonBlock { kind: 'comparison_matrix'; id: string; title: string; show_as: ShowAs; width: BlockWidth; aliases: string[]; method_ids: string[] }
+export interface RollupBlock { kind: 'portfolio_rollup'; id: string; title: string; show_as: ShowAs; width: BlockWidth; aliases: string[]; method_id: string; by: RollupGrouping }
+export interface ContributionBlock {
+  kind: 'contribution'
+  id: string
+  title: string
+  show_as: ShowAs
+  width: BlockWidth
+  alias: string
+  method_id: string
+  by: Decomposition | 'sankey'
+  top_n: number
+  cutoff: number
+  max_level: number
+  max_nodes: number
+}
+export interface AttributionBlock { kind: 'difference_attribution'; id: string; title: string; show_as: ShowAs; width: BlockWidth; base_alias: string; other_alias: string; method_id: string }
+export interface SensitivityBlock { kind: 'sensitivity'; id: string; title: string; show_as: ShowAs; width: BlockWidth; alias: string; mode: SensitivityMode; run_id: string | null }
+export interface GateBlock { kind: 'compliance_gate'; id: string; title: string; width: BlockWidth; checks: GateCheck[]; required_metadata: Record<string, string[]>; notices: GateNotice[] }
+export interface SourceTableBlock { kind: 'source_table'; id: string; title: string; width: BlockWidth }
+export interface NarrativeBlock {
+  kind: 'narrative'
+  id: string
+  title: string
+  width: BlockWidth
+  body: string
+  declared_ranks: RankClaim[]
+  declared_signs: SignClaim[]
+  pinned: Record<string, number>
+  pinned_hashes: Record<string, string>
+}
+export type ReportBlock = ComparisonBlock | RollupBlock | ContributionBlock | AttributionBlock | SensitivityBlock | GateBlock | SourceTableBlock | NarrativeBlock
+export interface NamedGroup { id: string; title: string; description: string; blocks: ReportBlock[] }
+export interface ReportCover { client: string; author: string; version: string; date: string }
+export interface ReportDocument {
+  id: string
+  title: string
+  description: string
+  look: string
+  cover: ReportCover
+  sources: SourceRef[]
+  groups: NamedGroup[]
+}
+export interface GroupHeading { id: string; title: string; number: string }
+export interface ReportSummary {
+  id: string
+  title: string
+  seq: number
+  updated_at: string
+  updated_by: Actor
+  sources: SourceRef[]
+  groups: GroupHeading[]
+  block_count: number
+}
+export interface ListedReport extends ReportSummary { moved: string[] }
+export interface ReportLogEntry { seq: number; timestamp: string; actor: Actor; message: string }
+export interface HydratedSource {
+  alias: string
+  label: string
+  product_system_id: string
+  content_hash: string
+  short_hash: string
+  variant: string | null
+  quantity: number
+  role: string | null
+  metadata: Record<string, Json>
+  name: string | null
+  current_hash: string | null
+  current: boolean
+  unit: string | null
+  reference_product: string | null
+  database: Database | null
+  state: SourceState
+  reason: string | null
+}
+export type ReportCell = number | string | null
+export interface TableColumn { key: string; label: string; short_label: string; unit: string | null }
+export interface TableRow { key: string; label: string; cells: ReportCell[]; printed: string[]; terms: (string | null)[] }
+export interface HydratedTable {
+  form: 'table'
+  kind: BlockKind
+  id: string
+  title: string
+  state: BlockState
+  reason: string | null
+  method_id: string | null
+  total: number | null
+  columns: TableColumn[]
+  rows: TableRow[]
+  missing: string[]
+}
+export interface GateFinding { check: GateCheck; outcome: GateOutcome; detail: string }
+export interface HydratedGate { form: 'gate'; kind: BlockKind; id: string; title: string; passed: boolean; findings: GateFinding[]; notices: string[] }
+export interface PlaceholderValue { key: string; value: number; unit: string; method_id: string }
+export interface BareNumberFinding { text: string; start: number; value: number; matches: string[] }
+export interface MovedFigure { key: string; pinned: number; current: number | null; unit: string | null; grade: StalenessGrade }
+export interface MovedSource { alias: string; pinned_hash: string; current_hash: string | null }
+export interface NarrativeCheck {
+  rendered: string | null
+  terms: Record<string, PlaceholderValue>
+  missing: string[]
+  bare_numbers: BareNumberFinding[]
+  claim_errors: string[]
+  staleness: StalenessGrade
+  moved: MovedFigure[]
+  moved_sources: MovedSource[]
+  open_points: string[]
+}
+export interface CitedFigure {
+  key: string
+  placeholder: string
+  label: string
+  printed: string
+  block_id: string | null
+  alias: string | null
+  content_hash: string | null
+  short_hash: string | null
+}
+export interface TextPart { kind: 'text'; text: string }
+export interface PlaceholderPart { kind: 'placeholder'; source: string; term: string; printed: string | null }
+export type BodyPart = TextPart | PlaceholderPart
+export interface ReportMethod { id: string; short_label: string; label: string; unit: string | null; family: string | null }
+export interface TextRun { kind: 'text'; text: string }
+export interface FigureRun { kind: 'figure'; text: string; term: string; derivation: string; cites: CitedFigure[] }
+export type ProseRun = TextRun | FigureRun
+export interface HydratedNarrative {
+  form: 'prose'
+  kind: BlockKind
+  id: string
+  title: string
+  check: NarrativeCheck
+  runs: ProseRun[] | null
+  parts: BodyPart[]
+  moved: string[]
+}
+export type HydratedBlock = HydratedTable | HydratedGate | HydratedNarrative
+export interface SectionItem {
+  id: string
+  number: string | null
+  label: FigureLabel | null
+  caption: string
+  footnote: string | null
+  chart: ChartKind | null
+  table: boolean
+  width: BlockWidth
+}
+export interface HydratedSection {
+  id: string
+  number: string
+  title: string
+  description: string
+  items: SectionItem[]
+}
+export interface HydratedReport {
+  document: ReportDocument
+  look: LookState
+  seq: number
+  log: ReportLogEntry[]
+  sources: HydratedSource[]
+  blocks: Record<string, HydratedBlock>
+  values: Record<string, PlaceholderValue>
+  figures: CitedFigure[]
+  methods: ReportMethod[]
+  sections: HydratedSection[]
+  about: string
+  check: ReportCheck
+}
+
+export interface ReportAnswer extends Answer<HydratedReport> { history_url: string | null; pdf_url: string | null }
+export interface LookState { name: string; held: boolean; looks: string[] }
+export interface ReportCheck {
+  id: string
+  seq: number
+  sources: HydratedSource[]
+  sources_current: number
+  narratives: NarrativeStatus[]
+  gates: HydratedGate[]
+  passed: boolean
+}
+export interface NarrativeStatus {
+  block_id: string
+  staleness: StalenessGrade
+  moved: MovedFigure[]
+  moved_sources: MovedSource[]
+  open_points: string[]
+}
+export interface ReportWritten<T> { value: T; logged: ReportLogEntry; view_url: string | null; hint: string | null }
+export interface PlacedBlock { group_id: string; block: ReportBlock; check: NarrativeCheck | null }
+

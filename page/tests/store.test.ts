@@ -143,9 +143,11 @@ describe('ui store', () => {
     localStorage.removeItem('ecosemantic-page')
   })
 
-  it('toggles a section', () => {
-    useUi.getState().toggleSection('general')
+  it('folds a section and unfolds it', () => {
+    useUi.getState().setSectionCollapsed('general', true)
     expect(useUi.getState().collapsed.general).toBe(true)
+    useUi.getState().setSectionCollapsed('general', false)
+    expect(useUi.getState().collapsed.general).toBe(false)
   })
 
   it('persists the fold of the build timeline and the width the inspector was dragged to', async () => {

@@ -12,14 +12,20 @@ from ecosemantic.backends.filesystem.records import RecordFolder
 from ecosemantic.backends.filesystem.run_folder import run_dir
 from ecosemantic.backends.filesystem.runs import FilesystemRuns
 from ecosemantic.backends.native.calculation import NativeCalculation
+from ecosemantic.backends.native.inventory import NativeInventory
+from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.compute.parameters import materialize
+from ecosemantic.conformance.data import FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.mcp.calculation import demand_of
-from ecosemantic.mcp.context import ServerContext
+from ecosemantic.mcp.context import AGENT, ServerContext
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import ProductSystem
+from ecosemantic.package.resolver import InventoryResolver
 from ecosemantic.ports.types import MonteCarloConfig, Run, RunDraft, RunPatch, System
-from ecosemantic.runs.worker import main, run_once
-from tests.fixture_data import FIXTURE_DB
+from ecosemantic.runs.worker import carry_run, main, run_once
+from tests.memory_runs import MemoryRuns
+from tests.memory_storage import MemoryStorage
 
 
 async def queued(
@@ -204,3 +210,67 @@ async def test_the_worker_reads_the_record_once_an_iteration(
     await asyncio.to_thread(run_once, systems_dir, bundle_dir, tmp_path, run_id)
     # two reads and two patches around the sampling, then one patch an iteration
     assert len(reads) == 8
+
+
+async def carried_system(storage: MemoryStorage) -> ProductSystem:
+    """The fixture widget stored in a store in memory, as the run a test carries reads it."""
+    system = fixture_system().product_system
+    await storage.put_product_system(system, AGENT, "created")
+    return system
+
+
+async def memory_run(
+    context: ServerContext, runs: MemoryRuns, system: ProductSystem, n: int
+) -> uuid.UUID:
+    """A queued run over a system in memory, pinned at the hash it is stored under."""
+    methods = await context.inventory.list_methods(system.database.name, None)
+    run = await runs.post_run(
+        RunDraft(
+            product_system_id=system.id,
+            at_hash=content_hash(system),
+            demand=demand_of(system, None),
+            methods=methods[:1],
+            config=MonteCarloConfig(n=n, n_min=1, n_max=200, seed=12345),
+        )
+    )
+    return run.id
+
+
+async def test_carry_run_runs_on_memory_stores(
+    context: ServerContext, native_store: NativeStore
+) -> None:
+    storage = MemoryStorage(InventoryResolver(NativeInventory(native_store)))
+    system = await carried_system(storage)
+    runs = MemoryRuns()
+    run_id = await memory_run(context, runs, system, 4)
+    beats: list[int] = []
+
+    async def beat() -> None:
+        beats.append(1)
+
+    await carry_run(storage, runs, NativeCalculation(native_store), run_id, beat)
+    done = await runs.get_run(run_id)
+    assert done.status == "done" and done.result is not None and done.result.n == 4
+    # one beat before the first read, then one for each of the four draws
+    assert beats == [1] * 5
+    assert done.progress.iterations == 4
+
+
+async def test_carry_run_stops_a_run_asked_to_cancel(
+    context: ServerContext, native_store: NativeStore
+) -> None:
+    storage = MemoryStorage(InventoryResolver(NativeInventory(native_store)))
+    system = await carried_system(storage)
+    runs = MemoryRuns()
+    run_id = await memory_run(context, runs, system, 50)
+    beats: list[int] = []
+
+    async def beat() -> None:
+        beats.append(1)
+        if len(beats) == 3:
+            await runs.cancel_run(run_id)
+
+    await carry_run(storage, runs, NativeCalculation(native_store), run_id, beat)
+    stopped = await runs.get_run(run_id)
+    assert stopped.status == "cancelled"
+    assert stopped.result is not None and 0 < stopped.result.n < 50

@@ -27,6 +27,15 @@ describe('client', () => {
     expect(withoutToken('/systems/1')).toBe('/systems/1')
   })
 
+  it('gives the token a query of its own and keeps the hash a path carries last', () => {
+    rememberToken('?token=abc')
+    expect(withToken('/reports/r#section-g')).toBe('/reports/r?token=abc#section-g')
+    expect(withToken('/reports/r?a=1#section-g')).toBe('/reports/r?a=1&token=abc#section-g')
+    expect(withoutToken('/reports/r?token=abc#section-g')).toBe('/reports/r#section-g')
+    expect(withoutToken('/reports/r?a=1&token=abc#section-g')).toBe('/reports/r?a=1#section-g')
+    expect(withoutToken('/reports/r#section-g')).toBe('/reports/r#section-g')
+  })
+
   it('reads, lists, starts and cancels runs on their routes', async () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => respond(200, run))
     await api.runs('s1')
@@ -196,6 +205,14 @@ describe('client', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array([122]), { status: 200 })))
     await expect(api.resultZip('s1', 'impact', { method_id: 'm1' })).rejects.toThrow('the server named no file')
     vi.unstubAllGlobals()
+  })
+
+  it('addresses an export in each format it names and holds no inline view of a report', () => {
+    rememberToken('?token=abc')
+    expect(api.reportExportUrl('r1', 'pdf')).toBe('/api/reports/r1/export?format=pdf&token=abc')
+    expect(api.reportExportUrl('r1', 'xlsx')).toBe('/api/reports/r1/export?format=xlsx&token=abc')
+    expect(api.reportExportUrl('r1', 'json')).toBe('/api/reports/r1/export?format=json&token=abc')
+    expect('reportViewUrl' in api).toBe(false)
   })
 
   it('posts a calculation for its files and answers the zip', async () => {

@@ -11,13 +11,13 @@ from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
 from ecosemantic.backends.native.install import install
+from ecosemantic.conformance.background import fixture_bundle
+from ecosemantic.conformance.data import FIXTURE_BIO, FIXTURE_DB, FLOW_IDS
 from ecosemantic.local import build_context
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.envelopes import envelope_of
 from ecosemantic.mcp.server import build_server
 from ecosemantic.package.background import read_background
-from tests.engine_fixture import fixture_bundle
-from tests.fixture_data import FIXTURE_BIO, FIXTURE_DB, FLOW_IDS
 
 ESCAPING = "../../../../escaped"
 

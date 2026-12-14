@@ -14,7 +14,7 @@ from ecosemantic.compute.links import pinned, pins
 from ecosemantic.errors import Conflict, Invalid
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Actor, ProductSystem
-from ecosemantic.package.jsonld import Stated, read_jsonld
+from ecosemantic.package.jsonld import DESCRIPTOR, Stated, read_jsonld
 from ecosemantic.package.package import read_package, unzip_package, write_package, zip_package
 from ecosemantic.package.sidecar import SIDECAR_DIR, read_sidecar
 from ecosemantic.ports.resolver import Resolver
@@ -22,7 +22,6 @@ from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import LogEntry
 
 LINKED_DIR = "linked"
-DESCRIPTOR = "olca-schema.json"
 
 
 def _merge_linked(root: Path, linked_root: Path, product_system_id: uuid.UUID) -> None:

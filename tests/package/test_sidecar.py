@@ -9,11 +9,11 @@ import pytest
 from pydantic import BaseModel
 
 from ecosemantic import files
+from ecosemantic.conformance.systems import CO2, COTTON
 from ecosemantic.errors import NotFound, Unavailable, UnreadableLayout
 from ecosemantic.model.entities import Actor, ProductSystem
 from ecosemantic.package import sidecar as sidecar_module
 from ecosemantic.package.log import LOG_FILE, next_entry, read_log, write_log
-from ecosemantic.package.olca import WrittenLognormal
 from ecosemantic.package.requests import (
     REQUESTS_FILE,
     next_request,
@@ -24,9 +24,6 @@ from ecosemantic.package.sidecar import (
     LAYOUT_FILE,
     SIDECAR_DIR,
     ActivityRecord,
-    ExchangeIdentity,
-    Identities,
-    ProcessIdentity,
     ProjectRecord,
     Sidecar,
     parsed_lines,
@@ -36,8 +33,13 @@ from ecosemantic.package.sidecar import (
     write_lines,
     write_sidecar,
 )
+from ecosemantic.ports.records import (
+    ExchangeIdentity,
+    Identities,
+    ProcessIdentity,
+    WrittenLognormal,
+)
 from ecosemantic.ports.types import Layout, RequestDraft, Spot
-from tests.conftest import CO2, COTTON
 
 WORKING_VERSION_HINT = "open this product system with the version of ecosemantic that wrote it"
 

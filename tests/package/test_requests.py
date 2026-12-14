@@ -39,13 +39,19 @@ def test_next_request_counts_from_one_and_is_open() -> None:
     assert first.outcome is None and first.id != second.id
 
 
-def test_an_edit_names_its_entity_and_nothing_else_does() -> None:
+def test_an_edit_names_its_entity_and_other_kinds_may_name_one() -> None:
     edit = _draft("edit", entity="exchange", entity_id="abc")
     assert edit.entity == "exchange"
+    returned = _draft("return", entity="process", entity_id="widget")
+    assert (returned.entity, returned.entity_id) == ("process", "widget")
+    section = _draft("return", entity="parameter")
+    assert (section.entity, section.entity_id) == ("parameter", None)
+    approved = _draft("approve", entity="product_system", entity_id="s1")
+    assert (approved.entity, approved.entity_id) == ("product_system", "s1")
     with pytest.raises(ValueError, match="entity"):
         _draft("edit")
     with pytest.raises(ValueError, match="entity"):
-        _draft("return", entity="process", entity_id="widget")
+        _draft("return", entity_id="widget")
 
 
 def test_a_request_is_posted_by_a_person() -> None:

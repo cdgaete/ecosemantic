@@ -19,8 +19,9 @@ from ecosemantic.databases.zolca.export import entities
 from ecosemantic.databases.zolca.export.tables import Tables
 from ecosemantic.errors import Conflict
 from ecosemantic.files import replace
+from ecosemantic.package.jsonld import DESCRIPTOR
 
-MARKER = "olca-schema.json"
+MARKER = DESCRIPTOR
 MARKER_BYTES = '{"version": 2}'
 PARTIAL = ".partial"
 

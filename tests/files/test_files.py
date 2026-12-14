@@ -57,6 +57,31 @@ def test_a_whole_write_leaves_no_sibling(tmp_path: Path, monkeypatch: pytest.Mon
     assert sorted(path.name for path in tmp_path.iterdir()) == ["settings.json"]
 
 
+def test_a_created_file_appears_whole_for_its_owner_alone_and_only_where_none_was(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "token"
+    assert files.create_whole(target, b"first") is True
+    assert target.read_bytes() == b"first"
+    if os.name == "posix":
+        assert target.stat().st_mode & 0o777 == 0o600
+    assert files.create_whole(target, b"second") is False
+    assert target.read_bytes() == b"first"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["token"]
+
+
+def test_a_create_the_system_refuses_is_unavailable_and_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(source: object, destination: object) -> None:
+        raise OSError(1, "Operation not permitted")
+
+    monkeypatch.setattr(os, "link", refused)
+    with pytest.raises(Unavailable, match="cannot write"):
+        files.create_whole(tmp_path / "token", b"first")
+    assert sorted(tmp_path.iterdir()) == []
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Windows removes a lock's file at release")
 def test_forget_removes_the_file_of_a_lock_this_process_holds(tmp_path: Path) -> None:
     lock = FileLock(tmp_path / "held.lock")

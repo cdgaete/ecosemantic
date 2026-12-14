@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 
 from ecosemantic.backends.filesystem.runs import FilesystemRuns, StoredRun
+from ecosemantic.conformance.data import FIXTURE_DATABASE
+from ecosemantic.conformance.runs import RunConformance, draft
 from ecosemantic.errors import NotFound, Unavailable
 from ecosemantic.files import REPLACE_ATTEMPTS
 from ecosemantic.model.entities import Method
@@ -26,9 +28,7 @@ from ecosemantic.ports.types import (
     Run,
     RunPatch,
 )
-from tests.conformance.runs import RunConformance, draft
 from tests.conftest import drawn_counts
-from tests.fixture_data import FIXTURE_DATABASE
 
 METHOD = Method.of(
     ("bafu-2026-v1", "IPCC 2021", "IPCC 2021 GWP 100", "IPCC 2021 GWP 100"), "kg CO2 eq"

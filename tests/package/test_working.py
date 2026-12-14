@@ -4,14 +4,14 @@ import json
 import zipfile
 from pathlib import Path
 
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
+from ecosemantic.conformance.dict_resolver import DictResolver
 from ecosemantic.model.refs import SystemRef, keygen
 from ecosemantic.package.background import read_background
 from ecosemantic.package.release import build_release
 from ecosemantic.package.wholeness import misses
 from ecosemantic.package.working import build_working, foreground_processes, restore_systems
 from tests.database_fixture import BASE, backgrounds, flows
-from tests.dict_resolver import DictResolver
+from tests.folder_storage import folder_storage
 from tests.openlca_fixture import FLOW_IDS, PROCESSES
 from tests.package.conftest import AGENT, BASE_DB, NOW, Bench
 
@@ -24,7 +24,7 @@ async def test_a_working_database_saves_and_loads_every_system_at_its_state(
         bench.storage, bench.base_bundle, BASE_DB, "work", "1", target, NOW
     )
     assert manifest.mode == "working" and misses(target) == []
-    elsewhere = FilesystemStorage(tmp_path / "elsewhere", DictResolver(backgrounds(), flows()))
+    elsewhere = folder_storage(tmp_path / "elsewhere", DictResolver(backgrounds(), flows()))
     assert await restore_systems(target, elsewhere) == {
         bench.casing.id: "added",
         bench.device.id: "added",

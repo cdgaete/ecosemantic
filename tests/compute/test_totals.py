@@ -8,6 +8,7 @@ import statistics
 
 from ecosemantic.compute.montecarlo import summarize_samples
 from ecosemantic.compute.totals import total_deltas, total_of, totals_of, weighted_sum, with_totals
+from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.model.entities import Method
 from ecosemantic.ports.types import (
     VALUE_CHOICES,
@@ -18,7 +19,6 @@ from ecosemantic.ports.types import (
     WeightingSet,
 )
 from tests.conftest import drawn_counts
-from tests.fixture_data import FIXTURE_DATABASE
 
 FAMILY = "value choices"
 CLIMATE = Method.of(("fixture", FAMILY, "climate change", "GWP100"), "kg CO2-Eq")

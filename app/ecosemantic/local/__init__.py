@@ -4,15 +4,19 @@ accounts the environment holds."""
 
 from __future__ import annotations
 
+import asyncio
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 from ecosemantic.backends.filesystem.activity import FilesystemActivity
+from ecosemantic.backends.filesystem.brand import FilesystemBrand
 from ecosemantic.backends.filesystem.installs import FilesystemInstalls, uploads_dir
+from ecosemantic.backends.filesystem.reports import FilesystemReportRecords
 from ecosemantic.backends.filesystem.runs import FilesystemRuns
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
+from ecosemantic.backends.filesystem.systems import FilesystemSystemRecords
 from ecosemantic.backends.native.calculation import NativeCalculation
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.search import NativeSearch
@@ -20,15 +24,55 @@ from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.compute.accounts import held_accounts
 from ecosemantic.engine.solver import DEFAULT_SOLVER, SolverName
 from ecosemantic.errors import Unavailable
-from ecosemantic.events import EventBus, NotifyingStorage
+from ecosemantic.events import EventBus, NotifyingReports, NotifyingStorage
 from ecosemantic.installs.supervisor import LocalInstaller
-from ecosemantic.mcp.context import AGENT, ServerContext
+from ecosemantic.mcp.context import AGENT, AccountStart, ServerContext
 from ecosemantic.model.entities import Actor
+from ecosemantic.package.reports import StoredReports
 from ecosemantic.package.resolver import InventoryResolver
+from ecosemantic.package.systems import StoredSystems
+from ecosemantic.ports.activity import ActivityPort
+from ecosemantic.ports.brand import BrandPort
+from ecosemantic.ports.calculation import CalculationPort
+from ecosemantic.ports.install import InstallLauncher, InstallPort
+from ecosemantic.ports.inventory import InventoryPort
+from ecosemantic.ports.records import SystemRecords
+from ecosemantic.ports.reports import ReportRecords
+from ecosemantic.ports.run import RunLauncher, RunPort
+from ecosemantic.ports.search import SearchPort
+from ecosemantic.ports.types import Account, CredentialKind
 from ecosemantic.runs.supervisor import LocalLauncher
 
 DATA_DIR = "ECOSEMANTIC_DATA_DIR"
 HOME = "ecosemantic"
+
+
+@dataclass(frozen=True)
+class DatabasePorts:
+    """The ports one store of a data directory serves, the processor seconds its worker thread has
+    used, and the call that closes it."""
+
+    inventory: InventoryPort
+    search: SearchPort
+    calculation: CalculationPort
+    thread_time: Callable[[], float]
+    close: Callable[[], None]
+
+
+def database_ports(
+    data_dir: Path, solver: SolverName = DEFAULT_SOLVER, *, read_only: bool = False
+) -> DatabasePorts:
+    """The ports of every database installed under one data directory, served by one store,
+    calculating under the named solver; a read-only store serves the build it reads when it is
+    built for its life, which a hosted worker's two lanes share."""
+    store = NativeStore(data_dir, solver, read_only=read_only)
+    return DatabasePorts(
+        inventory=NativeInventory(store),
+        search=NativeSearch(store),
+        calculation=NativeCalculation(store),
+        thread_time=store.thread_time,
+        close=store.close,
+    )
 
 
 def default_directories() -> tuple[Path, Path]:
@@ -66,6 +110,76 @@ def _directory(path: Path, name: str) -> Path:
     return path
 
 
+def _released() -> None:
+    """Nothing beyond what this context holds is released."""
+    return None
+
+
+def bound_context(
+    records: SystemRecords,
+    runs: RunPort,
+    activity: ActivityPort,
+    inventory: InventoryPort,
+    search: SearchPort,
+    calculation: CalculationPort,
+    launcher: RunLauncher,
+    installs: InstallPort,
+    installer: InstallLauncher,
+    systems_dir: Path,
+    data_dir: Path,
+    uploads_dir: Path,
+    *,
+    reports: ReportRecords,
+    brand: BrandPort,
+    release: Callable[[], None] = _released,
+    actor: Actor | None = None,
+    view_url: str | None = None,
+    agent: str | None = None,
+    accounts: AccountStart | None = None,
+    credentials: Mapping[CredentialKind, Account] | None = None,
+    loop: asyncio.AbstractEventLoop | None = None,
+) -> ServerContext:
+    """Bind the ports a caller made to one server's context, resolving the references a save
+    renders through `inventory` on `loop` when the inventory belongs to one, publishing the
+    writes to the storage and to the reports on the bus it makes, and closing that resolver and
+    then calling `release` when the context is released. The caller makes the directories this
+    context names."""
+    resolver = InventoryResolver(inventory, loop)
+    bus = EventBus()
+    storage = NotifyingStorage(StoredSystems(records, resolver), bus)
+    report_port = NotifyingReports(StoredReports(reports), bus)
+
+    def release_all() -> None:
+        """Close the resolver this context made and release what the caller bound."""
+        resolver.close()
+        release()
+
+    return ServerContext(
+        inventory=inventory,
+        search=search,
+        calculation=calculation,
+        storage=storage,
+        resolver=resolver,
+        actor=AGENT if actor is None else actor,
+        runs=runs,
+        activity=activity,
+        launcher=launcher,
+        installs=installs,
+        installer=installer,
+        reports=report_port,
+        brand=brand,
+        systems_dir=systems_dir,
+        data_dir=data_dir,
+        uploads_dir=uploads_dir,
+        credentials={} if credentials is None else dict(credentials),
+        accounts=AccountStart() if accounts is None else accounts,
+        release=release_all,
+        events=bus,
+        view_url=view_url,
+        agent=agent,
+    )
+
+
 def build_context(
     data_dir: Path,
     systems_dir: Path,
@@ -80,40 +194,34 @@ def build_context(
     server was given one, and the accounts the environment holds."""
     data = _directory(data_dir, "data directory")
     systems = _directory(systems_dir, "product systems directory")
-    store = NativeStore(data, solver)
-    inventory = NativeInventory(store)
-    resolver = InventoryResolver(inventory)
-    bus = EventBus()
-    storage = FilesystemStorage(systems, resolver)
+    ports = database_ports(data, solver)
+    records = FilesystemSystemRecords(systems)
+    reports = FilesystemReportRecords(systems)
+    brand = FilesystemBrand(systems)
     runs = FilesystemRuns(systems)
     installs = FilesystemInstalls(data)
-    storage.sweep()
+    records.sweep()
+    reports.sweep()
     runs.sweep()
     installs.sweep()
-
-    def release() -> None:
-        """Release what the bound backends and the resolver hold."""
-        resolver.close()
-        store.close()
-
-    return ServerContext(
-        inventory=inventory,
-        search=NativeSearch(store),
-        calculation=NativeCalculation(store),
-        storage=NotifyingStorage(storage, bus),
-        resolver=resolver,
-        actor=actor if actor is not None else AGENT,
-        runs=runs,
-        activity=FilesystemActivity(systems),
-        launcher=LocalLauncher(systems, data, systems, store.solver),
-        installs=installs,
-        installer=LocalInstaller(data),
-        systems_dir=systems,
-        data_dir=data,
-        uploads_dir=uploads_dir(data),
-        credentials=held_accounts(os.environ if environ is None else environ),
-        release=release,
-        events=bus,
+    return bound_context(
+        records,
+        runs,
+        FilesystemActivity(systems),
+        ports.inventory,
+        ports.search,
+        ports.calculation,
+        LocalLauncher(systems, data, systems, solver),
+        installs,
+        LocalInstaller(data),
+        systems,
+        data,
+        uploads_dir(data),
+        reports=reports,
+        brand=brand,
+        release=ports.close,
+        actor=actor,
         view_url=view_url,
         agent=agent,
+        credentials=held_accounts(os.environ if environ is None else environ),
     )

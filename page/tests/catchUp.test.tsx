@@ -44,7 +44,7 @@ describe('catch-up', () => {
     const digest = await screen.findByLabelText('Since the entry last seen')
     expect(within(digest).getByText(/Since #3/)).toBeInTheDocument()
     expect(within(digest).getByRole('button', { name: '1 exchange added' })).toBeInTheDocument()
-    expect(within(digest).getByRole('button', { name: '1 value edited' })).toBeInTheDocument()
+    expect(within(digest).getByRole('button', { name: '1 edit' })).toBeInTheDocument()
     expect(within(digest).getByRole('button', { name: '0 processes added' })).toBeInTheDocument()
     expect(within(entryOf(4)).getByText('NEW')).toBeInTheDocument()
     expect(within(entryOf(5)).getByText('NEW')).toBeInTheDocument()

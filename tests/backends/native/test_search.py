@@ -2,8 +2,8 @@ import pytest
 
 from ecosemantic.backends.native.search import NativeSearch
 from ecosemantic.backends.native.store import NativeStore
+from ecosemantic.conformance.data import FIXTURE_DB, FLOW_IDS
 from ecosemantic.errors import Invalid, NotFound
-from tests.fixture_data import FIXTURE_DB, FLOW_IDS
 
 
 @pytest.fixture

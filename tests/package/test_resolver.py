@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.store import NativeStore
-from ecosemantic.errors import NotFound
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS
+from ecosemantic.conformance.dict_resolver import DictResolver
+from ecosemantic.conformance.resolver import ResolverConformance
+from ecosemantic.conformance.systems import BACKGROUNDS, CO2, COTTON, FLOWS
+from ecosemantic.errors import NotFound, Unavailable
 from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef
 from ecosemantic.package.resolver import InventoryResolver
 from ecosemantic.ports.resolver import BackgroundInfo, FlowInfo, Resolver
-from tests.conformance.resolver import ResolverConformance
-from tests.conftest import BACKGROUNDS, CO2, COTTON, FLOWS
-from tests.dict_resolver import DictResolver
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS
+from ecosemantic.ports.types import BackgroundProcess
+from tests.memory_background import MemoryInventory
 
 
 def test_dict_resolver_answers_known_references(resolver: DictResolver) -> None:
@@ -139,3 +143,40 @@ class TestInventoryResolver(ResolverConformance):
             unit="kilogram",
             flow_type="emission",
         )
+
+
+class GatedInventory(MemoryInventory):
+    """An inventory whose lookup awaits an event of the loop it belongs to."""
+
+    def __init__(self, gate: asyncio.Event) -> None:
+        super().__init__()
+        self.gate = gate
+
+    async def get_process(self, ref: BackgroundRef, exchanges: bool = False) -> BackgroundProcess:
+        await self.gate.wait()
+        return await super().get_process(ref, exchanges)
+
+
+async def test_a_resolver_given_a_loop_resolves_through_it() -> None:
+    gate = asyncio.Event()
+    resolver = InventoryResolver(GatedInventory(gate), asyncio.get_running_loop())
+    steel = BackgroundRef(database=FIXTURE_DB, id=CODES["steel"])
+    lookup = asyncio.create_task(asyncio.to_thread(resolver.background, steel))
+    await asyncio.sleep(0.05)
+    gate.set()
+    assert (await asyncio.wait_for(lookup, 20)).reference_product == "steel"
+
+
+async def test_a_resolver_called_on_its_loop_s_thread_raises() -> None:
+    resolver = InventoryResolver(MemoryInventory(), asyncio.get_running_loop())
+    with pytest.raises(Unavailable, match="thread of the loop"):
+        resolver.background(BackgroundRef(database=FIXTURE_DB, id=CODES["steel"]))
+
+
+def test_closing_a_resolver_leaves_a_loop_it_was_given_open() -> None:
+    loop = asyncio.new_event_loop()
+    try:
+        InventoryResolver(MemoryInventory(), loop).close()
+        assert not loop.is_closed()
+    finally:
+        loop.close()

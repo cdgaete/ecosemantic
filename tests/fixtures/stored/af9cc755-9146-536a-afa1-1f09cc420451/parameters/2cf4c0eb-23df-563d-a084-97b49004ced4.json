@@ -1,0 +1,11 @@
+{
+  "@type": "Parameter",
+  "@id": "2cf4c0eb-23df-563d-a084-97b49004ced4",
+  "description": "cutting waste fraction",
+  "isInputParameter": true,
+  "lastChange": "2026-12-09T20:41:13.809348+00:00",
+  "name": "cotton_tshirt__waste_rate",
+  "parameterScope": "GLOBAL_SCOPE",
+  "value": 0.1,
+  "version": "01.00.000"
+}

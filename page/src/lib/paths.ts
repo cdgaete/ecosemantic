@@ -29,6 +29,13 @@ export const paths = {
   search: (database: string, kind: SearchKind = 'processes') => `/databases/${database}/search/${kind}`,
   databases: () => '/databases',
   accounts: () => '/accounts',
+  reports: () => '/reports',
+  brand: () => '/brand',
+  report: (id: string) => `/reports/${id}`,
+  reportEdit: (id: string) => `/reports/${id}/edit`,
+  reportSection: (id: string, groupId: string) => `/reports/${id}#section-${groupId}`,
+  reportHistory: (id: string) => `/reports/${id}/history`,
+  reportVersion: (id: string, seq: number) => `/reports/${id}/versions/${seq}`,
 }
 
 const DATABASE_ADDRESS = /^\/databases\/([^/]+)(?:\/|$)/

@@ -18,12 +18,15 @@ import duckdb
 import pytest
 import yaml
 
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.cli import _parser, main
 from ecosemantic.cli.clients import SERVER
 from ecosemantic.compute.edits import add_scenario
+from ecosemantic.conformance.background import served_build
+from ecosemantic.conformance.data import CODES, FIXTURE_DB, GWP, WATER
+from ecosemantic.conformance.dict_resolver import DictResolver
+from ecosemantic.conformance.systems import frame_system, widget_linking
 from ecosemantic.databases.bafu import build as bafu_build
 from ecosemantic.databases.bafu import profile as bafu_profile
 from ecosemantic.databases.bafu import setup as bafu_setup
@@ -46,7 +49,7 @@ from ecosemantic.model.refs import BackgroundRef
 from ecosemantic.package.log import read_log
 from ecosemantic.package.manifest import read_manifest
 from ecosemantic.tables.folder import write_folder
-from tests.conftest import frame_system, subcommands, widget_linking
+from tests.conftest import subcommands
 from tests.database_fixture import BASE, backgrounds, casing_system, flows
 from tests.databases.bafu.test_download import CITATION as BAFU_CITATION
 from tests.databases.bafu.test_download import INVENTORY_UUID as BAFU_INVENTORY_UUID
@@ -56,9 +59,7 @@ from tests.databases.bafu.test_setup import fixture_release as bafu_release
 from tests.databases.bafu.test_setup import session_for as bafu_session
 from tests.databases.uslci.install_fixture import fixture_release
 from tests.databases.uslci_fixture import EXPECTED as USLCI_EXPECTED
-from tests.dict_resolver import DictResolver
-from tests.engine_fixture import served_build
-from tests.fixture_data import CODES, FIXTURE_DB, GWP, WATER
+from tests.folder_storage import folder_storage
 from tests.mcp.test_accounts import SCREEN, source
 from tests.openlca_fixture import METHOD, NAME, build_package
 from tests.openlca_fixture import PROCESSES as OPENLCA_PROCESSES
@@ -1261,7 +1262,7 @@ def test_save_release_and_load_through_the_command(
         )
         == 0
     )
-    storage = FilesystemStorage(systems, DictResolver(backgrounds(), flows()))
+    storage = folder_storage(systems, DictResolver(backgrounds(), flows()))
     casing = casing_system()
     asyncio.run(storage.put_product_system(casing, AGENT, "created"))
     capsys.readouterr()
@@ -1332,7 +1333,7 @@ def test_a_workspace_loaded_empty_saves_its_systems_whole_again(
     data.mkdir()
     setup = ["setup", "openlca", "--data-dir", str(data), "--package", str(base)]
     assert main([*setup, "--name", BASE, "--version", "1", "--drop-unlinked"]) == 0
-    storage = FilesystemStorage(systems, DictResolver(backgrounds(), flows()))
+    storage = folder_storage(systems, DictResolver(backgrounds(), flows()))
     casing = casing_system()
     asyncio.run(storage.put_product_system(casing, AGENT, "created"))
     first = tmp_path / "first.zip"
@@ -1401,7 +1402,7 @@ def _working(tmp_path: Path) -> Path:
     data.mkdir()
     setup = ["setup", "openlca", "--data-dir", str(data), "--package", str(base)]
     assert main([*setup, "--name", BASE, "--version", "1", "--drop-unlinked"]) == 0
-    storage = FilesystemStorage(systems, DictResolver(backgrounds(), flows()))
+    storage = folder_storage(systems, DictResolver(backgrounds(), flows()))
     asyncio.run(storage.put_product_system(casing_system(), AGENT, "created"))
     bundle = tmp_path / "work.zip"
     common = ["--base", BASE, "--version", "1", "--name", "work", "--to", str(bundle)]

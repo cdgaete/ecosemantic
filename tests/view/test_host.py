@@ -10,13 +10,13 @@ import pytest
 from pydantic import SecretStr
 from starlette.testclient import TestClient
 
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.local import build_context
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import Person, ProductSystem
 from ecosemantic.ports.types import Account
 from ecosemantic.view.app import build_view
-from tests.conftest import fixture_system
 from tests.mcp.test_host import hosted
 from tests.view.test_installs import OPENLCA, zipped
 

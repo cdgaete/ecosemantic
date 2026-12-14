@@ -14,12 +14,12 @@ from ecosemantic.backends.native import install as install_module
 from ecosemantic.backends.native import store as store_module
 from ecosemantic.backends.native.install import install
 from ecosemantic.backends.native.store import NativeStore, install_lock
+from ecosemantic.conformance.background import NOW, fixture_bundle, fixture_rows, served_build
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS
 from ecosemantic.engine.background import Background
 from ecosemantic.errors import Conflict, Invalid, NotFound, NotSupported, Unavailable
 from ecosemantic.package.background import Import, Unlinked, read_background
 from ecosemantic.package.base_writer import write_base_bundle
-from tests.engine_fixture import NOW, fixture_bundle, fixture_rows, served_build
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS
 from tests.openlca_fixture import NAME as OLCA_NAME
 from tests.openlca_fixture import PUBLISHER_FLOW_IDS, build_package
 

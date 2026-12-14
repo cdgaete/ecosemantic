@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -10,12 +11,12 @@ from fastmcp import Client, FastMCP
 from mcp.types import Implementation
 from starlette.testclient import TestClient
 
+from ecosemantic.conformance.data import FIXTURE_DB, GWP
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import ProductSystem, method_id
 from ecosemantic.ports.types import Call, CallDraft
 from ecosemantic.view.app import build_view
-from tests.fixture_data import FIXTURE_DB, GWP
 from tests.memory_activity import MemoryActivity
 
 GWP_ID = method_id(" > ".join(GWP))
@@ -116,6 +117,31 @@ async def test_an_open_trail_under_a_system_leaves_out_the_calls_about_another(
     assert [c["tool"] for c in under.json()["value"]] == ["search_processes", "get_product_system"]
     elsewhere = client.get(f"/api/agents/scoped-trail-agent/trail?product_system_id={uuid.uuid4()}")
     assert [c["tool"] for c in elsewhere.json()["value"]] == ["search_processes"]
+
+
+async def test_an_agents_open_trail_starts_after_its_last_gap_longer_than_the_session_gap(
+    client: TestClient, context: ServerContext
+) -> None:
+    now = datetime.now(UTC)
+    for tool, minutes_ago in (
+        ("search_processes", 200),
+        ("get_background_process", 60),
+        ("search_processes", 20),
+        ("get_background_process", 1),
+    ):
+        made = CallDraft(
+            agent="gap-trail-agent",
+            client="claude-code",
+            origin="agent",
+            tool=tool,
+            effect="read",
+            started_at=now - timedelta(minutes=minutes_ago),
+            duration_ms=3,
+            outcome="ok",
+        )
+        await context.activity.record(made)
+    found = client.get("/api/agents/gap-trail-agent/trail").json()["value"]
+    assert [c["tool"] for c in found] == ["search_processes", "get_background_process"]
 
 
 def test_the_page_records_the_calculations_a_person_starts_and_not_what_draws_a_result(

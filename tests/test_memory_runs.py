@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
+from ecosemantic.conformance.launchers import RunLauncherConformance
+from ecosemantic.conformance.runs import RunConformance
 from ecosemantic.ports.run import RunPort
-from tests.conformance.launchers import RunLauncherConformance
-from tests.conformance.runs import RunConformance
 from tests.memory_runs import MemoryLauncher, MemoryRuns
 
 

@@ -2,14 +2,37 @@ from __future__ import annotations
 
 import sys
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from ecosemantic.backends.filesystem.installs import FilesystemInstalls
+from ecosemantic.backends.filesystem.activity import FilesystemActivity
+from ecosemantic.backends.filesystem.brand import FilesystemBrand
+from ecosemantic.backends.filesystem.installs import FilesystemInstalls, uploads_dir
+from ecosemantic.backends.filesystem.reports import FilesystemReportRecords
+from ecosemantic.backends.filesystem.runs import FilesystemRuns
+from ecosemantic.backends.filesystem.systems import FilesystemSystemRecords
+from ecosemantic.compute.parameters import materialize
+from ecosemantic.conformance.calculation import GWP_METHOD, WIDGET
+from ecosemantic.conformance.data import CODES, FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system
+from ecosemantic.engine.solver import DEFAULT_SOLVER
 from ecosemantic.errors import Unavailable
 from ecosemantic.installs.supervisor import LocalInstaller
-from ecosemantic.local import DATA_DIR, build_context, default_directories
+from ecosemantic.local import (
+    DATA_DIR,
+    bound_context,
+    build_context,
+    database_ports,
+    default_directories,
+)
+from ecosemantic.mcp.context import ServerContext
+from ecosemantic.model.canonical import content_hash
+from ecosemantic.model.refs import BackgroundRef
+from ecosemantic.package.resolver import InventoryResolver
+from ecosemantic.ports.types import System
+from ecosemantic.runs.supervisor import LocalLauncher
 
 
 @pytest.fixture
@@ -114,5 +137,93 @@ def test_build_context_holds_the_accounts_the_environment_names(
         assert account.password.get_secret_value() == "hunter2"
         assert isinstance(context.installs, FilesystemInstalls)
         assert isinstance(context.installer, LocalInstaller)
+        assert isinstance(context.brand, FilesystemBrand)
     finally:
         context.close()
+
+
+async def test_a_context_bound_from_a_folder_keeps_the_brand_under_the_systems_directory(
+    bundle_dir: Path, tmp_path: Path
+) -> None:
+    systems = tmp_path / "systems"
+    systems.mkdir()
+    context = bound(bundle_dir, systems)
+    try:
+        held = await context.brand.set_identity("Kimel Tech SpA", "#112233", "#445566")
+        assert (systems / "brand" / "brand.json").is_file()
+        assert await FilesystemBrand(systems).get() == held
+    finally:
+        context.close()
+
+
+def bound(
+    bundle_dir: Path, systems: Path, released: Callable[[], None] | None = None
+) -> ServerContext:
+    """A context over the ports one store of a data directory serves and the folder stores."""
+    ports = database_ports(bundle_dir)
+    return bound_context(
+        FilesystemSystemRecords(systems),
+        FilesystemRuns(systems),
+        FilesystemActivity(systems),
+        ports.inventory,
+        ports.search,
+        ports.calculation,
+        LocalLauncher(systems, bundle_dir, systems, DEFAULT_SOLVER),
+        FilesystemInstalls(bundle_dir),
+        LocalInstaller(bundle_dir),
+        systems,
+        bundle_dir,
+        uploads_dir(bundle_dir),
+        reports=FilesystemReportRecords(systems),
+        brand=FilesystemBrand(systems),
+        release=ports.close if released is None else released,
+    )
+
+
+async def created_calculated_and_listed(context: ServerContext) -> tuple[list[uuid.UUID], float]:
+    """Store the fixture widget in a context, score it and list what the store holds."""
+    system = fixture_system().product_system
+    await context.storage.put_product_system(system, context.actor, "created")
+    stored = await context.storage.get_version(system.id, content_hash(system))
+    score = await context.calculation.score(
+        System(database=stored.database.name, product_system=materialize(stored)),
+        WIDGET,
+        GWP_METHOD,
+    )
+    return [summary.id for summary in await context.storage.list_product_systems()], score.value
+
+
+async def test_build_context_is_database_ports_then_bound_context(
+    bundle_dir: Path, tmp_path: Path
+) -> None:
+    made = tmp_path / "bound"
+    made.mkdir()
+    one = bound(bundle_dir, made)
+    elsewhere = tmp_path / "built"
+    elsewhere.mkdir()
+    other = build_context(bundle_dir, elsewhere)
+    try:
+        one_held = await created_calculated_and_listed(one)
+        other_held = await created_calculated_and_listed(other)
+        assert one_held == other_held
+    finally:
+        other.close()
+        one.close()
+
+
+def test_releasing_a_bound_context_closes_its_resolver_and_calls_the_release_given(
+    bundle_dir: Path, tmp_path: Path
+) -> None:
+    systems = tmp_path / "systems"
+    systems.mkdir()
+    released: list[object] = []
+    held: dict[str, InventoryResolver] = {}
+    context = bound(bundle_dir, systems, lambda: released.append(held["resolver"]._loop))
+    resolver = context.resolver
+    assert isinstance(resolver, InventoryResolver)
+    held["resolver"] = resolver
+    resolver.background(BackgroundRef(database=FIXTURE_DB, id=CODES["steel"]))
+    assert resolver._loop is not None
+    context.close()
+    # the release the caller gave ran once, after the resolver this context made was closed
+    assert released == [None]

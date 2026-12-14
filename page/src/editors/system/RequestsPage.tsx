@@ -18,7 +18,7 @@ function Row({ request }: { request: Request }) {
       <span>
         {request.entity ? (
           <b>
-            {request.entity} · {request.entity_id} —{' '}
+            {request.entity_id ? `${request.entity} · ${request.entity_id}` : request.entity} —{' '}
           </b>
         ) : null}
         {request.message}
@@ -43,18 +43,29 @@ function Row({ request }: { request: Request }) {
 export function RequestsPage({ view }: { view: SystemView }) {
   const requests = useRequests(view.id)
   const rows = [...(requests.data?.value ?? [])].reverse()
+  const open = rows.filter((r) => r.open)
+  const resolved = rows.filter((r) => !r.open)
   return (
     <>
       <EditorHeader icon="request" page="Requests" entity={view.system.name} />
       <Section title="Requests" sectionKey={`system:${view.id}:requests`} actions={view.version ? undefined : <RequestAction systemId={view.id} entity="product_system" entityId={view.system.id} />}>
         {requests.error ? <p className="text-destructive">{requests.error.message}</p> : null}
         <ul>
-          {rows.map((r) => (
+          {open.map((r) => (
             <Row key={r.id} request={r} />
           ))}
         </ul>
-        {rows.length === 0 ? <p className="text-muted-foreground">No request yet.</p> : null}
+        {open.length === 0 ? <p className="text-muted-foreground">No open request.</p> : null}
       </Section>
+      {resolved.length > 0 ? (
+        <Section title={`Resolved (${resolved.length})`} sectionKey={`system:${view.id}:resolved`} startsCollapsed>
+          <ul>
+            {resolved.map((r) => (
+              <Row key={r.id} request={r} />
+            ))}
+          </ul>
+        </Section>
+      ) : null}
       {view.version ? null : (
         <Section title="New request" sectionKey={`system:${view.id}:new-request`}>
           {view.system.hash === null ? (

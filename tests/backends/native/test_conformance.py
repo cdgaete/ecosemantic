@@ -4,12 +4,12 @@ from ecosemantic.backends.native.calculation import NativeCalculation
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.search import NativeSearch
 from ecosemantic.backends.native.store import NativeStore
+from ecosemantic.conformance.calculation import CalculationConformance, MonteCarloConformance
+from ecosemantic.conformance.inventory import InventoryConformance
+from ecosemantic.conformance.search import SearchConformance
 from ecosemantic.ports.calculation import CalculationPort
 from ecosemantic.ports.inventory import InventoryPort
 from ecosemantic.ports.search import SearchPort
-from tests.conformance.calculation import CalculationConformance, MonteCarloConformance
-from tests.conformance.inventory import InventoryConformance
-from tests.conformance.search import SearchConformance
 
 
 class TestNativeInventory(InventoryConformance):

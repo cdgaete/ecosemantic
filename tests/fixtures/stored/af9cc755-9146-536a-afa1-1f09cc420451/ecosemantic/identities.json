@@ -1,0 +1,171 @@
+{
+ "processes": {
+  "455917e7-5eb3-52ef-b3d3-aba613e471ec": {
+   "id": "455917e7-5eb3-52ef-b3d3-aba613e471ec",
+   "code": "tshirt"
+  },
+  "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948": {
+   "id": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+   "code": "fabric"
+  },
+  "74e8d39b-53c4-57e7-85ff-6cf827e375b2": {
+   "id": "74e8d39b-53c4-57e7-85ff-6cf827e375b2",
+   "code": "yarn"
+  },
+  "a09cd23a-3846-51cf-99ae-ec74283af1e1": {
+   "id": "a09cd23a-3846-51cf-99ae-ec74283af1e1",
+   "code": "organic_yarn"
+  }
+ },
+ "exchanges": {
+  "455917e7-5eb3-52ef-b3d3-aba613e471ec:1": {
+   "id": "a8aef13a-b67f-50c4-8724-09a1bc2cae9b",
+   "label": "cotton t-shirt"
+  },
+  "455917e7-5eb3-52ef-b3d3-aba613e471ec:2": {
+   "id": "210f5b21-e85d-5021-a05e-f8d3c6cc20a7",
+   "label": "cotton fabric"
+  },
+  "455917e7-5eb3-52ef-b3d3-aba613e471ec:3": {
+   "id": "f060bd51-abf7-50fe-8f3d-8b45a8810123",
+   "label": "sewing electricity"
+  },
+  "455917e7-5eb3-52ef-b3d3-aba613e471ec:4": {
+   "id": "afcee72a-1f29-5503-a72a-01ad7b7766e8",
+   "label": "transport to warehouse"
+  },
+  "455917e7-5eb3-52ef-b3d3-aba613e471ec:5": {
+   "id": "ebbc6457-eda4-569a-b601-ab4a45ef3ada",
+   "label": "Carbon dioxide, fossil"
+  },
+  "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948:1": {
+   "id": "47e74556-eee2-550d-b8ce-dbff19c0d375",
+   "label": "cotton fabric"
+  },
+  "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948:2": {
+   "id": "d4d89449-5367-5b0f-ab97-d9c32f19c097",
+   "label": "cotton yarn"
+  },
+  "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948:3": {
+   "id": "e7a42816-b533-5823-9fc4-f2975a64c6ce",
+   "label": "weaving electricity"
+  },
+  "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948:4": {
+   "id": "4df96d41-a705-51be-b01c-69f0ca4fd4a1",
+   "label": "tap water"
+  },
+  "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948:5": {
+   "id": "24fbeecf-efa9-58ba-8e3a-2dbe6ed7d49c",
+   "label": "Water, river"
+  },
+  "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948:6": {
+   "id": "8218fd96-ddb5-5248-8615-6cee1f2d54a4",
+   "label": "organic cotton yarn"
+  },
+  "74e8d39b-53c4-57e7-85ff-6cf827e375b2:1": {
+   "id": "dacbde2c-e93d-547a-86b8-4482d4d79b4f",
+   "label": "cotton yarn"
+  },
+  "74e8d39b-53c4-57e7-85ff-6cf827e375b2:2": {
+   "id": "0dca2616-3bca-5ed1-ab65-c5c70850088b",
+   "label": "cotton fibre"
+  },
+  "74e8d39b-53c4-57e7-85ff-6cf827e375b2:3": {
+   "id": "7dd0f1ba-0bd4-570b-b405-b5094d4f88dd",
+   "label": "polyester fibre"
+  },
+  "74e8d39b-53c4-57e7-85ff-6cf827e375b2:4": {
+   "id": "2311cec4-106e-5366-a93b-c12fc08b29f7",
+   "label": "Methane, fossil"
+  },
+  "a09cd23a-3846-51cf-99ae-ec74283af1e1:1": {
+   "id": "c6da886e-762e-5e74-88cb-0194896d8699",
+   "label": "organic cotton yarn"
+  },
+  "a09cd23a-3846-51cf-99ae-ec74283af1e1:2": {
+   "id": "231c7391-67fe-5e5f-8741-3b63a14a4432",
+   "label": "organic cotton fibre"
+  }
+ },
+ "elementary_flows": {
+  "7770be79-c7a4-5137-8f32-09ae29a8763a": {
+   "kind": "elementary_flow",
+   "database": "ecoinvent-3.11-biosphere",
+   "id": "7770be79-c7a4-5137-8f32-09ae29a8763a"
+  },
+  "c1bc38df-6279-5b53-8fe2-4c0f480aff48": {
+   "kind": "elementary_flow",
+   "database": "ecoinvent-3.11-biosphere",
+   "id": "c1bc38df-6279-5b53-8fe2-4c0f480aff48"
+  },
+  "97eb61b8-aa41-5de4-8d15-f1415f03a146": {
+   "kind": "elementary_flow",
+   "database": "ecoinvent-3.11-biosphere",
+   "id": "97eb61b8-aa41-5de4-8d15-f1415f03a146"
+  }
+ },
+ "suppliers": {
+  "53105f9c-a17b-3aff-8804-80d5af4dd240:fae3d96c-c660-513c-9700-d60d9583ce75": {
+   "kind": "background",
+   "database": "ecoinvent-3.11-cutoff",
+   "id": "084e4a53-ac8b-55d0-9696-0f2e22814e28_fae3d96c-c660-513c-9700-d60d9583ce75"
+  },
+  "4b847be1-1fa6-3aa6-8f85-b12ff857892f:18cef69d-9093-5261-910a-d94b94ba08e1": {
+   "kind": "background",
+   "database": "ecoinvent-3.11-cutoff",
+   "id": "78de85d6-fbc8-5774-ab4b-56e42c40d0a1_18cef69d-9093-5261-910a-d94b94ba08e1"
+  },
+  "8ee2a43d-7a33-3555-8090-b6caf54ed51c:2554429f-e5f7-5d86-b3c9-3a5d367d5f80": {
+   "kind": "background",
+   "database": "ecoinvent-3.11-cutoff",
+   "id": "8b57f0f4-e35a-5ed9-b50f-3d614197e345_2554429f-e5f7-5d86-b3c9-3a5d367d5f80"
+  },
+  "7e501fe5-117b-3890-951a-eb10a4cdd66d:1797970a-471f-535b-8b6d-aca520374b9f": {
+   "kind": "background",
+   "database": "ecoinvent-3.11-cutoff",
+   "id": "21aa84eb-c4b9-5d51-aea9-c9af35ab3ae3_1797970a-471f-535b-8b6d-aca520374b9f"
+  },
+  "185f54af-7fc8-357b-b332-11fdb6d9498d:1ab73512-f91e-5d32-a85e-01f18dcb73d1": {
+   "kind": "background",
+   "database": "ecoinvent-3.11-cutoff",
+   "id": "3e1fc631-5d0d-5e7b-9ea9-10845e371e23_1ab73512-f91e-5d32-a85e-01f18dcb73d1"
+  },
+  "26987e4f-46e0-34ef-a440-66d16d863133:afcf15ae-7b2a-5cdc-87de-6ecd1ae7fb0c": {
+   "kind": "background",
+   "database": "ecoinvent-3.11-cutoff",
+   "id": "10539bd3-2a95-58ee-be03-ad93e37d475f_afcf15ae-7b2a-5cdc-87de-6ecd1ae7fb0c"
+  }
+ },
+ "product_flows": {
+  "35decf94-364e-5b69-9580-4417f71ea2fc": "455917e7-5eb3-52ef-b3d3-aba613e471ec",
+  "1bba1036-fad4-593a-8e7f-57e7f0402455": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+  "a3310888-bd2b-51f7-afc2-d53bc65e2e5c": "74e8d39b-53c4-57e7-85ff-6cf827e375b2",
+  "8024da05-c469-5b57-8250-6f8af0f6e9ca": "a09cd23a-3846-51cf-99ae-ec74283af1e1"
+ },
+ "links": {},
+ "lognormals": {
+  "455917e7-5eb3-52ef-b3d3-aba613e471ec:3": {
+   "loc": -1.2039728043259361,
+   "scale": 0.2
+  },
+  "455917e7-5eb3-52ef-b3d3-aba613e471ec:4": {
+   "loc": -7.600902459542082,
+   "scale": 0.3
+  }
+ },
+ "exchange_bounds": {},
+ "locations": {
+  "d88fc6ed-f21e-3464-935f-f76288b84103": "CH",
+  "56bca136-90bb-3a77-9abb-7ce558af711e": "GLO"
+ },
+ "parameter_units": {
+  "fabric_mass": "kilogram",
+  "waste_rate": "",
+  "elec_per_kg": "kWh/kg",
+  "fibre_mass": "kilogram",
+  "organic_share": ""
+ },
+ "parameter_bounds": {},
+ "parameter_lognormals": {},
+ "parameter_prefix": "cotton_tshirt__"
+}

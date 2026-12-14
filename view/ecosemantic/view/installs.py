@@ -17,8 +17,8 @@ from ecosemantic.mcp.context import Callers, ServerContext
 from ecosemantic.mcp.envelopes import Answer
 from ecosemantic.mcp.host import OPERATOR_INSTALLS, refuse_host, refuse_remote_path
 from ecosemantic.ports.types import Install
-from ecosemantic.view.api import call_tool, json_object, structured
-from ecosemantic.view.handling import for_caller, refuse_oversized, zip_entries
+from ecosemantic.view.api import call_tool, structured
+from ecosemantic.view.handling import for_caller, json_object, refuse_oversized, zip_entries
 
 DATABASE_UPLOAD_BYTES = 4_000_000_000
 CHUNK_BYTES = 1_000_000

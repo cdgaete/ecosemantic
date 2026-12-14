@@ -10,7 +10,8 @@ from pydantic import BaseModel, JsonValue
 from ecosemantic.errors import Conflict, Invalid
 from ecosemantic.model.canonical import content_hash, significant
 from ecosemantic.model.entities import Actor, ProductSystem
-from ecosemantic.package.sidecar import SIDECAR_DIR, VERSION_HINT, parsed_lines, write_lines
+from ecosemantic.package.sidecar import SIDECAR_DIR, parsed_lines, write_lines
+from ecosemantic.ports.records import VERSION_HINT
 from ecosemantic.ports.types import Change, Entity, LogEntry, Source
 
 LOG_FILE = "log.jsonl"
@@ -25,7 +26,7 @@ _ACTIVITY_FIELDS = (
 )
 _EXCHANGE_FIELDS = ("type", "name", "amount", "unit", "input", "formula", "comment", "uncertainty")
 _PARAMETER_FIELDS = ("value", "formula", "unit", "description", "uncertainty")
-_PROJECT_FIELDS = ("name", "description", "notes", "database", "reference_process")
+_PROJECT_FIELDS = ("name", "description", "notes", "database", "reference_process", "protected")
 
 
 def refuse_base(before: ProductSystem | None, product_system: ProductSystem) -> None:
@@ -89,7 +90,7 @@ def _by_key(
     changes: list[Change] = []
     for key in sorted(set(before) | set(after)):
         if key not in after:
-            changes.append(Change(op="delete", entity=entity, id=key))
+            changes.append(Change(op="delete", entity=entity, id=key, before=_dump(before[key])))
         elif key not in before:
             changes.append(Change(op="add", entity=entity, id=key, after=_dump(after[key])))
         else:

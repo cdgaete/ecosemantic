@@ -7,15 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
+from ecosemantic.conformance.dict_resolver import DictResolver
+from ecosemantic.conformance.systems import frame_system, widget_linking
 from ecosemantic.errors import Conflict, Invalid
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Actor, ProductSystem
 from ecosemantic.package.jsonld import Stated
 from ecosemantic.package.model_package import export_model_package, import_model_package, stated_at
-from tests.conftest import frame_system, widget_linking
-from tests.dict_resolver import DictResolver
+from tests.folder_storage import folder_storage
 
 AGENT = Actor(kind="agent", id="claude")
 
@@ -38,7 +38,7 @@ async def test_a_model_package_round_trips_through_a_storage_port(
 ) -> None:
     zipped = tmp_path / "shirt.zip"
     exported = export_model_package(product_system, zipped, AGENT, resolver)
-    storage = FilesystemStorage(tmp_path / "store", resolver)
+    storage = folder_storage(tmp_path / "store", resolver)
     system, entry = await import_model_package(zipped, storage, AGENT)
     assert system.id == product_system.id and entry.seq == 1 and entry.source == "import"
     assert entry.result_hash == exported.result_hash
@@ -46,7 +46,7 @@ async def test_a_model_package_round_trips_through_a_storage_port(
 
 
 async def test_a_missing_model_package_is_invalid(resolver: DictResolver, tmp_path: Path) -> None:
-    storage = FilesystemStorage(tmp_path / "store", resolver)
+    storage = folder_storage(tmp_path / "store", resolver)
     with pytest.raises(Invalid):
         await import_model_package(tmp_path / "nothing.zip", storage, AGENT)
 
@@ -62,7 +62,7 @@ async def test_a_model_package_carries_each_linked_system_and_imports_it_first(
     names = zipfile.ZipFile(zipped).namelist()
     assert f"product_systems/{frame.id}.json" in names
     assert f"linked/{frame.id}/ecosemantic/product_system.json" in names
-    storage = FilesystemStorage(tmp_path / "store", context.resolver)
+    storage = folder_storage(tmp_path / "store", context.resolver)
     system, entry = await import_model_package(zipped, storage, AGENT)
     # the widget's reader takes its own process, not the frame's beside it
     assert [p.code for p in system.processes] == ["widget"]
@@ -80,7 +80,7 @@ async def test_a_linked_system_held_at_its_pin_is_left_as_it_is(
     await asyncio.to_thread(
         export_model_package, widget, zipped, AGENT, context.resolver, linked={frame.id: frame}
     )
-    storage = FilesystemStorage(tmp_path / "store", context.resolver)
+    storage = folder_storage(tmp_path / "store", context.resolver)
     await storage.put_product_system(
         frame.model_copy(update={"hash": None}), AGENT, "created", source="mcp"
     )
@@ -97,7 +97,7 @@ async def test_a_linked_system_held_only_at_other_states_is_refused(
     await asyncio.to_thread(
         export_model_package, widget, zipped, AGENT, context.resolver, linked={frame.id: frame}
     )
-    storage = FilesystemStorage(tmp_path / "store", context.resolver)
+    storage = folder_storage(tmp_path / "store", context.resolver)
     moved = frame.model_copy(update={"hash": None, "notes": "moved"}, deep=True)
     moved.processes[0].exchanges[1].amount *= 2
     await storage.put_product_system(moved, AGENT, "created", source="mcp")
@@ -120,7 +120,7 @@ async def test_a_linked_system_that_does_not_hash_to_its_pin_is_invalid(
     produced["amount"] = produced["amount"] * 3
     tampered = tmp_path / "tampered.zip"
     _rezipped(zipped, tampered, member, json.dumps(process).encode())
-    storage = FilesystemStorage(tmp_path / "store", context.resolver)
+    storage = folder_storage(tmp_path / "store", context.resolver)
     with pytest.raises(Invalid, match=f"its link pins {frame.hash}"):
         await import_model_package(tampered, storage, AGENT)
     assert await storage.list_product_systems() == []
@@ -129,7 +129,7 @@ async def test_a_linked_system_that_does_not_hash_to_its_pin_is_invalid(
 async def test_an_export_names_the_stored_entry_and_refuses_a_log_that_moved(
     product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
 ) -> None:
-    storage = FilesystemStorage(tmp_path / "store", resolver)
+    storage = folder_storage(tmp_path / "store", resolver)
     await storage.put_product_system(product_system, AGENT, "created")
     first = await storage.get_product_system(product_system.id)
     noted = first.model_copy(update={"notes": "later"})

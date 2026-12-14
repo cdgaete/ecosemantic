@@ -14,6 +14,13 @@ describe('formatAmount', () => {
 describe('formatShare', () => {
   it('shows one decimal of a percentage', () => {
     expect(formatShare(0.5412)).toBe('54.1 %')
+    expect(formatShare(0)).toBe('0.0 %')
+  })
+
+  it('names non-zero shares under 0.1 % rather than rounding them to zero', () => {
+    expect(formatShare(0.00031)).toBe('< 0.1 %')
+    expect(formatShare(-0.00031)).toBe('> -0.1 %')
+    expect(formatShare(0.001)).toBe('0.1 %')
   })
 
   it('draws a dash where there is no share', () => {

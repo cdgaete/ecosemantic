@@ -46,28 +46,41 @@ export function ParametersPage({ view }: { view: SystemView }) {
   const action = (entity: 'parameter' | 'case' | 'scenario', entityId?: string) => (view.version ? undefined : <RequestAction systemId={id} entity={entity} entityId={entityId} />)
   const space = read.data?.value
   const matrix = space?.matrix ?? { cases: [], rows: [] }
+  const loading = read.isPending && !read.error
   return (
     <>
       <EditorHeader icon="parameter" page="Parameters" entity={system.name} state={view.state} />
       {read.error ? <p className="px-4 text-destructive">{read.error.message}</p> : null}
-      <Section title="Input parameters" sectionKey={key('input-parameters')} actions={action('parameter')}>
-        <DataTable columns={inputColumns} rows={(space?.parameters ?? []).filter((p) => p.formula === null)} rowKey={(p) => p.name} empty="No literal parameter." />
+      <Section title="Input parameters" sectionKey={key('input-parameters')} actions={action('parameter', 'Input parameters')}>
+        {loading ? (
+          <p className="text-muted-foreground">Loading…</p>
+        ) : (
+          <DataTable columns={inputColumns} rows={(space?.parameters ?? []).filter((p) => p.formula === null)} rowKey={(p) => p.name} empty="No literal parameter." />
+        )}
       </Section>
-      <Section title="Dependent parameters" sectionKey={key('dependent-parameters')} actions={action('parameter')}>
-        <DataTable columns={dependentColumns(space?.values ?? {})} rows={(space?.parameters ?? []).filter((p) => p.formula !== null)} rowKey={(p) => p.name} empty="No formula parameter." />
+      <Section title="Dependent parameters" sectionKey={key('dependent-parameters')} actions={action('parameter', 'Dependent parameters')}>
+        {loading ? (
+          <p className="text-muted-foreground">Loading…</p>
+        ) : (
+          <DataTable columns={dependentColumns(space?.values ?? {})} rows={(space?.parameters ?? []).filter((p) => p.formula !== null)} rowKey={(p) => p.name} empty="No formula parameter." />
+        )}
       </Section>
-      <Section title="Cases" sectionKey={key('cases')} actions={action('case')}>
-        <DataTable
-          columns={[
-            { key: 'parameter', header: 'Parameter', render: (r: CaseRow) => r.parameter },
-            ...matrix.cases.map((name, i) => ({ key: name, header: name, align: 'right' as const, render: (r: CaseRow) => (r.values[i] === null || r.values[i] === undefined ? '' : formatAmount(r.values[i]!)) })),
-          ]}
-          rows={matrix.rows}
-          rowKey={(r) => r.parameter}
-          empty="No case."
-        />
+      <Section title="Cases" sectionKey={key('cases')} actions={action('case', 'Cases')}>
+        {loading ? (
+          <p className="text-muted-foreground">Loading…</p>
+        ) : (
+          <DataTable
+            columns={[
+              { key: 'parameter', header: 'Parameter', render: (r: CaseRow) => r.parameter },
+              ...matrix.cases.map((name, i) => ({ key: name, header: name, align: 'right' as const, render: (r: CaseRow) => (r.values[i] === null || r.values[i] === undefined ? '' : formatAmount(r.values[i]!)) })),
+            ]}
+            rows={matrix.rows}
+            rowKey={(r) => r.parameter}
+            empty="No case."
+          />
+        )}
       </Section>
-      <Section title="Scenarios" sectionKey={key('scenarios')} actions={action('scenario')}>
+      <Section title="Scenarios" sectionKey={key('scenarios')} actions={action('scenario', 'Scenarios')}>
         {system.scenarios.length === 0 ? <p className="text-muted-foreground">No scenario.</p> : null}
         {system.scenarios.map((s) => (
           <div key={s.name} className="mb-2">

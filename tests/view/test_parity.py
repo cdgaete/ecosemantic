@@ -17,11 +17,12 @@ from starlette.responses import Response
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
+from ecosemantic.conformance.data import CODES, FIXTURE_DB, FLOW_IDS
 from ecosemantic.errors import error_status
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.envelopes import envelope_of
+from ecosemantic.ports.reports import ReportDocument
 from ecosemantic.view.app import build_view
-from tests.fixture_data import CODES, FIXTURE_DB, FLOW_IDS
 from tests.view.test_page_fixtures import shape
 
 NOWHERE = Path("/nonexistent-static")
@@ -132,7 +133,7 @@ PARITY: tuple[Row, ...] = (
         "/api/product-systems/{id}",
         "/api/product-systems/$system",
         "get_product_system",
-        {"product_system_id": "$system", "variant": None},
+        {"product_system_id": "$system", "variant": None, "detail": "full"},
         unknown=True,
     ),
     Row(
@@ -339,6 +340,37 @@ PARITY: tuple[Row, ...] = (
         {},
         rerun=True,
     ),
+    Row("GET", "/api/reports", "/api/reports", "list_reports", {}),
+    Row(
+        "GET",
+        "/api/reports",
+        "/api/reports?deleted=true",
+        "list_reports",
+        {"deleted": True},
+    ),
+    Row(
+        "GET",
+        "/api/reports/{id}",
+        "/api/reports/$report",
+        "get_report",
+        {"report_id": "$report"},
+        unknown=True,
+    ),
+    Row(
+        "GET",
+        "/api/reports/{id}",
+        "/api/reports/$report?seq=1",
+        "get_report",
+        {"report_id": "$report", "seq": 1},
+    ),
+    Row(
+        "GET",
+        "/api/reports/{id}/check",
+        "/api/reports/$report/check",
+        "check_report",
+        {"report_id": "$report"},
+        unknown=True,
+    ),
 )
 
 PORT_READS: frozenset[tuple[str, str]] = frozenset(
@@ -376,6 +408,27 @@ PORT_READS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/installs/{id}/licence"),
         ("GET", "/api/product-systems/{id}/tables.zip"),
         ("POST", "/api/product-systems/{id}/tables"),
+        ("POST", "/api/reports"),
+        ("POST", "/api/reports/{id}"),
+        ("POST", "/api/reports/{id}/delete"),
+        ("POST", "/api/reports/{id}/restore"),
+        ("POST", "/api/reports/{id}/sources"),
+        ("POST", "/api/reports/{id}/sources/{alias}"),
+        ("POST", "/api/reports/{id}/sources/{alias}/delete"),
+        ("POST", "/api/reports/{id}/rebase"),
+        ("POST", "/api/reports/{id}/groups"),
+        ("POST", "/api/reports/{id}/groups/{group_id}"),
+        ("POST", "/api/reports/{id}/groups/{group_id}/delete"),
+        ("POST", "/api/reports/{id}/blocks"),
+        ("POST", "/api/reports/{id}/blocks/{block_id}"),
+        ("POST", "/api/reports/{id}/blocks/{block_id}/move"),
+        ("POST", "/api/reports/{id}/blocks/{block_id}/delete"),
+        ("GET", "/api/reports/{id}/export"),
+        ("GET", "/api/brand"),
+        ("POST", "/api/brand"),
+        ("GET", "/api/brand/logo"),
+        ("POST", "/api/brand/logo"),
+        ("POST", "/api/brand/logo/delete"),
         ("POST", "/api/product-systems/{id}/impact.zip"),
         ("POST", "/api/product-systems/{id}/contributions.zip"),
         ("POST", "/api/product-systems/{id}/inventory.zip"),
@@ -455,6 +508,8 @@ async def planted(
         call for call in await ports_only.activity.list_calls() if call.tool == "get_product_system"
     ]
     call = recorded[-1]
+    report = ReportDocument(id=uuid.uuid4(), title="Planted study")
+    await ports_only.reports.put_report(report, ports_only.actor, "created the report", base=None)
     ids = {
         "db": FIXTURE_DB,
         "system": system_id,
@@ -462,6 +517,7 @@ async def planted(
         "run": str(run.id),
         "install": posted.structured_content["value"]["id"],
         "call": str(call.id),
+        "report": str(report.id),
         "process": CODES["steel"],
         "flow": FLOW_IDS["co2"],
     }
@@ -471,6 +527,7 @@ async def planted(
         "run": str(UNKNOWN),
         "install": str(UNKNOWN),
         "call": str(UNKNOWN),
+        "report": str(UNKNOWN),
         "process": str(ABSENT),
         "flow": str(ABSENT),
     }

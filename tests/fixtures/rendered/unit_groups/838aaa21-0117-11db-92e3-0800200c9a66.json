@@ -1,0 +1,20 @@
+{
+  "@type": "UnitGroup",
+  "@id": "838aaa21-0117-11db-92e3-0800200c9a66",
+  "defaultFlowProperty": {
+    "@type": "FlowProperty",
+    "@id": "838aaa20-0117-11db-92e3-0800200c9a66",
+    "name": "Goods transport (mass*distance)"
+  },
+  "lastChange": "2026-12-09T19:07:49.606759+00:00",
+  "name": "Units of mass*length",
+  "units": [
+    {
+      "@id": "0dea4ed8-bb6b-4049-b2b4-b2c413ef2180",
+      "conversionFactor": 1.0,
+      "isRefUnit": true,
+      "name": "t*km"
+    }
+  ],
+  "version": "01.00.000"
+}

@@ -66,7 +66,7 @@ bash scripts/check.sh
 - **Composition over duplication.** A package offers what it does through the names it publishes; a consumer that needs more extends that interface rather than writing it again. Below `mcp` nothing imports `backends`, and nothing the page stands on imports `view` (`tests/test_boundaries.py`).
 - **Types.** Every signature is annotated; `X | None`, never `Optional[X]`; a closed vocabulary is one `Literal`; structured data that crosses a function boundary is a pydantic model or a frozen dataclass. `uv run ty check` passes.
 - **Style.** `ruff format`, line length 100. A call with more than two arguments names them.
-- **Tests.** A change in behaviour starts with a test that fails for the stated reason, and a test's name is the sentence it proves. No test reaches the network or licensed data: tests run on the synthetic fixture in `tests/fixture_data.py`.
+- **Tests.** A change in behaviour starts with a test that fails for the stated reason, and a test's name is the sentence it proves. No test reaches the network or licensed data: tests run on the synthetic fixture in `app/ecosemantic/conformance/data.py`.
 - **The gate.** `bash scripts/check.sh` passes — ruff, ruff format, ty, vulture, and pytest under coverage at 95 % or above — with no `# noqa`, no `# type: ignore` and no skipped test.
 - **No licensed data.** No ecoinvent dataset, identifier or score derived from one is committed.
 

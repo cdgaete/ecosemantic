@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { useUi } from '@/store/ui'
 import { IconButton } from './IconButton'
 import { toggleNavigation } from './navigation'
+import { Profile } from './Profile'
 import { useMinWidth } from './useMinWidth'
 
 export function Dock({ menus, view = null }: { menus: ReactNode; view?: ReactNode }) {
@@ -30,9 +31,11 @@ export function Dock({ menus, view = null }: { menus: ReactNode; view?: ReactNod
         <img src={logo} alt="" className="size-5 shrink-0" />
       </AppLink>
       {menus}
-      <IconButton label="Navigation" shortcut="navigation" pressed={navOpen} onClick={toggleNavigation}>
-        <PanelLeft />
-      </IconButton>
+      <span data-nav-toggle="" className="flex shrink-0">
+        <IconButton label="Navigation" shortcut="navigation" pressed={navOpen} onClick={toggleNavigation}>
+          <PanelLeft />
+        </IconButton>
+      </span>
       <IconButton label="Go to anything" shortcut="palette" onClick={() => setPaletteOpen(true)}>
         <Search />
       </IconButton>
@@ -45,6 +48,7 @@ export function Dock({ menus, view = null }: { menus: ReactNode; view?: ReactNod
       <IconButton label="Dark theme" pressed={dark} onClick={() => setTheme(dark ? 'light' : 'dark')}>
         <Moon />
       </IconButton>
+      <Profile placement="dock" />
     </div>
   )
 }

@@ -7,7 +7,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS
 
 
 async def _error(client: Client, tool: str, args: dict[str, object]) -> dict[str, object]:
@@ -58,7 +58,9 @@ async def test_create_update_delete_a_process(full_server: FastMCP, bottle: str)
         entry = deleted["entry"]
         assert entry["seq"] == 4 and entry["changes"][0]["op"] == "delete"
         whole = (
-            await client.call_tool("get_product_system", {"product_system_id": bottle})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": bottle, "detail": "full"}
+            )
         ).structured_content["value"]
         assert whole["processes"] == []
 
@@ -227,12 +229,14 @@ async def test_update_and_delete_an_exchange(full_server: FastMCP, bottle: str) 
                 "entity": "exchange",
                 "id": made["id"],
                 "field": None,
-                "before": None,
+                "before": patched,
                 "after": None,
             }
         ]
         whole = (
-            await client.call_tool("get_product_system", {"product_system_id": bottle})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": bottle, "detail": "full"}
+            )
         ).structured_content["value"]
         assert [len(p["exchanges"]) for p in whole["processes"]] == [1, 1]
 
@@ -251,7 +255,9 @@ async def test_an_exchange_as_the_read_answers_it_writes_back(
         }
         await client.call_tool("create_exchange", {**args, "formula": "2 * 0.01"})
         whole = (
-            await client.call_tool("get_product_system", {"product_system_id": bottle})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": bottle, "detail": "full"}
+            )
         ).structured_content["value"]
         read = next(p for p in whole["processes"] if p["code"] == "bottle")["exchanges"][1]
         assert read["formula"] == "2 * 0.01" and read["amount"] == pytest.approx(0.02)
@@ -307,7 +313,9 @@ async def test_a_lognormals_written_scale_survives_the_next_write(
             {"product_system_id": bottle, "exchange_id": made["id"], "comment": "checked"},
         )
         whole = (
-            await client.call_tool("get_product_system", {"product_system_id": bottle})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": bottle, "detail": "full"}
+            )
         ).structured_content["value"]
         read = next(e for p in whole["processes"] for e in p["exchanges"] if e["id"] == made["id"])
         assert read["uncertainty"]["params"]["scale"] == 0.1823

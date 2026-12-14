@@ -19,14 +19,19 @@ def test_a_tool_registered_with_neither_is_refused() -> None:
         effect_of(None, set())
 
 
-async def test_the_computes_are_the_three_calculations_and_the_run(full_server: FastMCP) -> None:
+async def test_the_computes_are_the_calculations_the_run_and_the_report_reads(
+    full_server: FastMCP,
+) -> None:
     effects = {
         tool.name: effect_of(tool.annotations, tool.tags) for tool in await full_server.list_tools()
     }
     assert sorted(name for name, effect in effects.items() if effect == "compute") == [
         "calculate_impact",
         "calculate_inventory",
+        "check_report",
+        "compare_product_systems",
         "contribution_analysis",
+        "get_report",
         "start_monte_carlo",
     ]
     assert effects["search_processes"] == "read"

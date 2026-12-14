@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -8,17 +9,23 @@ from pathlib import Path
 
 import pytest
 
+from ecosemantic.conformance.activity import draft
+from ecosemantic.conformance.reports import REPORT, report_of
 from ecosemantic.errors import Unavailable
 from ecosemantic.events import (
     Event,
     EventBus,
+    NotifyingReports,
     NotifyingStorage,
     following,
     pump_installs,
+    pump_runs,
     pump_storage,
 )
 from ecosemantic.local import build_context
 from ecosemantic.model.entities import Actor, ProductSystem
+from ecosemantic.package.reports import StoredReports
+from ecosemantic.ports.reports import ReportPort
 from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import (
     Call,
@@ -26,14 +33,16 @@ from ecosemantic.ports.types import (
     InstallPatch,
     InstallProgress,
     Layout,
+    MonteCarloConfig,
     Outcome,
     ProductSystemSummary,
     RequestDraft,
+    RunDraft,
     Spot,
     StoreChange,
 )
-from tests.conformance.activity import draft
 from tests.memory_installs import MemoryInstalls
+from tests.memory_reports import MemoryReportRecords
 from tests.memory_runs import MemoryRuns
 from tests.memory_storage import MemoryStorage
 
@@ -276,6 +285,33 @@ async def test_pump_installs_publishes_an_install_another_process_moved() -> Non
     assert published.install.id == posted.id and published.install.status == "running"
 
 
+async def test_a_report_write_publishes_on_a_put_and_on_a_delete() -> None:
+    bus = EventBus()
+    reports = NotifyingReports(StoredReports(MemoryReportRecords()), bus)
+    assert isinstance(reports, ReportPort)
+    queue = bus.subscribe_all()
+    await reports.put_report(report_of(), AGENT, "wrote the report", base=None)
+    assert queue.get_nowait() == Event(kind="report", report_id=REPORT)
+    await reports.delete_report(REPORT, AGENT, base=1)
+    assert queue.get_nowait() == Event(kind="report", report_id=REPORT)
+    await reports.restore_report(REPORT, None, AGENT, base=2)
+    assert queue.get_nowait() == Event(kind="report", report_id=REPORT)
+    assert queue.empty()
+
+
+async def test_following_publishes_a_report_another_writer_puts() -> None:
+    records = MemoryReportRecords()
+    writing = NotifyingReports(StoredReports(records), EventBus())
+    bus = EventBus()
+    queue = bus.subscribe_all()
+    async with following(
+        MemoryStorage(), MemoryRuns(), MemoryInstalls(), bus, reports=StoredReports(records)
+    ):
+        await writing.put_report(report_of(), AGENT, "wrote the report", base=None)
+        published = await asyncio.wait_for(queue.get(), 5)
+    assert published.kind == "report" and published.report_id == REPORT
+
+
 async def test_following_publishes_what_another_writer_stores(
     product_system: ProductSystem,
 ) -> None:
@@ -283,7 +319,9 @@ async def test_following_publishes_what_another_writer_stores(
     writing = NotifyingStorage(store, EventBus())
     bus = EventBus()
     queue = bus.subscribe_all()
-    async with following(store, MemoryRuns(), MemoryInstalls(), bus):
+    async with following(
+        store, MemoryRuns(), MemoryInstalls(), bus, reports=StoredReports(MemoryReportRecords())
+    ):
         entry = await writing.put_product_system(product_system, AGENT, "created")
         published = await asyncio.wait_for(queue.get(), 5)
     assert published.kind == "entry"
@@ -294,7 +332,13 @@ async def test_following_raises_the_error_of_a_pump_that_ended_first() -> None:
     bus = EventBus()
     before = asyncio.all_tasks()
     with pytest.raises(Unavailable, match="the run store is not watched here"):
-        async with following(MemoryStorage(), UnwatchableRuns(), MemoryInstalls(), bus):
+        async with following(
+            MemoryStorage(),
+            UnwatchableRuns(),
+            MemoryInstalls(),
+            bus,
+            reports=StoredReports(MemoryReportRecords()),
+        ):
             pass
     assert asyncio.all_tasks() - before == set()
 
@@ -309,7 +353,13 @@ async def test_following_refuses_a_pump_that_ended_with_no_error(
     bus = EventBus()
     before = asyncio.all_tasks()
     with pytest.raises(Unavailable, match="a pump of the store ended before it was ready"):
-        async with following(store(), runs(), MemoryInstalls(), bus):
+        async with following(
+            store(),
+            runs(),
+            MemoryInstalls(),
+            bus,
+            reports=StoredReports(MemoryReportRecords()),
+        ):
             pass
     assert asyncio.all_tasks() - before == set()
 
@@ -318,7 +368,13 @@ async def test_following_cancelled_while_starting_leaves_no_task() -> None:
     entered = asyncio.Event()
 
     async def enter() -> None:
-        async with following(SilentStorage(), MemoryRuns(), MemoryInstalls(), EventBus()):
+        async with following(
+            SilentStorage(),
+            MemoryRuns(),
+            MemoryInstalls(),
+            EventBus(),
+            reports=StoredReports(MemoryReportRecords()),
+        ):
             entered.set()
 
     before = asyncio.all_tasks()
@@ -329,3 +385,144 @@ async def test_following_cancelled_while_starting_leaves_no_task() -> None:
     with pytest.raises(asyncio.CancelledError):
         await task
     assert asyncio.all_tasks() - before == set()
+
+
+class ScriptedStorage(MemoryStorage):
+    """A store whose watch yields the changes a test states before the store's own, so a change
+    whose read fails is one the test can place."""
+
+    def __init__(self, *scripted: StoreChange) -> None:
+        super().__init__()
+        self.scripted = list(scripted)
+
+    def changes(self) -> AsyncIterator[StoreChange]:
+        scripted = list(self.scripted)
+        own = super().changes()
+
+        async def iterate() -> AsyncIterator[StoreChange]:
+            for change in scripted:
+                yield change
+            async for change in own:
+                yield change
+
+        return iterate()
+
+
+class ScriptedRuns(MemoryRuns):
+    """A run store whose watch yields the changes a test states before the store's own."""
+
+    def __init__(self, *scripted: StoreChange) -> None:
+        super().__init__()
+        self.scripted = list(scripted)
+
+    def changes(self) -> AsyncIterator[StoreChange]:
+        scripted = list(self.scripted)
+        own = super().changes()
+
+        async def iterate() -> AsyncIterator[StoreChange]:
+            for change in scripted:
+                yield change
+            async for change in own:
+                yield change
+
+        return iterate()
+
+
+class EndingStorage(MemoryStorage):
+    """A store whose watch ends with the error the test names, once the test lets it."""
+
+    def __init__(self, error: BaseException) -> None:
+        super().__init__()
+        self.error = error
+        self.release = asyncio.Event()
+
+    def changes(self) -> AsyncIterator[StoreChange]:
+        error = self.error
+        release = self.release
+
+        async def iterate() -> AsyncIterator[StoreChange]:
+            await release.wait()
+            for change in ():
+                yield change
+            raise error
+
+        return iterate()
+
+
+async def reported_once(reports: list[BaseException | None], seconds: float = 10) -> None:
+    """Wait for the first report a served store's ending pump makes."""
+    deadline = time.monotonic() + seconds
+    while not reports and time.monotonic() < deadline:
+        await asyncio.sleep(0.01)
+
+
+async def test_a_pump_that_ends_while_served_is_reported_once_with_its_error() -> None:
+    error = Unavailable("the store stopped being watched")
+    store = EndingStorage(error)
+    reported: list[BaseException | None] = []
+    async with following(
+        store,
+        MemoryRuns(),
+        MemoryInstalls(),
+        EventBus(),
+        reports=StoredReports(MemoryReportRecords()),
+        ended=reported.append,
+    ):
+        await asyncio.sleep(0.01)
+        store.release.set()
+        await reported_once(reported)
+    assert reported == [error]
+
+
+async def test_leaving_a_served_store_reports_nothing() -> None:
+    reported: list[BaseException | None] = []
+    async with following(
+        MemoryStorage(),
+        MemoryRuns(),
+        MemoryInstalls(),
+        EventBus(),
+        reports=StoredReports(MemoryReportRecords()),
+        ended=reported.append,
+    ):
+        pass
+    assert reported == []
+
+
+async def test_a_system_deleted_between_its_change_and_the_read_is_announced_deleted(
+    product_system: ProductSystem,
+) -> None:
+    gone = uuid.uuid4()
+    store = ScriptedStorage(StoreChange(product_system_id=gone))
+    writing = NotifyingStorage(store, EventBus())
+    bus = EventBus()
+    queue = bus.subscribe_all()
+    pump = asyncio.create_task(pump_storage(store, bus))
+    published = await asyncio.wait_for(queue.get(), 10)
+    entry = await writing.put_product_system(product_system, AGENT, "created")
+    after = await asyncio.wait_for(queue.get(), 10)
+    pump.cancel()
+    assert published.kind == "deleted" and published.product_system_id == gone
+    assert after.kind == "entry" and after.entry is not None and after.entry.seq == entry.seq
+
+
+async def test_a_run_deleted_between_its_change_and_the_read_is_passed_over() -> None:
+    gone = StoreChange(product_system_id=uuid.uuid4(), run_id=uuid.uuid4())
+    runs = ScriptedRuns(gone)
+    bus = EventBus()
+    queue = bus.subscribe_all()
+    ready = asyncio.Event()
+    pump = asyncio.create_task(pump_runs(runs, bus, ready))
+    await asyncio.wait_for(ready.wait(), 10)
+    posted = await runs.post_run(
+        RunDraft(
+            product_system_id=uuid.uuid4(),
+            at_hash="0" * 64,
+            demand=[],
+            methods=[],
+            config=MonteCarloConfig(n=1),
+        )
+    )
+    published = await asyncio.wait_for(queue.get(), 10)
+    pump.cancel()
+    assert published.kind == "run" and published.run is not None
+    assert published.run.id == posted.id

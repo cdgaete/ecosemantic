@@ -18,7 +18,6 @@ from ecosemantic.ports.types import (
     MonteCarloResult,
     Page,
     Score,
-    TreeNode,
 )
 from ecosemantic.tables.folder import SCHEMA_FILE, number, write_csv
 
@@ -214,10 +213,6 @@ def _write_uncertainty(folder: Path, uncertainty: MonteCarloResult) -> None:
     )
 
 
-def _walk(node: TreeNode) -> list[TreeNode]:
-    return [node, *[descendant for child in node.children for descendant in _walk(child)]]
-
-
 def _stage_rows(part: StagePart) -> list[dict[str, str]]:
     """One stage's rows: the stage, then each process's own part with its direct emissions and
     each of its inputs, under the stage the row sits beneath."""
@@ -354,7 +349,7 @@ def write_contribution(
                     "score": number(node.score),
                     "fraction": number(node.fraction),
                 }
-                for node in _walk(result.root)
+                for node in result.root.walk()
             ],
         )
     elif result.stages is not None:

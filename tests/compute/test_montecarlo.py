@@ -15,11 +15,11 @@ from ecosemantic.compute.montecarlo import (
     standing,
     summarize_samples,
 )
+from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import Method
 from ecosemantic.ports.types import MonteCarloCategory, MonteCarloResult
 from tests.conftest import drawn_counts
-from tests.fixture_data import FIXTURE_DATABASE
 
 Z95 = 1.959963984540054
 # one draw near a loop's crossing among 199 ordinary ones

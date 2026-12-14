@@ -10,14 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
 from ecosemantic.backends.native.install import install
 from ecosemantic.backends.native.store import NativeStore
+from ecosemantic.conformance.dict_resolver import DictResolver
 from ecosemantic.model.entities import Actor, ProductSystem
 from ecosemantic.package.background import read_background
 from ecosemantic.package.manifest import BaseDatabase
+from ecosemantic.package.systems import StoredSystems
 from tests.database_fixture import BASE, backgrounds, casing_system, device_system, flows
-from tests.dict_resolver import DictResolver
+from tests.folder_storage import folder_storage
 from tests.openlca_fixture import build_package
 
 AGENT = Actor(kind="agent", id="claude")
@@ -28,7 +29,7 @@ BASE_DB = BaseDatabase(name=BASE, version="1")
 @dataclasses.dataclass
 class Bench:
     store: NativeStore
-    storage: FilesystemStorage
+    storage: StoredSystems
     base_bundle: Path
     casing: ProductSystem
     device: ProductSystem
@@ -47,7 +48,7 @@ async def bench(tmp_path: Path) -> AsyncIterator[Bench]:
         system_model="unit process",
     )
     store = NativeStore(tmp_path / "data")
-    storage = FilesystemStorage(tmp_path / "systems", DictResolver(backgrounds(), flows()))
+    storage = folder_storage(tmp_path / "systems", DictResolver(backgrounds(), flows()))
     casing = casing_system()
     await storage.put_product_system(casing, AGENT, "created")
     casing = await storage.get_product_system(casing.id)

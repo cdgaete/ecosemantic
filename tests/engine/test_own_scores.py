@@ -4,6 +4,8 @@ import uuid
 
 import pytest
 
+from ecosemantic.conformance.data import CODES, FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system, split_system
 from ecosemantic.engine.calculation import (
     ActivityScore,
     Calculation,
@@ -16,9 +18,7 @@ from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import Exchange
 from ecosemantic.model.refs import BackgroundRef, DemandItem, ForegroundRef
 from ecosemantic.ports.types import System
-from tests.conftest import fixture_system, split_system
 from tests.engine.conftest import GWP_METHOD, WIDGET
-from tests.fixture_data import CODES, FIXTURE_DB
 
 
 def foreground_of(calculation: Calculation, system: System) -> Foreground:

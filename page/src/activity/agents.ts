@@ -19,6 +19,10 @@ export function quietSince(lastCallAt: string, now: number): boolean {
   return now - new Date(lastCallAt).getTime() > QUIET_AFTER
 }
 
+export function clientTitle(agent: string, lastCallAt: string): string {
+  return `Calls grouped by client ${agent}, split after 30 minutes of inactivity · ${lastCallAt}`
+}
+
 export function actorOf(entry: LogEntry): string {
   const { kind, id, name } = entry.actor
   if (id !== null) return `${kind} ${id}`

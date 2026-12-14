@@ -12,12 +12,12 @@ from mcp.types import Implementation
 from starlette.testclient import TestClient
 from starlette.types import ASGIApp
 
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
 from ecosemantic.events import Event
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.entities import Actor, ProductSystem
 from ecosemantic.ports.types import RequestDraft
 from ecosemantic.view.app import build_view
+from tests.folder_storage import folder_storage
 
 PERSON = Actor(kind="person", name="Carlos")
 
@@ -163,7 +163,7 @@ async def test_a_write_by_another_storage_over_one_directory_reaches_the_stream(
     context: ServerContext, full_server: FastMCP, fixture_system_stored: ProductSystem
 ) -> None:
     app = build_view(context, full_server, static=Path("/nonexistent-static"))
-    outsider = FilesystemStorage(context.systems_dir, context.resolver)
+    outsider = folder_storage(context.systems_dir, context.resolver)
     system_id = fixture_system_stored.id
 
     async def trigger() -> None:
@@ -183,7 +183,7 @@ async def test_a_layout_published_before_another_storages_write_does_not_hide_it
     context: ServerContext, full_server: FastMCP, fixture_system_stored: ProductSystem
 ) -> None:
     app = build_view(context, full_server, static=Path("/nonexistent-static"))
-    outsider = FilesystemStorage(context.systems_dir, context.resolver)
+    outsider = folder_storage(context.systems_dir, context.resolver)
     system_id = fixture_system_stored.id
 
     async def trigger() -> None:

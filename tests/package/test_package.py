@@ -8,25 +8,42 @@ from pathlib import Path
 
 import pytest
 
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
+from ecosemantic.conformance.dict_resolver import DictResolver
 from ecosemantic.errors import Conflict, Invalid, NotFound
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Actor, ProductSystem, Uncertainty
 from ecosemantic.model.refs import BackgroundRef
+from ecosemantic.package.log import read_log
 from ecosemantic.package.package import (
+    VERSIONS_DIR,
+    commit_of,
+    read_head,
+    read_history,
     read_package,
     read_version,
+    returned,
     unzip_package,
+    write_commit,
+    write_history,
     write_package,
-    write_returned,
     zip_package,
 )
-from ecosemantic.package.sidecar import SIDECAR_DIR
-from tests.dict_resolver import DictResolver
+from ecosemantic.package.requests import next_request, write_requests
+from ecosemantic.package.sidecar import SIDECAR_DIR, write_layout
+from ecosemantic.ports.records import Head
+from ecosemantic.ports.types import Layout, RequestDraft, Spot
+from tests.folder_storage import folder_storage
 from tests.package.test_jsonld_write import bounded
 
 AGENT = Actor(kind="agent", id="claude")
 PERSON = Actor(kind="person", name="reviewer")
+
+
+def returned_from(
+    retained: Path, exported: Path, at_entry: int | None = None
+) -> ProductSystem | None:
+    """The state a returned export carries, checked over the retained package's head and log."""
+    return returned(read_head(retained), read_log(retained), exported, at_entry)
 
 
 def test_write_then_read(
@@ -87,7 +104,7 @@ def test_new_package_rejects_a_project_that_claims_a_base(
         write_package(claimed, tmp_path, AGENT, "created", resolver)
 
 
-def test_returned_package_yields_an_openlca_entry(
+def test_a_returned_export_carries_the_state_openlca_wrote(
     product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
 ) -> None:
     retained = tmp_path / "retained"
@@ -101,12 +118,10 @@ def test_returned_package_yields_an_openlca_entry(
     data = json.loads(path.read_text(encoding="utf-8"))
     data["name"] = "cotton fabric, woven"
     path.write_text(json.dumps(data), encoding="utf-8")
-    entry = write_returned(exported, retained, PERSON, resolver)
-    assert entry.source == "openlca" and entry.seq == 2 and entry.actor == PERSON
-    assert [(c.entity, c.field) for c in entry.changes] == [("process", "name")]
-    after, log = read_package(retained)
+    after = returned_from(retained, exported)
+    assert after is not None
     assert after.process("fabric").name == "cotton fabric, woven"
-    assert len(log) == 2 and log[1] == entry
+    assert after.hash == read_head(retained).product_system.hash
 
 
 def _exported_then_written(
@@ -148,18 +163,17 @@ def test_a_return_exported_before_any_later_write_is_refused_naming_the_write(
     retained, exported = _exported_then_written(product_system, resolver, tmp_path, notes_only)
     expected = f"moved since the export at entry #1: #2 {message}; it is at entry #2"
     with pytest.raises(Conflict, match=expected):
-        write_returned(exported, retained, PERSON, resolver)
-    assert len(read_package(retained)[1]) == 2
+        returned_from(retained, exported)
+    assert len(read_log(retained)) == 2
 
 
 def test_a_return_stated_at_the_current_state_returns_over_the_later_write(
     product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
 ) -> None:
     retained, exported = _exported_then_written(product_system, resolver, tmp_path, False)
-    entry = write_returned(exported, retained, PERSON, resolver, at_entry=2)
-    assert entry.seq == 3 and entry.source == "openlca"
-    returned = read_package(retained)[0].parameter("fabric_mass").value
-    assert returned == product_system.parameter("fabric_mass").value
+    after = returned_from(retained, exported, at_entry=2)
+    assert after is not None
+    assert after.parameter("fabric_mass").value == product_system.parameter("fabric_mass").value
 
 
 def test_a_return_naming_no_state_is_invalid_and_one_never_reached_is_refused(
@@ -172,13 +186,13 @@ def test_a_return_naming_no_state_is_invalid_and_one_never_reached_is_refused(
     del document["tags"]
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(Invalid, match="names no entry it was exported at"):
-        write_returned(exported, retained, PERSON, resolver)
+        returned_from(retained, exported)
     with pytest.raises(Conflict, match="has no entry #7; its last is #2"):
-        write_returned(exported, retained, PERSON, resolver, at_entry=7)
+        returned_from(retained, exported, at_entry=7)
     document["tags"] = [stated.replace(":1", ":2")]
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(Conflict, match="never reached entry #2 at"):
-        write_returned(exported, retained, PERSON, resolver)
+        returned_from(retained, exported)
 
 
 def _export(
@@ -211,7 +225,7 @@ def test_a_parameters_distribution_survives_an_openlca_package_round_trip(
 async def test_an_exchanges_bounds_survive_a_store_round_trip(
     product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
 ) -> None:
-    storage = FilesystemStorage(tmp_path / "systems", resolver)
+    storage = folder_storage(tmp_path / "systems", resolver)
     system = bounded(product_system)
     await storage.put_product_system(system, AGENT, "created")
     back = await storage.get_product_system(system.id)
@@ -234,8 +248,8 @@ def test_an_openlca_return_breaking_one_spread_per_amount_is_refused(
     }
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(Invalid, match="an amount takes one spread"):
-        write_returned(exported, retained, PERSON, resolver)
-    assert len(read_package(retained)[1]) == 1
+        returned_from(retained, exported)
+    assert len(read_log(retained)) == 1
 
 
 def test_an_openlca_return_keeping_an_off_centre_distribution_it_does_not_change_is_taken(
@@ -246,7 +260,7 @@ def test_an_openlca_return_keeping_an_off_centre_distribution_it_does_not_change
         type="lognormal", params={"loc": math.log(0.0005) - 1e-5, "scale": 0.3}
     )
     retained, exported = _export(off_centre, resolver, tmp_path)
-    assert write_returned(exported, retained, PERSON, resolver) is None
+    assert returned_from(retained, exported) is None
     transport = read_package(retained)[0].process("tshirt").exchanges[3]
     assert transport.uncertainty == off_centre.process("tshirt").exchanges[3].uncertainty
     assert transport.uncertainty.centre() == pytest.approx(0.0005 * math.exp(-1e-5))
@@ -262,8 +276,8 @@ def test_an_openlca_return_moving_an_amount_off_its_distribution_is_refused(
     transport["amount"] = 0.0006
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(Invalid, match="is 0.0006 and its lognormal is centred on"):
-        write_returned(exported, retained, PERSON, resolver)
-    assert len(read_package(retained)[1]) == 1
+        returned_from(retained, exported)
+    assert len(read_log(retained)) == 1
 
 
 def test_zip_and_unzip_round_trip(
@@ -277,3 +291,59 @@ def test_zip_and_unzip_round_trip(
     unzip_package(zipped, out)
     assert read_package(out)[0].hash == read_package(root)[0].hash
     assert (out / SIDECAR_DIR / "log.jsonl").is_file()
+
+
+def test_a_commit_written_is_the_head_read_back(
+    product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
+) -> None:
+    commit = commit_of(None, product_system, AGENT, "created", "mcp", resolver, None)
+    assert commit.base is None and commit.entry.seq == 1
+    write_commit(tmp_path, commit)
+    assert read_head(tmp_path) == Head(
+        product_system=commit.product_system,
+        identities=commit.identities,
+        entry=commit.entry,
+    )
+
+
+def test_a_history_written_and_read_back_is_the_history(
+    product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
+) -> None:
+    root = tmp_path / "package"
+    write_package(product_system, root, AGENT, "created", resolver)
+    current, _ = read_package(root)
+    current.parameters[1].value = 0.12
+    write_package(current, root, AGENT, "waste rate", resolver)
+    write_requests(
+        root,
+        [
+            next_request(
+                [],
+                RequestDraft(actor=PERSON, kind="return", at_hash=current.hash, message="heavy"),
+            )
+        ],
+    )
+    write_layout(root, Layout(held={product_system.processes[0].code: Spot(x=1.0, y=2.0)}))
+    history = read_history(root)
+    assert len(history.versions) == 2 and len(history.log) == 2
+    assert len(history.requests) == 1 and history.layout.held
+    elsewhere = tmp_path / "elsewhere"
+    write_history(elsewhere, history)
+    assert read_history(elsewhere) == history
+
+
+def test_a_restore_refuses_a_version_that_does_not_hash_to_its_key(
+    product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
+) -> None:
+    first = write_package(product_system, tmp_path, AGENT, "created", resolver)
+    current, _ = read_package(tmp_path)
+    current.parameters[1].value = 0.12
+    write_package(current, tmp_path, AGENT, "waste rate", resolver)
+    elsewhere = product_system.model_copy(deep=True)
+    elsewhere.parameters[1].value = 0.5
+    (tmp_path / SIDECAR_DIR / VERSIONS_DIR / f"{first.result_hash}.json").write_text(
+        elsewhere.model_dump_json(), encoding="utf-8"
+    )
+    assert read_head(tmp_path).entry.seq == 2
+    with pytest.raises(Invalid, match=f"version {first.result_hash} of product system"):
+        read_history(tmp_path)

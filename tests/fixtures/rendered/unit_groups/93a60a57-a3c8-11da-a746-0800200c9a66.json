@@ -1,0 +1,25 @@
+{
+  "@type": "UnitGroup",
+  "@id": "93a60a57-a3c8-11da-a746-0800200c9a66",
+  "defaultFlowProperty": {
+    "@type": "FlowProperty",
+    "@id": "f6811440-ee37-11de-8a39-0800200c9a66",
+    "name": "Energy"
+  },
+  "lastChange": "2026-12-09T19:07:49.606680+00:00",
+  "name": "Units of energy",
+  "units": [
+    {
+      "@id": "52765a6c-3896-43c2-b2f4-c679acf13efe",
+      "conversionFactor": 1.0,
+      "isRefUnit": true,
+      "name": "MJ"
+    },
+    {
+      "@id": "86ad2244-1f0e-4912-af53-7865283103e4",
+      "conversionFactor": 3.6,
+      "name": "kWh"
+    }
+  ],
+  "version": "01.00.000"
+}

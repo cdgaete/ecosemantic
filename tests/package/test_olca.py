@@ -10,11 +10,11 @@ import pytest
 from ecosemantic.errors import Invalid, NotSupported
 from ecosemantic.model.entities import Uncertainty
 from ecosemantic.package.olca import (
-    WrittenLognormal,
     from_olca_uncertainty,
     to_olca_uncertainty,
     uncertainty_refusal,
 )
+from ecosemantic.ports.records import WrittenLognormal
 
 _OWNER = "'p', exchange of 'f'"
 

@@ -8,7 +8,7 @@ import { renderAt } from './render'
 import { layoutAnswer } from './placements'
 import { App } from '@/App'
 import { ApiError, api } from '@/api/client'
-import type { Answer, Arrangement, ElementaryFlow, Exchange, Process, ProductSystem, SystemRead } from '@/api/types'
+import type { Answer, Arrangement, ElementaryFlow, Exchange, Parameter, Process, ProductSystem, SystemRead } from '@/api/types'
 import { DatasetPeek } from '@/editors/explorer/DatasetPeek'
 import { InputsOutputsPage } from '@/editors/process/InputsOutputsPage'
 import { ProcessEditor } from '@/editors/process/ProcessEditor'
@@ -82,13 +82,13 @@ function renderProcess() {
   )
 }
 
-function renderRows(product: ProductSystem = doc, process: Process = widget) {
+function renderRows(product: ProductSystem = doc, process: Process = widget, uncertainReads: Record<string, string[]> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/systems/${product.id}/processes/${process.code}/io`]}>
         <TooltipProvider>
-          <InputsOutputsPage systemId={product.id} system={product} process={process} state={null} />
+          <InputsOutputsPage systemId={product.id} system={product} process={process} state={null} uncertainReads={uncertainReads} />
         </TooltipProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -153,6 +153,35 @@ it('reads each exchange’s distribution in the unit its amount is in, and none 
   expect(within(steelRow).getByText('lognormal, GSD² 1.22')).toBeInTheDocument()
   const frame = widget.exchanges.find((e) => e.input?.kind === 'foreground')!
   const frameRow = (await within(inputs).findByText(frame.name)).closest('tr')!
+  expect(within(frameRow).getByText('none')).toBeInTheDocument()
+})
+
+const spreadParameters: Parameter[] = [
+  { name: 'mass', value: 0.5, unit: 'kilogram', formula: null, description: '', uncertainty: { type: 'uniform', params: { minimum: 0.4, maximum: 0.6 } } },
+  { name: 'share', value: 0.25, unit: '', formula: null, description: '', uncertainty: { type: 'uniform', params: { minimum: 0.2, maximum: 0.3 } } },
+]
+
+it('names every uncertain parameter an exchange inherits, with the spread of each', async () => {
+  const frame = widget.exchanges.find((e) => e.input?.kind === 'foreground')!
+  renderRows({ ...doc, parameters: spreadParameters }, widget, { [frame.id]: ['mass', 'share'] })
+  await screen.findByText('Inputs')
+  const frameRow = (await within(sectionOf('Inputs')).findByText(frame.name)).closest('tr')!
+  expect(within(frameRow).getByText('mass: uniform, 0.4 to 0.6 kilogram; share: uniform, 0.2 to 0.3')).toBeInTheDocument()
+})
+
+it('keeps an exchange\'s own distribution when it also inherits one', async () => {
+  renderRows({ ...doc, parameters: spreadParameters }, widget, { [steel.id]: ['mass'] })
+  await screen.findByText('Inputs')
+  const steelRow = (await within(sectionOf('Inputs')).findByText(steel.name)).closest('tr')!
+  expect(within(steelRow).getByText('lognormal, GSD² 1.22')).toBeInTheDocument()
+  expect(steelRow.textContent).not.toContain('mass:')
+})
+
+it('says none where an exchange neither carries a distribution nor inherits one', async () => {
+  const frame = widget.exchanges.find((e) => e.input?.kind === 'foreground')!
+  renderRows({ ...doc, parameters: spreadParameters }, widget, { [steel.id]: ['mass'] })
+  await screen.findByText('Inputs')
+  const frameRow = (await within(sectionOf('Inputs')).findByText(frame.name)).closest('tr')!
   expect(within(frameRow).getByText('none')).toBeInTheDocument()
 })
 

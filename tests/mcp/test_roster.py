@@ -57,15 +57,37 @@ INSTALLS_ORDER = [
     "get_install",
     "cancel_install",
 ]
+REPORTS_ORDER = [
+    "list_reports",
+    "get_report",
+    "check_report",
+    "compare_product_systems",
+    "create_report",
+    "update_report",
+    "delete_report",
+    "restore_report",
+    "create_report_source",
+    "update_report_source",
+    "delete_report_source",
+    "rebase_report_sources",
+    "create_report_group",
+    "update_report_group",
+    "delete_report_group",
+    "create_report_block",
+    "update_report_block",
+    "move_report_block",
+    "delete_report_block",
+    "export_report",
+]
 
 
-async def test_the_roster_is_forty_eight_tools_in_contracts_order(context: ServerContext) -> None:
+async def test_the_roster_is_sixty_eight_tools_in_contracts_order(context: ServerContext) -> None:
     server = build_server(context)
     async with Client(server) as client:
         names = [t.name for t in await client.list_tools()]
     assert names == ROSTER
-    assert ROSTER == [*CONTRACTS_ORDER, *INSTALLS_ORDER, "view_link"]
-    assert len(names) == 48
+    assert ROSTER == [*CONTRACTS_ORDER, *INSTALLS_ORDER, *REPORTS_ORDER, "view_link"]
+    assert len(names) == 68
 
 
 async def test_no_graph_tool_without_a_backend(context: ServerContext) -> None:
@@ -212,6 +234,10 @@ READ_ONLY = {
     "list_sources",
     "list_installs",
     "get_install",
+    "list_reports",
+    "get_report",
+    "check_report",
+    "compare_product_systems",
     "view_link",
 }
 DESTRUCTIVE = {
@@ -219,8 +245,13 @@ DESTRUCTIVE = {
     "delete_process",
     "delete_exchange",
     "delete_scenario",
+    "delete_report",
+    "delete_report_source",
+    "delete_report_group",
+    "delete_report_block",
     "export_product_system",
     "export_tables",
+    "export_report",
 }
 
 
@@ -228,7 +259,7 @@ async def test_every_tool_declares_its_effect(context: ServerContext) -> None:
     server = build_server(context, graph=_Rows())
     async with Client(server) as client:
         tools = await client.list_tools()
-    assert len(tools) == 49
+    assert len(tools) == 69
     for tool in tools:
         hints = tool.annotations
         assert hints is not None, tool.name
@@ -249,6 +280,7 @@ def test_every_tool_is_a_module_function_taking_the_context_first() -> None:
         installs,
         modelling,
         parameters,
+        reports,
         requests,
         runs,
         systems,
@@ -257,7 +289,7 @@ def test_every_tool_is_a_module_function_taking_the_context_first() -> None:
     )
 
     modules = [discovery, systems, graph, tables, requests, modelling, parameters, calculation]
-    modules += [runs, installs, view]
+    modules += [runs, installs, reports, view]
     found = {
         name: getattr(module, name)
         for module in modules

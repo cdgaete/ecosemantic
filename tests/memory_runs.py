@@ -6,8 +6,9 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator
 
-from ecosemantic.errors import NotFound, Unavailable
+from ecosemantic.errors import Unavailable
 from ecosemantic.ports import posted
+from ecosemantic.ports.posted import no_record
 from ecosemantic.ports.types import Run, RunDraft, RunPatch, StoreChange, refuse_open
 
 
@@ -40,7 +41,7 @@ class MemoryRuns:
     def read_record(self, run_id: uuid.UUID) -> Run:
         """One run, read synchronously, as the filesystem store reads one."""
         if run_id not in self._runs:
-            raise NotFound(f"no run {run_id}")
+            raise no_record("run", run_id)
         return self._runs[run_id]
 
     def apply_patch(self, run_id: uuid.UUID, patch: RunPatch) -> Run:

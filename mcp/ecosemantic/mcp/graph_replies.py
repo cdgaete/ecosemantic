@@ -13,6 +13,7 @@ from pydantic import BaseModel, PrivateAttr
 
 from ecosemantic.errors import Invalid, NotFound
 from ecosemantic.geometry import Placement
+from ecosemantic.mcp.envelopes import CompactKind
 from ecosemantic.model.entities import ActorKind
 from ecosemantic.model.summary import SUMMARY_ITEMS, Summary, SummaryItem
 from ecosemantic.routes import Point, Route
@@ -169,7 +170,7 @@ class CompactRead(RecordsPlaced):
     troubles of each kind it carries, how many cards each placer holds, then its cards and its
     issues, the heaviest issue first."""
 
-    kind: Literal["compact"] = "compact"
+    kind: CompactKind = "compact"
     variant: str | None = None
     score: int
     bounds: dict[str, float]

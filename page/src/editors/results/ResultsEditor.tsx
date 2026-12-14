@@ -1,10 +1,12 @@
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { useSystemStream } from '@/api/stream'
+import { PinToGroupDialog } from '@/editors/reports/PinToGroupDialog'
 import { backwardsTreatmentNote, creditLoopNote } from '@/lib/format'
 import { hashLine } from '@/lib/hashes'
 import { paths, useGo } from '@/lib/paths'
 import { PageTabs } from '@/window/PageTabs'
 import { useEditorTab } from '@/window/useEditorTab'
+import { usePinResultDialog } from '@/window/useMenus'
 import { CalculatePage } from './CalculatePage'
 import { ContributionTreePage } from './ContributionTreePage'
 import { GeneralPage } from './GeneralPage'
@@ -38,6 +40,8 @@ function OpenResult() {
 
 function ResultPages({ result }: { result: Result }) {
   const location = useLocation()
+  const pinOpen = usePinResultDialog((s) => s.open)
+  const hidePin = usePinResultDialog((s) => s.hide)
   useEditorTab({ id: `results:${result.id}`, kind: 'results', title: `Results of: ${result.system?.name ?? ''}`, path: `${location.pathname}${location.search}` })
   const active = location.pathname.split('/results/')[1] ?? 'impact'
   const pages = RESULT_PAGES.map((p) => ({ ...p, path: paths.results(result.id, p.key, location.search) }))
@@ -91,6 +95,7 @@ function ResultPages({ result }: { result: Result }) {
           <Route path="sankey" element={<SankeyPage result={result} />} />
         </Routes>
       </div>
+      {pinOpen ? <PinToGroupDialog result={result} onClose={hidePin} /> : null}
     </div>
   )
 }

@@ -6,10 +6,10 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
+from ecosemantic.conformance.data import FIXTURE_DB
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import ProductSystem
-from tests.fixture_data import FIXTURE_DB
 
 
 async def test_search_then_calculate_then_drill_down(

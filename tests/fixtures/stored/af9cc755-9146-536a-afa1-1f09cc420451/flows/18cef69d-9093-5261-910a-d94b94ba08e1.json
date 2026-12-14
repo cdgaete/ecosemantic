@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "18cef69d-9093-5261-910a-d94b94ba08e1",
+  "category": "ecoinvent-3.11-cutoff/products",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "838aaa20-0117-11db-92e3-0800200c9a66",
+        "name": "Goods transport (mass*distance)"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T20:41:13.808852+00:00",
+  "name": "lorry freight",
+  "version": "01.00.000"
+}

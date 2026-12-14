@@ -3,6 +3,8 @@ change, its validation and its open requests, in one answer."""
 
 from __future__ import annotations
 
+from typing import cast
+
 from pydantic import BaseModel
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -13,6 +15,7 @@ from ecosemantic.mcp.context import Callers, ServerContext
 from ecosemantic.mcp.envelopes import REMEDIES, Answer
 from ecosemantic.mcp.systems import (
     SystemCard,
+    SystemRead,
     get_product_system,
     list_product_systems,
     validate_product_system,
@@ -36,7 +39,7 @@ class SystemRow(BaseModel):
 async def _row(context: ServerContext, card: SystemCard) -> SystemRow:
     """One card as the row the home page draws, with its validation report or, when validation
     cannot run, the envelope the validation route answers for it."""
-    read = await get_product_system(context, str(card.id))
+    read = cast(SystemRead, await get_product_system(context, str(card.id), detail="full"))
     last = (await context.storage.log(card.id))[-1]
     report: ValidationReport | None = None
     unvalidated: ErrorEnvelope | None = None

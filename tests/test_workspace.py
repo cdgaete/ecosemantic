@@ -4,6 +4,7 @@ import asyncio
 import dataclasses
 import getpass
 import inspect
+import json
 import math
 import sys
 import time
@@ -14,6 +15,7 @@ import pytest
 from fastmcp import Client
 
 from ecosemantic import workspace as python_api
+from ecosemantic.conformance.data import FIXTURE_DB, GWP
 from ecosemantic.errors import Invalid, NotFound, NotSupported
 from ecosemantic.local import build_context
 from ecosemantic.mcp import (
@@ -23,6 +25,7 @@ from ecosemantic.mcp import (
     installs,
     modelling,
     parameters,
+    reports,
     requests,
     runs,
     systems,
@@ -32,9 +35,9 @@ from ecosemantic.mcp import (
 from ecosemantic.mcp.server import ROSTER, build_server
 from ecosemantic.model.entities import Actor, Case, Parameter, Uncertainty, method_id
 from ecosemantic.model.refs import ForegroundRef, SystemRef
+from ecosemantic.ports.reports import ReportCover
 from ecosemantic.ports.types import DatabaseSource, RequestDraft
 from ecosemantic.workspace import Database, Process, ProductSystem, Workspace
-from tests.fixture_data import FIXTURE_DB, GWP
 from tests.memory_installs import MemoryInstaller, MemoryInstalls
 
 GWP_ID = method_id(" > ".join(GWP))
@@ -49,6 +52,7 @@ MODULES = [
     parameters,
     calculation,
     runs,
+    reports,
     view,
 ]
 HELD = {
@@ -57,10 +61,11 @@ HELD = {
     ProductSystem: {"product_system_id"},
     Process: {"product_system_id", "code"},
 }
-BROADENED = {"input", "database", "linked"}
+BROADENED = {"input", "database", "linked", "parameters"}
 FIXED: dict[str, set[str]] = {
     "graph_layout": {"detail", "card", "exchange_id", "cursor"},
     "arrange_graph": {"detail"},
+    "get_product_system": {"detail", "process", "cursor"},
 }
 
 
@@ -157,7 +162,8 @@ async def _widget_through_the_tools(client: Client) -> tuple[str, str]:
 
 
 def _without_system(value: dict) -> dict:
-    return {key: item for key, item in value.items() if key != "product_system"}
+    store_dependent = {"product_system", "product_system_id"}
+    return {key: item for key, item in value.items() if key not in store_dependent}
 
 
 async def test_the_python_path_and_the_tool_path_answer_alike(
@@ -175,7 +181,9 @@ async def test_the_python_path_and_the_tool_path_answer_alike(
                 {"product_system_id": sid, "name": "half", "overrides": overrides},
             )
             read = (
-                await client.call_tool("get_product_system", {"product_system_id": sid})
+                await client.call_tool(
+                    "get_product_system", {"product_system_id": sid, "detail": "full"}
+                )
             ).structured_content
             report = (
                 await client.call_tool("validate_product_system", {"product_system_id": sid})
@@ -516,3 +524,82 @@ def test_every_method_answers_on_the_fixture_database(
     assert ps.delete_product_system().value.id == ps.id
     back = ws.import_product_system(package)
     assert back.id == ps.id and back.written is not None
+
+
+def test_the_listing_names_a_source_whose_system_moved_past_its_pin(ws: Workspace) -> None:
+    ps, _steel = _widget(ws)
+    report_id = str(ws.create_report("Portfolio", "").value.id)
+    ws.create_report_group(report_id, "results", "Results")
+    ws.create_report_source(report_id, "widget", str(ps.id))
+    pinned = ws.list_reports().value[0]
+    assert (pinned.moved, pinned.groups[0].number) == ([], "1")
+    ps.set_parameters(parameters=[Parameter(name="mass", value=3.0)])
+    assert ws.list_reports().value[0].moved == ["widget"]
+
+
+def test_a_report_keeps_the_look_and_the_cover_it_names(ws: Workspace) -> None:
+    made = ws.create_report("Dressed", "")
+    report_id = str(made.value.id)
+    assert (made.value.look, made.value.cover.client) == ("plain", "")
+    changed = ws.update_report(
+        report_id, look="declaration", cover=ReportCover(client="Acme", version="2.0")
+    )
+    assert (changed.value.look, changed.value.cover.client) == ("declaration", "Acme")
+    assert changed.value.cover.version == "2.0"
+    assert ws.get_report(report_id).value.look.held is True
+    with pytest.raises(NotFound):
+        ws.update_report(report_id, look="sepia")
+
+
+def test_the_report_methods_reach_their_tools(ws: Workspace, tmp_path: Path) -> None:
+    ps, _steel = _widget(ws)
+    made = ws.create_report("Portfolio", "two systems")
+    report_id = str(made.value.id)
+    assert made.logged.seq == 1
+    pinned = ws.create_report_source(report_id, "widget", str(ps.id), role="baseline")
+    assert [source.alias for source in pinned.value.sources] == ["widget"]
+    assert pinned.value.sources[0].content_hash is not None
+    assert ws.update_report(report_id, description="one system").value.description == "one system"
+    assert ws.create_report_group(report_id, "prose", "Prose").value.groups
+    assert ws.update_report_group(report_id, "prose", title="Prose and figures").value.groups
+    placed = ws.create_report_block(report_id, "prose", {"kind": "source_table", "id": "pinned"})
+    assert (placed.value.group_id, placed.value.block.id) == ("prose", "pinned")
+    assert placed.value.check is None
+    replaced = ws.update_report_block(
+        report_id, {"kind": "source_table", "id": "pinned", "title": "Pins"}
+    )
+    assert replaced.value.block.title == "Pins"
+    ws.create_report_group(report_id, "spare", "Spare")
+    moved = ws.move_report_block(report_id, "pinned", "spare")
+    assert [len(group.blocks) for group in moved.value.groups] == [0, 1]
+    assert ws.delete_report_block(report_id, "pinned").value.groups[1].blocks == []
+    assert [group.id for group in ws.delete_report_group(report_id, "spare").value.groups] == [
+        "prose"
+    ]
+    assert ws.rebase_report_sources(report_id).value.sources[0].alias == "widget"
+    changed = ws.update_report_source(report_id, "widget", quantity=2.0)
+    assert changed.value.sources[0].quantity == 2.0
+    target = tmp_path / "portfolio.json"
+    written = ws.export_report(report_id, str(target), "json")
+    assert (written.value.path, written.value.format, written.value.seq) == (
+        str(target),
+        "json",
+        13,
+    )
+    assert json.loads(target.read_text(encoding="utf-8"))["schema"] == 1
+    typeset = tmp_path / "portfolio.pdf"
+    exported = ws.export_report(report_id, str(typeset), "pdf")
+    assert (exported.value.format, exported.value.seq) == ("pdf", 13)
+    assert typeset.read_bytes().startswith(b"%PDF-")
+    assert ws.get_report(report_id).value.seq == 13
+    assert ws.check_report(report_id).value.id == made.value.id
+    assert ws.delete_report_source(report_id, "widget").value.sources == []
+    assert ws.get_report(report_id, seq=1).value.seq == 1
+    assert ws.delete_report(report_id).value.id == made.value.id
+    assert ws.list_reports().value == []
+    assert [one.id for one in ws.list_reports(deleted=True).value] == [made.value.id]
+    assert ws.restore_report(report_id).value.id == made.value.id
+    assert [one.id for one in ws.list_reports().value] == [made.value.id]
+    assert ws.delete_report(report_id).value.id == made.value.id
+    assert ws.delete_report(report_id, for_good=True).value.id == made.value.id
+    assert ws.list_reports().value == []

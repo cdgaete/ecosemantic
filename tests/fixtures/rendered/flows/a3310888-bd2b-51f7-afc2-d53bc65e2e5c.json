@@ -1,0 +1,25 @@
+{
+  "@type": "Flow",
+  "@id": "a3310888-bd2b-51f7-afc2-d53bc65e2e5c",
+  "category": "ecosemantic/cotton_tshirt",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T19:07:49.606928+00:00",
+  "location": {
+    "@type": "Location",
+    "@id": "56bca136-90bb-3a77-9abb-7ce558af711e",
+    "name": "GLO"
+  },
+  "name": "cotton yarn",
+  "version": "01.00.000"
+}

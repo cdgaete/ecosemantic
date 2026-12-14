@@ -32,7 +32,7 @@ from ecosemantic.model.refs import (
 )
 from ecosemantic.package.base import BaseBundle
 from ecosemantic.package.gates import gate, gathered, refuse_existing
-from ecosemantic.package.jsonld import UnitTable, location_entity
+from ecosemantic.package.jsonld import DESCRIPTOR, UnitTable, location_entity
 from ecosemantic.package.manifest import (
     CHANGELOG,
     SCHEMA_VERSION,
@@ -239,7 +239,7 @@ def _assemble(
             BaseBundle(base_bundle) as bundle,
             zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as target,
         ):
-            target.writestr("olca-schema.json", '{"version": 2}')
+            target.writestr(DESCRIPTOR, '{"version": 2}')
             written = bundle.copy(target, bundle.closure(starts))
             writer = _Writer(bundle, by_id, version)
             processes = [p for r in renderings for p in writer.processes(r)]

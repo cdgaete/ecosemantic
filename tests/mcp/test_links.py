@@ -5,12 +5,12 @@ from fastmcp import Client, FastMCP
 from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import ToolError
 
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, GWP
+from ecosemantic.conformance.systems import frame_system, uid, widget_linking
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Case, Parameter, ProductSystem, method_id
 from ecosemantic.model.refs import SystemRef
-from tests.conftest import frame_system, uid, widget_linking
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, GWP
 from tests.mcp.test_runs import finished, starting
 
 GWP_ID = method_id(" > ".join(GWP))
@@ -58,7 +58,9 @@ async def test_a_link_is_pinned_to_the_linked_systems_current_state(
         part = await _created(client, "part", "part")
         whole = await _created(client, "whole", "whole")
         written = await _link(client, whole, "whole", part)
-        current = await client.call_tool("get_product_system", {"product_system_id": part})
+        current = await client.call_tool(
+            "get_product_system", {"product_system_id": part, "detail": "full"}
+        )
     assert written["value"]["input"] == {
         "kind": "system",
         "product_system_id": part,
@@ -124,7 +126,9 @@ async def test_rebase_links_moves_the_pin_to_the_linked_systems_current_state(
             },
         )
         rebased = await client.call_tool("rebase_links", {"product_system_id": whole})
-        current = await client.call_tool("get_product_system", {"product_system_id": part})
+        current = await client.call_tool(
+            "get_product_system", {"product_system_id": part, "detail": "full"}
+        )
         with pytest.raises(ToolError, match="current"):
             await client.call_tool("rebase_links", {"product_system_id": whole})
     [moved] = rebased.structured_content["value"]

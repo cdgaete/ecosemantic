@@ -7,7 +7,7 @@ import shutil
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import olca_schema as o
 from olca_schema import units as olca_units
@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from ecosemantic.compute.edits import invalid
 from ecosemantic.errors import Invalid, NotFound
+from ecosemantic.files import write_whole
 from ecosemantic.model import units
 from ecosemantic.model.entities import (
     Case,
@@ -37,20 +38,19 @@ from ecosemantic.model.refs import (
 )
 from ecosemantic.model.validation import linked_reference
 from ecosemantic.package.olca import (
-    WrittenLognormal,
     bounded,
     bounds_of,
     from_olca_uncertainty,
     to_olca_uncertainty,
 )
-from ecosemantic.package.sidecar import (
+from ecosemantic.package.sidecar import Sidecar, supplier_key
+from ecosemantic.package.wholeness import named_provider
+from ecosemantic.ports.records import (
     ExchangeIdentity,
     Identities,
     ProcessIdentity,
-    Sidecar,
-    supplier_key,
+    WrittenLognormal,
 )
-from ecosemantic.package.wholeness import named_provider
 from ecosemantic.ports.resolver import Resolver
 
 DESCRIPTOR = "olca-schema.json"
@@ -78,6 +78,16 @@ _FOLDERS: dict[type, str] = {
     o.Parameter: "parameters",
     o.ProductSystem: "product_systems",
 }
+
+
+@dataclass(frozen=True)
+class RenderedPackage:
+    """The openLCA half of a package as the files it holds: each file's path relative to the
+    package root mapped to the exact text written there, beside what openLCA cannot hold of the
+    product system."""
+
+    documents: dict[str, str]
+    identities: Identities
 
 
 def parameter_prefix(product_system: ProductSystem) -> str:
@@ -131,12 +141,6 @@ def _refuse_path_id(entity: o.RootEntity) -> None:
         raise Invalid(
             f"the id {entity.id!r} of {entity.name!r} is a path, and an entity's id names its file"
         )
-
-
-def _write_entity(root: Path, entity: o.RootEntity) -> None:
-    folder = root / _FOLDERS[type(entity)]
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{entity.id}.json").write_text(entity.to_json(), encoding="utf-8", newline="\n")
 
 
 def _ref(entity_type: o.RefType, entity_id: str, name: str, **extra: object) -> o.Ref:
@@ -425,7 +429,7 @@ class _Writer:
                 return process, n
         return None
 
-    def write(self, root: Path) -> Identities:
+    def render(self) -> RenderedPackage:
         names = {p.name for p in self.product_system.parameters}
         self.identities.parameter_units = {p.name: p.unit for p in self.product_system.parameters}
         processes: list[o.Process] = []
@@ -490,13 +494,50 @@ class _Writer:
         ]
         for entity in entities:
             _refuse_path_id(entity)
-        for folder in _FOLDERS.values():
-            shutil.rmtree(root / folder, ignore_errors=True)
-        root.mkdir(parents=True, exist_ok=True)
-        (root / DESCRIPTOR).write_text('{"version": 2}', encoding="utf-8", newline="\n")
+        documents = {DESCRIPTOR: '{"version": 2}'}
         for entity in entities:
-            _write_entity(root, entity)
-        return self.identities
+            documents[f"{_FOLDERS[type(entity)]}/{entity.id}.json"] = entity.to_json()
+        return RenderedPackage(documents=documents, identities=self.identities)
+
+
+def render_package(
+    product_system: ProductSystem,
+    resolver: Resolver,
+    linked: Mapping[uuid.UUID, ProductSystem] | None = None,
+    state: Stated | None = None,
+) -> RenderedPackage:
+    """The openLCA half of a package as the files it holds, with each system it links as it stood
+    at the pin, and the log entry it is written at named in the product system's base tag, which
+    openLCA keeps through its import and export. Every entity is built before any file is written,
+    so a package the render refuses leaves nothing written."""
+    return _Writer(product_system, resolver, linked or {}, state).render()
+
+
+def write_documents(root: Path, documents: Mapping[str, str]) -> None:
+    """Write a package's openLCA half into root whole, each document through the write every file
+    of a package lands by, once what an older write left under the entity folders is cleared."""
+    for folder in _FOLDERS.values():
+        shutil.rmtree(root / folder, ignore_errors=True)
+    root.mkdir(parents=True, exist_ok=True)
+    for path, text in documents.items():
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        write_whole(target, text.encode("utf-8"))
+
+
+def read_documents(root: Path) -> dict[str, str]:
+    """Every document of a package's openLCA half: the descriptor and each file under the entity
+    folders, keyed as render_package names them."""
+    documents: dict[str, str] = {}
+    if (root / DESCRIPTOR).is_file():
+        documents[DESCRIPTOR] = (root / DESCRIPTOR).read_text(encoding="utf-8")
+    for folder in _FOLDERS.values():
+        held = root / folder
+        if not held.is_dir():
+            continue
+        for path in sorted(held.glob("*.json")):
+            documents[f"{folder}/{path.name}"] = path.read_text(encoding="utf-8")
+    return documents
 
 
 def write_jsonld(
@@ -510,13 +551,15 @@ def write_jsonld(
     the pin, and the log entry it is written at named in the product system's base tag, which
     openLCA keeps through its import and export. Every entity is built before what an older write
     left is cleared, so a write the package refuses leaves that one whole."""
-    return _Writer(product_system, resolver, linked or {}, state).write(root)
+    rendered = render_package(product_system, resolver, linked, state)
+    write_documents(root, rendered.documents)
+    return rendered.identities
 
 
 def stated_base(root: Path, product_system_id: uuid.UUID) -> Stated | None:
     """The log entry the openLCA half's product system names in its base tag; None when it
     carries none, Invalid for a base tag that names no entry."""
-    for system in _read_entities(root, o.ProductSystem):
+    for system in _entities(read_documents(root), o.ProductSystem):
         if system.id == str(product_system_id):
             for tag in system.tags or []:
                 if tag.startswith(BASE_TAG):
@@ -527,14 +570,22 @@ def stated_base(root: Path, product_system_id: uuid.UUID) -> Stated | None:
     return None
 
 
-def _read_entities(root: Path, entity_type: type) -> list[o.RootEntity]:
-    folder = root / _FOLDERS[entity_type]
-    if not folder.is_dir():
-        return []
+def _entities(documents: Mapping[str, str], entity_type: type) -> list[o.RootEntity]:
+    """Each document of a package's openLCA half under the entity type's folder, in the order the
+    package names them."""
+    folder = _FOLDERS[entity_type]
     return [
-        entity_type.from_json(path.read_text(encoding="utf-8"))
-        for path in sorted(folder.glob("*.json"))
+        entity_type.from_json(text)
+        for path, text in sorted(documents.items())
+        if PurePosixPath(path).parent.as_posix() == folder
     ]
+
+
+def _written_order(processes: list[o.Process], sidecar: Sidecar) -> list[o.Process]:
+    """The processes in the order the sidecar's record lists them, and any it does not list, a
+    process openLCA added, after them by id."""
+    order = {str(a.id): n for n, a in enumerate(sidecar.product_system.processes)}
+    return sorted(processes, key=lambda p: (order.get(p.id, len(order)), p.id))
 
 
 def _in_written_order(
@@ -565,11 +616,11 @@ Ref = BackgroundRef | ElementaryFlowRef | ForegroundRef | SystemRef | None
 
 
 class _Reader:
-    def __init__(self, root: Path, sidecar: Sidecar) -> None:
-        self.root = root
+    def __init__(self, documents: Mapping[str, str], sidecar: Sidecar) -> None:
+        self.documents = documents
         self.sidecar = sidecar
         self.ident = sidecar.identities
-        self.elementary_flows = {f.id: f for f in _read_entities(root, o.Flow)}
+        self.elementary_flows = {f.id: f for f in _entities(documents, o.Flow)}
         self.codes: dict[str, str] = {pid: p.code for pid, p in self.ident.processes.items()}
         self.code_of: dict[uuid.UUID, str] = {p.id: p.code for p in self.ident.processes.values()}
         self.new_ids: dict[str, uuid.UUID] = {}
@@ -689,11 +740,13 @@ class _Reader:
 
     def read(self) -> ProductSystem:
         own = str(self.sidecar.product_system.id)
-        olca_systems = _read_entities(self.root, o.ProductSystem)
+        olca_systems = _entities(self.documents, o.ProductSystem)
         olca_system = next((s for s in olca_systems if s.id == own), None)
         listed = {r.id for r in olca_system.processes or []} if olca_system is not None else set()
         theirs = {r.id for s in olca_systems if s.id != own for r in s.processes or []} - listed
-        olca_processes = [p for p in _read_entities(self.root, o.Process) if p.id not in theirs]
+        olca_processes = _written_order(
+            [p for p in _entities(self.documents, o.Process) if p.id not in theirs], self.sidecar
+        )
         for olca in olca_processes:
             self.identity_of(olca)
         processes: list[Process] = []
@@ -718,7 +771,7 @@ class _Reader:
         prefix = self.ident.parameter_prefix
         held = [
             (p.name[len(prefix) :], p)
-            for p in _read_entities(self.root, o.Parameter)
+            for p in _entities(self.documents, o.Parameter)
             if p.parameter_scope == o.ParameterScope.GLOBAL_SCOPE
             and p.name
             and p.name.startswith(prefix)
@@ -767,11 +820,19 @@ class _Reader:
                     if olca_system is not None and olca_system.ref_process is not None
                     else None
                 ),
+                protected=record.protected,
             )
         except ValidationError as error:
             raise invalid(error) from error
 
 
+def read_rendered(documents: Mapping[str, str], sidecar: Sidecar) -> ProductSystem:
+    """Rebuild the product system from the documents of a package's openLCA half and its retained
+    sidecar: its processes in the order the sidecar lists them, and those it does not list after
+    them by id."""
+    return _Reader(documents, sidecar).read()
+
+
 def read_jsonld(root: Path, sidecar: Sidecar) -> ProductSystem:
     """Rebuild the product system from the openLCA half of a package and its retained sidecar."""
-    return _Reader(root, sidecar).read()
+    return read_rendered(read_documents(root), sidecar)

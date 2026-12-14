@@ -11,6 +11,7 @@ import pytest
 
 from ecosemantic.backends.filesystem.run_folder import HEARTBEAT_FILE, beat, run_dir
 from ecosemantic.backends.filesystem.runs import FilesystemRuns
+from ecosemantic.conformance.launchers import RunLauncherConformance
 from ecosemantic.mcp.calculation import demand_of
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.canonical import content_hash
@@ -22,7 +23,6 @@ from ecosemantic.runs.supervisor import (
     LocalLauncher,
     start_detached,
 )
-from tests.conformance.launchers import RunLauncherConformance
 
 
 class Started:

@@ -18,6 +18,26 @@ VIEW_FILES = (
     "ecosemantic/view/static/index.html",
     "ecosemantic/view/static/THIRD_PARTY_NOTICES.txt",
 )
+CORE_LOOK_FILES = (
+    "ecosemantic/tables/typesetting/draw.typ",
+    "ecosemantic/tables/typesetting/looks/declaration/fonts/Liberation-copyright.txt",
+    "ecosemantic/tables/typesetting/looks/declaration/fonts/LiberationSans-Regular.ttf",
+    "ecosemantic/tables/typesetting/looks/declaration/fonts/LiberationSerif-Bold.ttf",
+    "ecosemantic/tables/typesetting/looks/declaration/fonts/LiberationSerif-Italic.ttf",
+    "ecosemantic/tables/typesetting/looks/declaration/fonts/LiberationSerif-Regular.ttf",
+    "ecosemantic/tables/typesetting/looks/declaration/look.typ",
+    "ecosemantic/tables/typesetting/looks/plain/fonts/Lato-Bold.ttf",
+    "ecosemantic/tables/typesetting/looks/plain/fonts/Lato-Italic.ttf",
+    "ecosemantic/tables/typesetting/looks/plain/fonts/Lato-Regular.ttf",
+    "ecosemantic/tables/typesetting/looks/plain/fonts/Lato-copyright.txt",
+    "ecosemantic/tables/typesetting/looks/plain/look.typ",
+    "ecosemantic/tables/typesetting/looks/technical/fonts/Liberation-copyright.txt",
+    "ecosemantic/tables/typesetting/looks/technical/fonts/LiberationMono-Regular.ttf",
+    "ecosemantic/tables/typesetting/looks/technical/fonts/LiberationSans-Bold.ttf",
+    "ecosemantic/tables/typesetting/looks/technical/fonts/LiberationSans-Italic.ttf",
+    "ecosemantic/tables/typesetting/looks/technical/fonts/LiberationSans-Regular.ttf",
+    "ecosemantic/tables/typesetting/looks/technical/look.typ",
+)
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 
@@ -31,6 +51,8 @@ def _wheel(path: Path) -> list[str]:
     lacking = [f"licenses/{name}" for name in LICENCE_FILES if f"licenses/{name}" not in held]
     if path.name.startswith("ecosemantic_view-"):
         lacking += [name for name in VIEW_FILES if name not in names]
+    if path.name.startswith("ecosemantic_core-"):
+        lacking += [name for name in CORE_LOOK_FILES if name not in names]
     return lacking
 
 

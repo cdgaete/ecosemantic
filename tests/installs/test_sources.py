@@ -8,6 +8,7 @@ import pytest
 from ecoinvent_interface import EcoinventRelease
 
 from ecosemantic.compute.accounts import missing
+from ecosemantic.conformance.background import served_build
 from ecosemantic.databases.bafu import profile as bafu_profile
 from ecosemantic.databases.bafu import setup as bafu_setup
 from ecosemantic.databases.ecoinvent.download import ReleaseClient
@@ -31,7 +32,6 @@ from tests.databases.bafu.test_download import CITATION as BAFU_CITATION
 from tests.databases.bafu.test_download import INVENTORY_UUID as BAFU_INVENTORY_UUID
 from tests.databases.bafu.test_setup import fixture_release
 from tests.databases.bafu.test_setup import session_for as bafu_session
-from tests.engine_fixture import served_build
 from tests.openlca_fixture import NAME, build_package
 from tests.package.conftest import AGENT
 

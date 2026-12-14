@@ -8,6 +8,7 @@ import { RequestAction } from '@/requests/RequestAction'
 import { DataTable, type Column } from '@/window/DataTable'
 import { EditorHeader } from '@/window/EditorHeader'
 import { Section } from '@/window/Section'
+import { When } from '@/window/When'
 import type { SystemView } from './SystemEditor'
 
 export function SimulationsPage({ view }: { view: SystemView }) {
@@ -25,8 +26,8 @@ export function SimulationsPage({ view }: { view: SystemView }) {
     { key: 'iterations', header: 'Iterations', align: 'right', render: (r) => String(r.progress.iterations) },
     { key: 'worst', header: 'Worst median relative SE', align: 'right', render: (r) => (r.progress.worst_rel_se === null ? '–' : formatAmount(r.progress.worst_rel_se)) },
     { key: 'method', header: 'Impact method', render: (r) => r.methods[0]?.impact_method ?? '' },
-    { key: 'posted', header: 'Posted', render: (r) => r.posted_at },
-    { key: 'finished', header: 'Finished', render: (r) => r.finished_at ?? '–' },
+    { key: 'posted', header: 'Posted', render: (r) => <When instant={r.posted_at} /> },
+    { key: 'finished', header: 'Finished', render: (r) => (r.finished_at === null ? '–' : <When instant={r.finished_at} />) },
     { key: 'hash', header: 'Computed on', render: (r) => (movedSince(r.at_hash, view.system.hash) ? `${shortHash(r.at_hash)} (an earlier state)` : shortHash(r.at_hash)) },
   ]
   return (

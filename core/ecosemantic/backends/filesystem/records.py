@@ -18,6 +18,7 @@ from ecosemantic.backends.filesystem.watching import touched
 from ecosemantic.errors import NotFound, unreadable
 from ecosemantic.files import forget, read_bytes, write_whole
 from ecosemantic.ports import posted
+from ecosemantic.ports.posted import no_record
 
 SLOT_FILE = "slot.lock"
 POST_LOCK = "post.lock"
@@ -59,6 +60,20 @@ def sweep_locks(folder: Path) -> None:
                 forget(lock)
 
 
+def _accepted(record: BaseModel) -> None:
+    """The check that refuses no record, for a caller that removes whatever its folder holds."""
+    return None
+
+
+def parsed_file[T: BaseModel](path: Path, model: type[T], label: str, hint: str) -> T:
+    """The file at a path parsed as the model, or Unavailable naming the label and the first field
+    this version cannot read in it, with the remedy the hint names."""
+    try:
+        return model.model_validate_json(read_bytes(path))
+    except ValidationError as error:
+        raise unreadable(label, error, hint) from error
+
+
 class RecordFolder[T: BaseModel]:
     """The records of one kind, as one JSON file per record in a folder of its own.
 
@@ -93,6 +108,21 @@ class RecordFolder[T: BaseModel]:
         """One record, or NotFound when no folder holds it."""
         return self._parsed(self._file(record_id))
 
+    def beside[M: BaseModel](
+        self, record_id: uuid.UUID, name: str, model: type[M], missing: NotFound
+    ) -> M:
+        """The file `name` names under the record's folder, parsed as the model, or the miss the
+        caller names where no folder holds that file."""
+        path = self.folder(record_id) / name
+        if not path.is_file():
+            raise missing
+        return parsed_file(
+            path,
+            model,
+            f"{self.noun} {record_id}/{name}",
+            f"remove {path.parent} to list and start {self.noun}s again",
+        )
+
     def write(self, record_id: uuid.UUID, record: T) -> T:
         """The record written whole: its JSON staged beside its file and moved over it within the
         bounded retry, so a reader sees the whole of one version or the whole of the other."""
@@ -108,14 +138,40 @@ class RecordFolder[T: BaseModel]:
         with self.lock(record_id):
             return self.write(record_id, change(self.read(record_id)))
 
-    def remove(self, record_id: uuid.UUID) -> None:
-        """The record's folder removed under its lock, and the lock's file with it; a record no
-        folder holds is refused before a lock is made for it."""
+    def write_checked(
+        self,
+        record_id: uuid.UUID,
+        record: T,
+        check: Callable[[T | None], None],
+        then: Callable[[Path], None] | None = None,
+    ) -> T:
+        """The record written whole under its lock, once the check of the record the folder holds
+        admits it: that record is None when no folder holds one, and a check that raises
+        refuses the write. `then` runs under that lock once the check admits the write and before
+        the record is written, given the record's folder, which exists when it runs."""
+        with self.lock(record_id):
+            check(self._held(record_id))
+            if then is not None:
+                folder = self.folder(record_id)
+                folder.mkdir(parents=True, exist_ok=True)
+                then(folder)
+            return self.write(record_id, record)
+
+    def remove_checked(self, record_id: uuid.UUID, check: Callable[[T], None]) -> None:
+        """The record's folder removed under its lock once the check of the record it holds
+        admits it, and the lock's file with it; a record no folder holds is refused before a
+        lock is made for it."""
         self._file(record_id)
         lock = self.lock(record_id)
         with lock:
+            check(self.read(record_id))
             shutil.rmtree(self.folder(record_id))
             forget(lock)
+
+    def remove(self, record_id: uuid.UUID) -> None:
+        """The record's folder removed under its lock, and the lock's file with it; a record no
+        folder holds is refused before a lock is made for it."""
+        self.remove_checked(record_id, _accepted)
 
     def post(self, construct: Callable[[datetime], T]) -> T:
         """A new record posted under the kind's lock, its posted time advanced past the newest
@@ -179,8 +235,13 @@ class RecordFolder[T: BaseModel]:
         """The record's file, or NotFound when no folder holds it."""
         record = self.folder(record_id) / self.record_file
         if not record.is_file():
-            raise NotFound(f"no {self.noun} {record_id}")
+            raise no_record(self.noun, record_id)
         return record
+
+    def _held(self, record_id: uuid.UUID) -> T | None:
+        """The record a folder holds, or None when no folder holds one."""
+        record = self.folder(record_id) / self.record_file
+        return self._parsed(record) if record.is_file() else None
 
     def slot(self) -> AsyncFileLock:
         """The single slot every process over this directory takes, released when its holder's
@@ -193,11 +254,9 @@ class RecordFolder[T: BaseModel]:
     def _parsed(self, record: Path) -> T:
         """The record parsed, or Unavailable naming it and the first field this version cannot
         read in it."""
-        try:
-            return self.model.model_validate_json(read_bytes(record))
-        except ValidationError as error:
-            raise unreadable(
-                f"{self.noun} {record.parent.name}",
-                error,
-                f"remove {record.parent} to list and start {self.noun}s again",
-            ) from error
+        return parsed_file(
+            record,
+            self.model,
+            f"{self.noun} {record.parent.name}",
+            f"remove {record.parent} to list and start {self.noun}s again",
+        )

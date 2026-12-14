@@ -4,37 +4,25 @@
 <meta charset="utf-8">
 <title>Inventory</title>
 <style>
-  :root { color-scheme: light dark; font: 13px system-ui, sans-serif; }
+  :root { color-scheme: light dark; font: 13px var(--font-sans, system-ui, sans-serif); background: var(--color-background-primary, Canvas); color: var(--color-text-primary, CanvasText); }
   body { margin: 0; padding: 12px; }
   h1 { font-size: 14px; margin: 0 0 8px; }
+  #status { font-size: 12px; margin: 0 0 8px; color: var(--color-text-secondary, #6b7280); }
   table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid rgba(128,128,128,.3); }
+  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--color-border-primary, rgba(128,128,128,.3)); }
   th { cursor: pointer; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   a { color: inherit; }
-  footer { margin-top: 10px; font-size: 12px; opacity: .8; }
+  footer { margin-top: 10px; font-size: 12px; color: var(--color-text-secondary, #6b7280); }
 </style>
 </head>
 <body>
 <h1 id="title">Inventory</h1>
+<p id="status" hidden></p>
 <div id="view"></div>
 <footer id="footer"></footer>
 <script>
-  let nextId = 1;
-  const INIT_ID = nextId++;
-  const send = (message) => window.parent.postMessage(message, "*");
-  send({ jsonrpc: "2.0", id: INIT_ID, method: "ui/initialize", params: { appCapabilities: {} } });
-  window.addEventListener("message", (event) => {
-    const message = event.data;
-    if (!message || message.jsonrpc !== "2.0") return;
-    if (message.id === INIT_ID && message.result) {
-      send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
-      return;
-    }
-    if (message.method === "ui/notifications/tool-result") render(message.params.structuredContent);
-  });
-  const openLink = (url) => send({ jsonrpc: "2.0", id: nextId++, method: "ui/open-link", params: { url } });
-  const fmt = (x) => Number(x).toLocaleString(undefined, { maximumSignificantDigits: 4 });
+/* common */
   let rows = [], sortKey = "name", ascending = true;
   function table() {
     const sorted = rows.slice().sort((a, b) => {
@@ -42,7 +30,7 @@
       const order = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
       return ascending ? order : -order;
     });
-    const body = sorted.map((r) => `<tr><td>${r.name}</td><td>${r.compartment}</td><td class="num">${fmt(r.amount)}</td><td>${r.unit}</td><td>${r.source ? r.source.code : ""}</td></tr>`).join("");
+    const body = sorted.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.compartment)}</td><td class="num">${fmt(r.amount)}</td><td>${esc(r.unit)}</td><td>${r.source ? esc(r.source.code) : ""}</td></tr>`).join("");
     document.getElementById("view").innerHTML = `<table><tr>` +
       `<th data-key="name">Flow</th><th data-key="compartment">Compartment</th><th class="num" data-key="amount">Amount</th><th data-key="unit">Unit</th><th>Dominant process</th></tr>${body}</table>`;
     document.querySelectorAll("th[data-key]").forEach((th) => th.onclick = () => {
@@ -54,7 +42,7 @@
   }
   function render(content) {
     rows = content.items || [];
-    document.getElementById("title").textContent = `Inventory: ${rows.length} rows${content.has_more ? ", more on the next page" : ""}`;
+    document.getElementById("title").innerHTML = esc(`Inventory: ${rows.length} rows${content.has_more ? ", more on the next page" : ""}`);
     table();
     const footer = document.getElementById("footer");
     footer.innerHTML = content.view_url ? `<a href="#" id="open">Open the product system in the browser</a>` : "";

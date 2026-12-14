@@ -12,11 +12,11 @@ import pytest
 from fastmcp import FastMCP
 from starlette.testclient import TestClient
 
+from ecosemantic.conformance.systems import frame_system
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.entities import ProductSystem
 from ecosemantic.view import handling
 from ecosemantic.view.app import build_view
-from tests.conftest import frame_system
 
 
 @pytest.fixture(scope="module")

@@ -7,6 +7,8 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
+from ecosemantic.errors import NotFound
+
 
 class Posted(Protocol):
     """What a record carries for a listing: its id, and the time it was posted."""
@@ -31,3 +33,8 @@ def next_posted_at(now: datetime, newest: datetime | None) -> datetime:
     if newest is None:
         return now
     return max(now, newest + timedelta(microseconds=1))
+
+
+def no_record(noun: str, record_id: uuid.UUID) -> NotFound:
+    """The miss every store of posted records raises for a run or an install it does not hold."""
+    return NotFound(f"no {noun} {record_id}")

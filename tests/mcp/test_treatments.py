@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+from ecosemantic.conformance.data import CODES, FIXTURE_DB
+from ecosemantic.conformance.systems import frame_system, widget_linking
 from ecosemantic.mcp.treatments import treatments_of
 from ecosemantic.model.refs import BackgroundRef
-from tests.conftest import frame_system, widget_linking
-from tests.fixture_data import CODES, FIXTURE_DB
 from tests.memory_background import MemoryInventory
 
 

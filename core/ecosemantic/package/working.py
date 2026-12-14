@@ -19,7 +19,7 @@ from ecosemantic.model.entities import ProductSystem
 from ecosemantic.model.refs import BackgroundRef, split_native_id
 from ecosemantic.package.base import BaseBundle
 from ecosemantic.package.gates import gate, gathered, refuse_existing
-from ecosemantic.package.jsonld import parameter_prefix
+from ecosemantic.package.jsonld import DESCRIPTOR, parameter_prefix
 from ecosemantic.package.manifest import (
     SCHEMA_VERSION,
     BaseDatabase,
@@ -34,7 +34,6 @@ from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import Restored
 
 SYSTEMS_DIR = "ecosemantic/systems"
-DESCRIPTOR = "olca-schema.json"
 
 
 Redefinition = dict[str, object]

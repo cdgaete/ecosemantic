@@ -1,0 +1,156 @@
+{
+  "@type": "Process",
+  "@id": "455917e7-5eb3-52ef-b3d3-aba613e471ec",
+  "category": "ecosemantic/cotton_tshirt",
+  "description": "Functional unit: one t-shirt.",
+  "exchanges": [
+    {
+      "amount": 1.0,
+      "flow": {
+        "@type": "Flow",
+        "@id": "35decf94-364e-5b69-9580-4417f71ea2fc",
+        "flowType": "PRODUCT_FLOW",
+        "name": "cotton t-shirt"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "01846770-4cfe-4a25-8ad9-919d8d378345",
+        "name": "Number of items"
+      },
+      "internalId": 1,
+      "isInput": false,
+      "isQuantitativeReference": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "6dabe201-aaac-4509-92f0-d00c26cb72ab",
+        "name": "Item(s)"
+      }
+    },
+    {
+      "amount": 0.2,
+      "amountFormula": "cotton_tshirt__fabric_mass",
+      "defaultProvider": {
+        "@type": "Process",
+        "@id": "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948",
+        "name": "cotton fabric"
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "1bba1036-fad4-593a-8e7f-57e7f0402455",
+        "flowType": "PRODUCT_FLOW",
+        "name": "cotton fabric"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "internalId": 2,
+      "isInput": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+        "name": "kg"
+      }
+    },
+    {
+      "amount": 0.3,
+      "amountFormula": "cotton_tshirt__elec_per_kg * cotton_tshirt__fabric_mass",
+      "defaultProvider": {
+        "@type": "Process",
+        "@id": "53105f9c-a17b-3aff-8804-80d5af4dd240",
+        "location": "CH",
+        "name": "medium-voltage electricity supply",
+        "processType": "UNIT_PROCESS"
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "fae3d96c-c660-513c-9700-d60d9583ce75",
+        "flowType": "PRODUCT_FLOW",
+        "name": "medium-voltage electricity"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "f6811440-ee37-11de-8a39-0800200c9a66",
+        "name": "Energy"
+      },
+      "internalId": 3,
+      "isInput": true,
+      "uncertainty": {
+        "distributionType": "LOG_NORMAL_DISTRIBUTION",
+        "geomMean": 0.3,
+        "geomSd": 1.2214027581601699
+      },
+      "unit": {
+        "@type": "Unit",
+        "@id": "86ad2244-1f0e-4912-af53-7865283103e4",
+        "name": "kWh"
+      }
+    },
+    {
+      "amount": 0.0005,
+      "defaultProvider": {
+        "@type": "Process",
+        "@id": "4b847be1-1fa6-3aa6-8f85-b12ff857892f",
+        "location": "RER",
+        "name": "lorry freight",
+        "processType": "UNIT_PROCESS"
+      },
+      "description": "500 km by lorry",
+      "flow": {
+        "@type": "Flow",
+        "@id": "18cef69d-9093-5261-910a-d94b94ba08e1",
+        "flowType": "PRODUCT_FLOW",
+        "name": "lorry freight"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "838aaa20-0117-11db-92e3-0800200c9a66",
+        "name": "Goods transport (mass*distance)"
+      },
+      "internalId": 4,
+      "isInput": true,
+      "uncertainty": {
+        "distributionType": "LOG_NORMAL_DISTRIBUTION",
+        "geomMean": 0.0005000000000000001,
+        "geomSd": 1.3498588075760032
+      },
+      "unit": {
+        "@type": "Unit",
+        "@id": "0dea4ed8-bb6b-4049-b2b4-b2c413ef2180",
+        "name": "t*km"
+      }
+    },
+    {
+      "amount": 0.01,
+      "flow": {
+        "@type": "Flow",
+        "@id": "7770be79-c7a4-5137-8f32-09ae29a8763a",
+        "flowType": "ELEMENTARY_FLOW",
+        "name": "Carbon dioxide, fossil"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "internalId": 5,
+      "isInput": false,
+      "unit": {
+        "@type": "Unit",
+        "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+        "name": "kg"
+      }
+    }
+  ],
+  "lastChange": "2026-12-09T19:07:49.606850+00:00",
+  "lastInternalId": 5,
+  "location": {
+    "@type": "Location",
+    "@id": "d88fc6ed-f21e-3464-935f-f76288b84103",
+    "name": "CH"
+  },
+  "name": "cotton t-shirt, assembled",
+  "processType": "UNIT_PROCESS",
+  "version": "01.00.000"
+}

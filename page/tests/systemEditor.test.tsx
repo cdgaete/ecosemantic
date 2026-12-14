@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderAt } from './render'
 import { App, Screens } from '@/App'
 import { api } from '@/api/client'
@@ -41,6 +41,10 @@ vi.mock('@/api/client', async (importOriginal) => {
 const rootProcess = system.value.processes.find((p) => p.code === system.value.reference_process)!
 
 describe('system editor', () => {
+  beforeEach(() => {
+    useUi.setState({ collapsed: {} })
+  })
+
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -70,6 +74,7 @@ describe('system editor', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(new Date(answered.timestamp).getTime() + 9 * 3_600_000 - 1))
     renderAt(`/systems/${system.value.id}/requests`, <App router={false} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolved (1)' }))
     const row = (await screen.findByText(answered.message)).closest('li') as HTMLElement
     const stamps = [...row.querySelectorAll('time')]
     expect(stamps).toHaveLength(2)
@@ -104,6 +109,7 @@ describe('system editor', () => {
     const returned = requests.value[0]
     const returnedRow = (await screen.findByText(returned.message)).closest('li') as HTMLElement
     expect(within(returnedRow).getByText('Return with an objection')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Resolved (1)' }))
     const changed = requests.value[1]
     const changedRow = (await screen.findByText(changed.message)).closest('li') as HTMLElement
     expect(within(changedRow).getByText('Ask for a change to')).toBeInTheDocument()

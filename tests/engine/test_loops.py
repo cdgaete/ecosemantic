@@ -3,12 +3,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from ecosemantic.conformance.background import looped_background
+from ecosemantic.conformance.data import LOOP_CODES
 from ecosemantic.engine.background import Background, Factors, Rows
 from ecosemantic.engine.calculation import Calculation
 from ecosemantic.engine.loops import loops_of
 from tests.engine.conftest import SMALL, SMALL_GWP
-from tests.engine_fixture import looped_background
-from tests.fixture_data import LOOP_CODES
 
 
 def test_the_loops_of_a_background_are_its_strongly_connected_groups(

@@ -24,6 +24,15 @@ from ecosemantic.compute.edits import (
     set_parameter_space,
 )
 from ecosemantic.compute.overrides import apply_scenario
+from ecosemantic.conformance.systems import (
+    CO2,
+    COTTON,
+    DATABASE,
+    EI,
+    ORGANIC,
+    frame_system,
+    widget_linking,
+)
 from ecosemantic.errors import Conflict, Invalid, NotFound
 from ecosemantic.model.canonical import base_pin, content_hash
 from ecosemantic.model.entities import (
@@ -32,6 +41,7 @@ from ecosemantic.model.entities import (
     ExchangeOverride,
     Parameter,
     ParameterOverride,
+    ParameterPatch,
     ProductSystem,
     Scenario,
     Uncertainty,
@@ -43,7 +53,6 @@ from ecosemantic.model.refs import (
     ForegroundRef,
     SystemRef,
 )
-from tests.conftest import CO2, COTTON, DATABASE, EI, ORGANIC, frame_system, widget_linking
 
 
 def test_new_product_system_is_empty_and_unhashed() -> None:
@@ -424,6 +433,149 @@ def test_set_parameter_space_replaces_by_name_and_materialises(
     assert out.process("tshirt").exchanges[1].amount == pytest.approx(0.3)
     assert product_system.process("tshirt").exchanges[1].amount == 0.2
     assert [p.name for p in out.parameters] == [p.name for p in product_system.parameters]
+
+
+def test_set_parameter_space_patches_a_value_and_keeps_what_the_patch_omits(
+    product_system: ProductSystem,
+) -> None:
+    out = set_parameter_space(
+        product_system, parameters=[ParameterPatch(name="fabric_mass", value=0.3)]
+    )
+    patched = out.parameter("fabric_mass")
+    assert (patched.value, patched.unit, patched.description) == (
+        0.3,
+        "kilogram",
+        "fabric per shirt",
+    )
+    assert product_system.parameter("fabric_mass").value == 0.2
+
+
+def test_set_parameter_space_clears_the_text_a_patch_states_empty(
+    product_system: ProductSystem,
+) -> None:
+    out = set_parameter_space(
+        product_system, parameters=[ParameterPatch(name="fabric_mass", unit="", description="")]
+    )
+    patched = out.parameter("fabric_mass")
+    assert (patched.unit, patched.description) == ("", "")
+    assert patched.value == 0.2
+
+
+def _waste_rate_with_a_distribution(product_system: ProductSystem) -> ProductSystem:
+    """The fixture's waste_rate carrying a lognormal centred on its value."""
+    return set_parameter_space(
+        product_system,
+        parameters=[
+            ParameterPatch(
+                name="waste_rate",
+                uncertainty=Uncertainty(
+                    type="lognormal", params={"loc": math.log(0.1), "scale": 0.2}
+                ),
+            )
+        ],
+    )
+
+
+def test_set_parameter_space_carries_the_distribution_onto_a_patched_value(
+    product_system: ProductSystem,
+) -> None:
+    out = set_parameter_space(
+        _waste_rate_with_a_distribution(product_system),
+        parameters=[ParameterPatch(name="waste_rate", value=0.2)],
+    )
+    patched = out.parameter("waste_rate")
+    assert patched.value == 0.2
+    assert patched.description == "cutting waste fraction"
+    assert patched.uncertainty is not None
+    assert patched.uncertainty.centre() == pytest.approx(0.2)
+    assert patched.uncertainty.params["scale"] == 0.2
+
+
+def test_set_parameter_space_clears_the_distribution_a_patch_states_null(
+    product_system: ProductSystem,
+) -> None:
+    out = set_parameter_space(
+        _waste_rate_with_a_distribution(product_system),
+        parameters=[ParameterPatch(name="waste_rate", uncertainty=None)],
+    )
+    patched = out.parameter("waste_rate")
+    assert patched.uncertainty is None and patched.value == 0.1
+
+
+def test_set_parameter_space_refuses_a_patched_value_no_distribution_centred_on_zero_follows(
+    product_system: ProductSystem,
+) -> None:
+    given = set_parameter_space(
+        product_system,
+        parameters=[
+            ParameterPatch(
+                name="organic_share",
+                uncertainty=Uncertainty(type="normal", params={"loc": 0.0, "scale": 0.1}),
+            )
+        ],
+    )
+    with pytest.raises(Invalid, match="parameter 'organic_share' carries a normal centred on 0"):
+        set_parameter_space(given, parameters=[ParameterPatch(name="organic_share", value=1.0)])
+
+
+def test_set_parameter_space_switches_a_literal_to_a_formula(
+    product_system: ProductSystem,
+) -> None:
+    out = set_parameter_space(
+        _waste_rate_with_a_distribution(product_system),
+        parameters=[ParameterPatch(name="waste_rate", formula="fabric_mass * 0.05")],
+    )
+    patched = out.parameter("waste_rate")
+    assert (patched.value, patched.formula) == (None, "fabric_mass * 0.05")
+    assert patched.uncertainty is None
+    assert patched.description == "cutting waste fraction"
+
+
+def test_set_parameter_space_switches_a_formula_to_a_literal(
+    product_system: ProductSystem,
+) -> None:
+    out = set_parameter_space(
+        product_system, parameters=[ParameterPatch(name="fibre_mass", value=0.25)]
+    )
+    patched = out.parameter("fibre_mass")
+    assert (patched.value, patched.formula) == (0.25, None)
+    assert patched.unit == "kilogram"
+
+
+def test_a_patch_that_states_a_formula_takes_no_distribution(
+    product_system: ProductSystem,
+) -> None:
+    with pytest.raises(Invalid, match="a formula parameter takes no distribution"):
+        set_parameter_space(
+            product_system,
+            parameters=[
+                ParameterPatch(
+                    name="waste_rate",
+                    formula="fabric_mass * 0.05",
+                    uncertainty=Uncertainty(type="normal", params={"loc": 0.1, "scale": 0.1}),
+                )
+            ],
+        )
+
+
+def test_a_patch_states_at_most_one_of_value_or_formula() -> None:
+    with pytest.raises(ValidationError, match="provide at most one of value or formula"):
+        ParameterPatch(name="fabric_mass", value=0.3, formula="waste_rate * 2")
+
+
+def test_a_patch_that_names_no_parameter_states_a_value_or_a_formula(
+    product_system: ProductSystem,
+) -> None:
+    with pytest.raises(Invalid, match="provide exactly one of value or formula"):
+        set_parameter_space(product_system, parameters=[ParameterPatch(name="spare")])
+    added = set_parameter_space(
+        product_system,
+        parameters=[
+            ParameterPatch(name="spare", value=1.0, unit="kilogram", description="spare mass")
+        ],
+    )
+    spare = added.parameter("spare")
+    assert (spare.value, spare.unit, spare.description) == (1.0, "kilogram", "spare mass")
 
 
 def test_set_parameter_space_refuses_deleting_a_used_parameter(

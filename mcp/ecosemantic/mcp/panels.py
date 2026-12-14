@@ -1,19 +1,31 @@
-"""The three in-chat panels: UI resources a host renders beside a tool's result."""
+"""The five in-chat panels: UI resources a host renders beside a tool's result."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from importlib import resources
+from importlib.metadata import version
 
 from fastmcp import FastMCP
 from fastmcp.apps.config import AppConfig, ResourceCSP
 from fastmcp.utilities.mime import UI_MIME_TYPE
 
 PANELS: dict[str, str] = {
+    "comparison": "ui://ecosemantic/comparison.html",
     "contribution": "ui://ecosemantic/contribution.html",
     "impact": "ui://ecosemantic/impact.html",
     "inventory": "ui://ecosemantic/inventory.html",
+    "report": "ui://ecosemantic/report.html",
 }
+
+
+COMMON = "/* common */"
+VERSION_PLACEHOLDER = "__ECOSEMANTIC_VERSION__"
+
+
+def _panel_file(name: str) -> str:
+    """The text of one file the panels are served from, read from package data."""
+    return (resources.files("ecosemantic.mcp") / "panels" / name).read_text(encoding="utf-8")
 
 
 def panel(name: str) -> AppConfig:
@@ -24,9 +36,14 @@ def panel(name: str) -> AppConfig:
 
 
 def html(name: str) -> str:
-    """The panel's document, read from package data."""
-    return (resources.files("ecosemantic.mcp") / "panels" / f"{name}.html").read_text(
-        encoding="utf-8"
+    """The panel's document, with the line `/* common */` replaced by the text of `common.js`,
+    the script every panel shares, and its `VERSION_PLACEHOLDER` by the installed `ecosemantic-mcp`
+    version the panel reports to its host, so each served panel is one self-contained
+    document."""
+    return (
+        _panel_file(f"{name}.html")
+        .replace(COMMON, _panel_file("common.js"))
+        .replace(VERSION_PLACEHOLDER, version("ecosemantic-mcp"))
     )
 
 
@@ -39,14 +56,17 @@ def _reader(name: str) -> Callable[[], str]:
 
 
 CARRIED_BY: dict[str, str] = {
+    "comparison": "compare_product_systems",
     "contribution": "contribution_analysis",
     "impact": "calculate_impact",
     "inventory": "calculate_inventory",
+    "report": "get_report",
 }
 
 
 def register(server: FastMCP) -> None:
-    """Register the three resources, so a host can fetch what the tools name."""
+    """Register the five resources, each described by the tool that carries it, so a host can
+    fetch what the tools name."""
     for name, uri in PANELS.items():
         server.resource(
             uri,

@@ -26,8 +26,7 @@ from ecosemantic.ports.classifications import (
     values_under,
 )
 from ecosemantic.ports.types import Compartment
-from ecosemantic.view.api import json_object
-from ecosemantic.view.handling import for_caller
+from ecosemantic.view.handling import for_caller, json_object
 
 T = TypeVar("T")
 DEFAULT_LIMIT = 20

@@ -1,6 +1,8 @@
 {
   "hint": null,
+  "kind": "full",
   "open_requests": 1,
+  "uncertain_reads": {},
   "value": {
     "cases": [
       {
@@ -179,6 +181,7 @@
         "unit": "unit"
       }
     ],
+    "protected": false,
     "reference_process": "widget",
     "scenarios": [
       {

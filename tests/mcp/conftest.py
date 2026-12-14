@@ -5,6 +5,8 @@ import uuid
 import pytest
 from fastmcp import Client, FastMCP
 
+from ecosemantic.conformance.data import FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.canonical import base_pin
 from ecosemantic.model.entities import (
@@ -16,8 +18,6 @@ from ecosemantic.model.entities import (
     Scenario,
 )
 from ecosemantic.model.refs import ForegroundRef
-from tests.conftest import fixture_system
-from tests.fixture_data import FIXTURE_DB
 
 
 @pytest.fixture

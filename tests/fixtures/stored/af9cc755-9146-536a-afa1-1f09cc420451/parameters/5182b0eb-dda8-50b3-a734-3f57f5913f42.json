@@ -1,0 +1,11 @@
+{
+  "@type": "Parameter",
+  "@id": "5182b0eb-dda8-50b3-a734-3f57f5913f42",
+  "description": "",
+  "formula": "cotton_tshirt__fabric_mass * (1 + cotton_tshirt__waste_rate)",
+  "isInputParameter": false,
+  "lastChange": "2026-12-09T20:41:13.809366+00:00",
+  "name": "cotton_tshirt__fibre_mass",
+  "parameterScope": "GLOBAL_SCOPE",
+  "version": "01.00.000"
+}

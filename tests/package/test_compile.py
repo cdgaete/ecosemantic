@@ -8,13 +8,13 @@ import numpy as np
 import pytest
 
 from ecosemantic.backends.native.catalog import catalog_rows
+from ecosemantic.conformance.background import NOW, fixture_background, fixture_rows
+from ecosemantic.conformance.data import CODES, FIXTURE_DATABASE, FIXTURE_DB, FLOW_IDS
 from ecosemantic.engine.background import Background
 from ecosemantic.errors import Invalid, NotSupported
 from ecosemantic.package.background import Dataset, Import, Unlinked, read_background
 from ecosemantic.package.base_writer import BaseExchange, BaseFlow, BaseRows, write_base_bundle
 from ecosemantic.package.compile import compile_background
-from tests.engine_fixture import NOW, fixture_background, fixture_rows
-from tests.fixture_data import CODES, FIXTURE_DATABASE, FIXTURE_DB, FLOW_IDS
 
 
 def import_of(rows: BaseRows, directory: Path) -> Import:

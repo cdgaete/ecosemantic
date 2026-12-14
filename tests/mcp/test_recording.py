@@ -11,17 +11,20 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.tools.base import ToolResult
 from mcp.types import Implementation
+from starlette.types import ASGIApp, Receive, Scope, Send
 
+from ecosemantic.conformance.data import FIXTURE_DB, GWP
 from ecosemantic.errors import Invalid
 from ecosemantic.mcp.calls import InProgress, current
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.envelopes import envelope_of
-from ecosemantic.mcp.recording import VIEW, agent_named, recorded
+from ecosemantic.mcp.reach import BRIDGE_EXTENSION
+from ecosemantic.mcp.recording import BRIDGE_CLIENT_HEADER, VIEW, agent_named, recorded
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import Actor, ProductSystem, method_id
 from ecosemantic.ports.types import Call, CallDraft, trail
 from ecosemantic.serve import ViewSettings, listener_for
-from tests.fixture_data import FIXTURE_DB, GWP
+from tests.callers import PATH, posted
 
 GWP_ID = method_id(" > ".join(GWP))
 
@@ -34,6 +37,12 @@ def test_the_name_is_the_urls_then_the_servers_then_the_clients() -> None:
     assert agent_named("electricity", "configured", "claude-code") == "electricity"
     assert agent_named(None, "configured", "claude-code") == "configured"
     assert agent_named(None, None, "Claude Desktop") == "claude-desktop"
+
+
+def test_the_bridge_s_client_name_follows_the_servers_and_precedes_the_clients() -> None:
+    assert agent_named(None, "configured", "claude-code", "Claude") == "configured"
+    assert agent_named(None, None, "claude-code", "Claude Desktop") == "claude-desktop"
+    assert agent_named(None, None, "claude-code", "  ") == "claude-code"
 
 
 def test_a_name_that_is_not_one_and_the_pages_name_are_refused() -> None:
@@ -91,6 +100,21 @@ async def test_a_write_names_its_agent_its_entry_its_system_and_its_hash(
     assert (call.effect, call.product_system_id, call.entry_seq) == ("write", system_id, entry.seq)
     assert call.at_hash == entry.result_hash
     assert entry.actor == Actor(kind="agent", id="writer-one", name="writer-one")
+
+
+async def test_a_report_write_is_recorded_without_a_hash_or_an_entry_seq(
+    context: ServerContext, full_server: FastMCP
+) -> None:
+    async with named(full_server, "report-writer") as client:
+        await client.call_tool("create_report", {"title": "Recorded"})
+    (call,) = await context.activity.list_calls(agent="report-writer")
+    assert (call.effect, call.product_system_id, call.at_hash, call.entry_seq) == (
+        "write",
+        None,
+        None,
+        None,
+    )
+    assert call.arguments == {"title": "Recorded"}
 
 
 async def test_a_failed_call_is_recorded_with_its_envelope(
@@ -326,3 +350,63 @@ async def test_over_http_the_name_on_the_url_names_the_agent(
         await serving
     assert len(await context.activity.list_calls(agent="http-electricity")) == 2
     assert len(await context.activity.list_calls(agent="http-packaging")) == 1
+
+
+def bridged(app: ASGIApp) -> ASGIApp:
+    """The app as the relay reaches it, the bridge's extension in each request's scope."""
+
+    async def relayed(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            scope["extensions"] = {BRIDGE_EXTENSION: {"proof": "proof"}}
+            scope["client"] = ("bridge", 0)
+        await app(scope, receive, send)
+
+    return relayed
+
+
+async def _one_call(
+    context: ServerContext,
+    *,
+    through_the_bridge: bool,
+    header: str | None,
+    path: str = PATH,
+) -> list[Call]:
+    """The calls one `list_databases` request over HTTP leaves, from a chat named `claude-code` that
+    sends `header` as the bridge's client header, through the bridge when asked."""
+    before = await _ids(context)
+    app = build_server(context).http_app(path=PATH)
+    async with app.lifespan(app):
+        answer = await posted(
+            bridged(app) if through_the_bridge else app,
+            None,
+            "tools/call",
+            {"name": "list_databases", "arguments": {}},
+            client="claude-code",
+            headers=None if header is None else {BRIDGE_CLIENT_HEADER: header},
+            path=path,
+        )
+    assert answer.status_code == 200
+    return await _since(context, before)
+
+
+async def test_a_bridged_request_names_its_agent_from_the_bridge_s_client_header(
+    context: ServerContext,
+) -> None:
+    (call,) = await _one_call(context, through_the_bridge=True, header="Claude")
+    assert (call.agent, call.client) == ("claude", "claude-code")
+
+
+async def test_an_agent_named_on_the_url_wins_over_the_bridge_s_client_header(
+    context: ServerContext,
+) -> None:
+    (call,) = await _one_call(
+        context, through_the_bridge=True, header="Claude", path=f"{PATH}?agent=explicit"
+    )
+    assert call.agent == "explicit"
+
+
+async def test_an_unbridged_request_ignores_the_bridge_s_client_header(
+    context: ServerContext,
+) -> None:
+    (call,) = await _one_call(context, through_the_bridge=False, header="Claude")
+    assert (call.agent, call.client) == ("claude-code", "claude-code")

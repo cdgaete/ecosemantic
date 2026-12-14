@@ -5,6 +5,7 @@ import uuid
 import numpy as np
 import pytest
 
+from ecosemantic.conformance.systems import label_system
 from ecosemantic.errors import Invalid, NotFound
 from ecosemantic.model.canonical import base_pin, content_hash
 from ecosemantic.model.entities import Exchange, Process, ProductSystem
@@ -20,7 +21,6 @@ from ecosemantic.model.validation import (
     undelivered,
     validate,
 )
-from tests.conftest import label_system
 
 
 def _case(report, case_id: str) -> bool:

@@ -27,12 +27,23 @@ it('labels the percentiles and the interval of the median for what each is', () 
   expect(caption).toContain('95 % interval of the median 40 to 61 kg')
 })
 
+it('draws 20 bins matching the server histogram and uses distinct marker colours for mean and median', () => {
+  const samples = Array.from({ length: 100 }, (_, i) => i + 1)
+  const { container } = render(<Histogram samples={samples} mean={50.5} median={55} percentiles={[3.475, 97.525]} medianCi95={[40, 61]} unit="kg" />)
+  expect(container.querySelectorAll('rect')).toHaveLength(20)
+  const markers = Array.from(container.querySelectorAll('ul[aria-label="Markers"] li'))
+  const cls = (name: string) => markers.find((li) => li.textContent === name)?.querySelector('line')?.getAttribute('class')
+  expect(cls('mean')).not.toBe(cls('median'))
+  expect(cls('mean')).not.toBe(cls('2.5th pct'))
+  expect(cls('median')).not.toBe(cls('2.5th pct'))
+})
+
 it('draws the bar of a single value as wide as an ordinary bin, in the middle of the plot', () => {
   const { container } = render(<Histogram samples={[0.0486]} mean={0.0486} median={0.0486} percentiles={[0.0486, 0.0486]} medianCi95={null} unit="mol H+-Eq" />)
   const bar = container.querySelector('rect')!
   const plot = 640 - 40 - 12
-  // 24 bins share the plot when samples differ
-  expect(Number(bar.getAttribute('width'))).toBeGreaterThanOrEqual(plot / 24 - 1)
+  // 20 bins share the plot when samples differ
+  expect(Number(bar.getAttribute('width'))).toBeGreaterThanOrEqual(plot / 20 - 1)
   const middle = Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2
   expect(Math.abs(middle - (40 + plot / 2))).toBeLessThan(1)
   // a median of fewer than six samples has no interval

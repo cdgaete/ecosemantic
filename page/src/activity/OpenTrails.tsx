@@ -1,6 +1,6 @@
 import { useAgents, useOpenTrail } from '@/api/queries'
 import { formatAgo } from '@/lib/format'
-import { colourOf, quietSince } from './agents'
+import { colourOf, clientTitle, quietSince } from './agents'
 import { Trail } from './Trail'
 
 function OpenTrail({ agent, systemId, lastCallAt }: { agent: string; systemId: string; lastCallAt: string }) {
@@ -10,8 +10,8 @@ function OpenTrail({ agent, systemId, lastCallAt }: { agent: string; systemId: s
   const quiet = quietSince(lastCallAt, Date.now())
   return (
     <li className="border-l-2 py-1 pl-2" style={{ borderLeftColor: colourOf(agent) }}>
-      <p className="text-xs font-medium" title={lastCallAt}>
-        {agent} · {quiet ? `last active ${formatAgo(lastCallAt)}` : 'work in progress'}
+      <p className="text-xs font-medium" title={clientTitle(agent, lastCallAt)}>
+        client {agent} · {quiet ? `last active ${formatAgo(lastCallAt)}` : 'work in progress'}
       </p>
       <Trail calls={calls} />
     </li>

@@ -1,0 +1,22 @@
+{
+ "455917e7-5eb3-52ef-b3d3-aba613e471ec": {
+  "life_cycle_stage": "manufacturing",
+  "hierarchy_level": 0,
+  "supply_chain_tier": null
+ },
+ "6a2a1cdb-7ffc-51ff-b713-ad79d39a5948": {
+  "life_cycle_stage": "manufacturing",
+  "hierarchy_level": 1,
+  "supply_chain_tier": null
+ },
+ "74e8d39b-53c4-57e7-85ff-6cf827e375b2": {
+  "life_cycle_stage": "raw_material_extraction",
+  "hierarchy_level": 2,
+  "supply_chain_tier": null
+ },
+ "a09cd23a-3846-51cf-99ae-ec74283af1e1": {
+  "life_cycle_stage": null,
+  "hierarchy_level": null,
+  "supply_chain_tier": null
+ }
+}

@@ -14,13 +14,16 @@ from pydantic import JsonValue
 from starlette.responses import Response
 from starlette.testclient import TestClient
 
-from ecosemantic.mcp.context import ServerContext
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, GWP
+from ecosemantic.conformance.systems import fixture_system
+from ecosemantic.mcp.context import AccountStart, ServerContext
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import (
     Case,
     ExchangeOverride,
     Method,
     Parameter,
+    Person,
     ProductSystem,
     Scenario,
     method_id,
@@ -30,8 +33,6 @@ from ecosemantic.package.sidecar import LAYOUT_FILE, SIDECAR_DIR
 from ecosemantic.ports.types import InventoryRow, Layout, MonteCarloConfig, Spot, System
 from ecosemantic.view.api import call_tool
 from ecosemantic.view.app import build_view
-from tests.conftest import fixture_system
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, GWP
 from tests.layout_fixtures import staged_nine
 
 GWP_ID = method_id(" > ".join(GWP))
@@ -610,9 +611,40 @@ async def test_the_server_route_names_the_client_and_the_directories(
     assert answered.status_code == 200, answered.text
     assert answered.json() == {
         "client": {"name": "Claude Desktop", "version": "0.9"},
+        "person": None,
+        "account": None,
         "version": version("ecosemantic"),
         "data_dir": str(context.data_dir),
         "systems_dir": str(context.systems_dir),
     }
     with TestClient(build_view(context, build_server(context), static=NOWHERE)) as client:
         assert client.get("/api/server").json()["client"] is None
+    signed_in = context.for_person(Person(id="ana", name="Ana"))
+    with TestClient(build_view(signed_in, build_server(signed_in), static=NOWHERE)) as client:
+        under_person = client.get("/api/server").json()
+    assert under_person["data_dir"] is None and under_person["systems_dir"] is None
+
+
+async def test_the_server_route_names_the_person_the_request_is_signed_in_as(
+    context: ServerContext,
+) -> None:
+    ana = Person(id="ana", name="Ana")
+    signed_in = context.for_person(ana)
+    with TestClient(build_view(signed_in, build_server(signed_in), static=NOWHERE)) as client:
+        answered = client.get("/api/server").json()
+    assert answered["person"] == {"id": "ana", "name": "Ana"}
+    unnamed = context.for_person(Person(id="ana"))
+    with TestClient(build_view(unnamed, build_server(unnamed), static=NOWHERE)) as client:
+        assert client.get("/api/server").json()["person"] == {"id": "ana", "name": None}
+    with TestClient(build_view(context, build_server(context), static=NOWHERE)) as client:
+        assert client.get("/api/server").json()["person"] is None
+
+
+async def test_the_server_route_names_the_account_page_the_bridge_serves(
+    context: ServerContext,
+) -> None:
+    bridged = dataclasses.replace(context, accounts=AccountStart(account="https://bridge.test"))
+    with TestClient(build_view(bridged, build_server(bridged), static=NOWHERE)) as client:
+        assert client.get("/api/server").json()["account"] == "https://bridge.test"
+    with TestClient(build_view(context, build_server(context), static=NOWHERE)) as client:
+        assert client.get("/api/server").json()["account"] is None

@@ -1,0 +1,11 @@
+{
+  "@type": "Parameter",
+  "@id": "6db7632d-4b39-58b8-9181-cb7ff647f31e",
+  "description": "sewing electricity",
+  "isInputParameter": true,
+  "lastChange": "2026-12-09T19:07:49.607311+00:00",
+  "name": "cotton_tshirt__elec_per_kg",
+  "parameterScope": "GLOBAL_SCOPE",
+  "value": 1.5,
+  "version": "01.00.000"
+}

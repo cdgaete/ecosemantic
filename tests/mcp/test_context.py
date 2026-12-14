@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from pathlib import Path
 
 import pytest
 
+from ecosemantic.conformance.data import FIXTURE_DB
 from ecosemantic.local import build_context
 from ecosemantic.mcp.calls import InProgress, begin, end
 from ecosemantic.mcp.context import ServerContext
@@ -15,7 +17,6 @@ from ecosemantic.ports.resolver import Resolver
 from ecosemantic.ports.run import RunPort
 from ecosemantic.ports.search import SearchPort
 from ecosemantic.ports.storage import StoragePort
-from tests.fixture_data import FIXTURE_DB
 
 
 def test_context_binds_every_port(context: ServerContext) -> None:
@@ -92,3 +93,14 @@ def test_an_agent_call_places_as_an_agent_with_and_without_a_person(
 
 def test_outside_a_call_the_context_places_as_its_actor(context: ServerContext) -> None:
     assert context.placing() == context.actor.kind
+
+
+def test_a_page_link_carries_the_parameters_and_the_token_it_is_asked_for(
+    context: ServerContext,
+) -> None:
+    served = dataclasses.replace(context, view_url="http://127.0.0.1:1?token=abc")
+    assert served.page_at("/reports/one") == "http://127.0.0.1:1/reports/one?token=abc"
+    assert served.page_at("/reports/one", [("format", "pdf")]) == (
+        "http://127.0.0.1:1/reports/one?format=pdf&token=abc"
+    )
+    assert context.page_at("/reports/one", [("format", "pdf")]) is None

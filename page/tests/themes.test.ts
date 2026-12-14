@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import * as url from 'node:url'
+import { compile } from 'tailwindcss'
 
 const here = path.dirname(url.fileURLToPath(import.meta.url))
 const css = readFileSync(path.resolve(here, '../src/styles/index.css'), 'utf8')
@@ -36,7 +37,7 @@ it('defines two themes, light then dark', () => {
 it('gives the two themes the same token names in the same order, and no typeface', () => {
   const [light, dark] = blocks.map((block) => block.names)
   expect(dark).toEqual(light)
-  expect(light).toHaveLength(57)
+  expect(light).toHaveLength(58)
   expect(light.filter((name) => name.startsWith('--font'))).toEqual([])
 })
 
@@ -49,4 +50,19 @@ it("draws both themes in Tailwind's default system stacks, declaring no typeface
 
 it('ties the dark variant to the dark theme rather than the operating system', () => {
   expect(css.split('\n')).toContain('@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));')
+})
+
+it('generates the text colour class of every role a theme colours, the class Icon draws by name', async () => {
+  const tailwind = path.resolve(here, '../node_modules/tailwindcss/index.css')
+  const compiler = await compile(css, {
+    base: path.resolve(here, '../src/styles'),
+    loadStylesheet: async (id) => {
+      if (id !== 'tailwindcss') throw new Error(`index.css imports ${id}, which this test does not load`)
+      return { path: tailwind, base: path.dirname(tailwind), content: readFileSync(tailwind, 'utf8') }
+    },
+  })
+  // no candidates: only the classes index.css names itself are generated
+  const generated = compiler.build([])
+  const roles = blocks[0].names.filter((name) => name.startsWith('--role-')).map((name) => name.slice('--role-'.length))
+  expect(roles.filter((role) => !new RegExp(`\\.text-role-${role}\\s*\\{`).test(generated))).toEqual([])
 })

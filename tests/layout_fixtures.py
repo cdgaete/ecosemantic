@@ -9,10 +9,10 @@ import json
 from fastmcp.client.client import CallToolResult
 from mcp.types import TextContent
 
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DATABASE, FIXTURE_DB, FLOW_IDS
+from ecosemantic.conformance.systems import uid
 from ecosemantic.model.entities import Case, Exchange, Parameter, Process, ProductSystem
 from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef, ForegroundRef
-from tests.conftest import uid
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DATABASE, FIXTURE_DB, FLOW_IDS
 
 REPLY_BYTES = 8192
 CODE_CHARS = 43

@@ -13,6 +13,7 @@ from mcp.types import Implementation
 from pydantic import ValidationError
 
 from ecosemantic.compute.parameters import materialize
+from ecosemantic.conformance.data import CODES, FIXTURE_DB, FIXTURE_FINGERPRINT, GWP, WATER
 from ecosemantic.mcp import calculation
 from ecosemantic.mcp.calculation import MAX_ITERATIONS, ImpactMonteCarlo, impact_of
 from ecosemantic.mcp.context import ServerContext
@@ -38,7 +39,6 @@ from ecosemantic.ports.types import (
     WeightingFactor,
     WeightingSet,
 )
-from tests.fixture_data import CODES, FIXTURE_DB, FIXTURE_FINGERPRINT, GWP, WATER
 from tests.memory_background import MemoryInventory
 from tests.registered import registered
 
@@ -637,13 +637,13 @@ async def test_impact_of_names_a_positive_input_to_a_treatment_in_the_base_and_e
         variants=["half", "double_steel"],
         treatments=frozenset({steel}),
     )
-    # the frame and the widget both take steel
-    base = ["frame · steel at 2.4", "widget · steel at 0.5"]
+    # the frame and the widget both take steel, in the order the system's processes were written
+    base = ["widget · steel at 0.5", "frame · steel at 2.4"]
     assert result.treatments_run_backwards == base
     # the scenario doubles the widget's steel, so its variant names the doubled amount
     assert [v.treatments_run_backwards for v in result.variants] == [
         base,
-        ["frame · steel at 2.4", "widget · steel at 1"],
+        ["widget · steel at 1", "frame · steel at 2.4"],
     ]
 
 

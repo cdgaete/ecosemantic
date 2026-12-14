@@ -7,50 +7,17 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter, ValidationError
 
 from ecosemantic.errors import NotFound, UnreadableLayout, unreadable, unreadable_message
 from ecosemantic.files import write_whole
 from ecosemantic.model.entities import Scenario
-from ecosemantic.model.refs import BackgroundRef, Database, ElementaryFlowRef, SystemRef
-from ecosemantic.package.olca import Bounds, WrittenLognormal
+from ecosemantic.model.refs import Database
+from ecosemantic.ports.records import VERSION_HINT, Identities
 from ecosemantic.ports.types import Layout
 
 SIDECAR_DIR = "ecosemantic"
 LAYOUT_FILE = "layout.json"
-VERSION_HINT = "open this product system with the version of ecosemantic that wrote it"
-
-
-class ProcessIdentity(BaseModel):
-    id: uuid.UUID
-    code: str
-
-
-class ExchangeIdentity(BaseModel):
-    id: uuid.UUID
-    label: str
-
-
-class Identities(BaseModel):
-    """openLCA ids to the product system's own ids and references.
-
-    An elementary flow is named by its flow id. A background input is named by its supplier:
-    the provider process and the product flow together, as openLCA names it, because one
-    product flow has as many providers as the database has producers of that product."""
-
-    processes: dict[str, ProcessIdentity] = Field(default_factory=dict)
-    exchanges: dict[str, ExchangeIdentity] = Field(default_factory=dict)
-    elementary_flows: dict[str, ElementaryFlowRef] = Field(default_factory=dict)
-    suppliers: dict[str, BackgroundRef] = Field(default_factory=dict)
-    product_flows: dict[str, uuid.UUID] = Field(default_factory=dict)
-    links: dict[str, SystemRef] = Field(default_factory=dict)
-    lognormals: dict[str, WrittenLognormal] = Field(default_factory=dict)
-    exchange_bounds: dict[str, Bounds] = Field(default_factory=dict)
-    locations: dict[str, str] = Field(default_factory=dict)
-    parameter_units: dict[str, str] = Field(default_factory=dict)
-    parameter_bounds: dict[str, Bounds] = Field(default_factory=dict)
-    parameter_lognormals: dict[str, WrittenLognormal] = Field(default_factory=dict)
-    parameter_prefix: str
 
 
 class ActivityRecord(BaseModel):
@@ -67,6 +34,7 @@ class ProjectRecord(BaseModel):
     notes: str
     database: Database
     hash: str
+    protected: bool = False
     format: int = 1
     processes: list[ActivityRecord]
 

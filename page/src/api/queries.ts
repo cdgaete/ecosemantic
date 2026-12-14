@@ -1,6 +1,8 @@
-import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
-import type { ContributionArguments, Credential, CredentialKind, ImpactArguments, InstallDraft, InventoryArguments, RequestDraft, StartRunArguments, VocabularyKind } from './types'
+import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { api, type NamedWrite } from './client'
+import type { Brand, ContributionArguments, Credential, CredentialKind, ImpactArguments, InstallDraft, InventoryArguments, RequestDraft, StartRunArguments, VocabularyKind } from './types'
+import { clearUndoOffer } from './undoOffers'
 
 export const keys = {
   databases: ['databases'] as const,
@@ -44,7 +46,12 @@ export const keys = {
   credentials: ['credentials'] as const,
   accountEntry: ['account-entry'] as const,
   server: ['server'] as const,
+  brand: ['brand'] as const,
   monteCarlo: ['monte-carlo'] as const,
+  reports: ['reports'] as const,
+  deletedReports: ['reports', 'deleted'] as const,
+  report: (id: string) => ['report', id] as const,
+  reportVersion: (id: string, seq: number) => ['report-version', id, seq] as const,
 }
 
 export const forever = { staleTime: Infinity, gcTime: 30 * 60 * 1000 }
@@ -131,8 +138,21 @@ export const useContributions = (id: string, hash: string, body: ContributionArg
   useQuery({ queryKey: keys.contributions(id, hash, body), queryFn: () => api.contributions(id, body), enabled, ...forever })
 export const useInventory = (id: string, hash: string, body: InventoryArguments, enabled = true) =>
   useQuery({ queryKey: keys.inventory(id, hash, body), queryFn: () => api.inventory(id, body), enabled, ...forever })
-export const useRuns = (id: string, enabled = true) => useQuery({ queryKey: keys.runs(id), queryFn: () => api.runs(id), enabled, ...forever })
-export const useRun = (runId: string) => useQuery({ queryKey: keys.run(runId), queryFn: () => api.run(runId), ...forever })
+export const useRuns = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: keys.runs(id),
+    queryFn: () => api.runs(id),
+    enabled,
+    refetchInterval: (query) => ((query.state.data?.value ?? []).some((run) => run.open) ? 1000 : false),
+    ...forever,
+  })
+export const useRun = (runId: string) =>
+  useQuery({
+    queryKey: keys.run(runId),
+    queryFn: () => api.run(runId),
+    refetchInterval: (query) => (query.state.data?.value.open ? 1000 : false),
+    ...forever,
+  })
 export const useSources = () =>
   useQuery({ queryKey: keys.sources, queryFn: api.sources, ...forever, refetchOnWindowFocus: 'always' })
 export const useInstalls = () => useQuery({ queryKey: keys.installs, queryFn: api.installs, ...forever })
@@ -141,6 +161,78 @@ export const useCredentials = (enabled = true) =>
 export const useAccountEntry = () =>
   useQuery({ queryKey: keys.accountEntry, queryFn: api.accountEntry, ...forever, refetchOnWindowFocus: 'always' })
 export const useServer = () => useQuery({ queryKey: keys.server, queryFn: api.server, ...forever })
+export const useBrand = () => useQuery({ queryKey: keys.brand, queryFn: api.brand, ...forever })
+
+/** The writes of the brand, each re-reading the brand the page draws. */
+export function useBrandWrite() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (send: () => Promise<Brand>) => send(),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.brand }),
+  })
+}
+export const useReports = () => useQuery({ queryKey: keys.reports, queryFn: () => api.reports(), ...forever })
+export const useDeletedReports = () => useQuery({ queryKey: keys.deletedReports, queryFn: () => api.reports(true), ...forever })
+export const useReport = (id: string) => useQuery({ queryKey: keys.report(id), queryFn: () => api.report(id), ...forever })
+export const useReportVersion = (id: string, seq: number) =>
+  useQuery({ queryKey: keys.reportVersion(id, seq), queryFn: () => api.report(id, seq), ...forever })
+
+export function useCreateReport() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { actor: string | null; title: string; description: string }) => api.createReport(body),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.reports }),
+  })
+}
+
+/**
+ * Reads a report and the listing again, whether the write landed or was refused, so a
+ * write made against a report another writer moved on shows the conflict beside the report as it
+ * stands now.
+ */
+export function rereadReport(client: QueryClient, id: string | null): void {
+  if (id !== null) {
+    void client.invalidateQueries({ queryKey: keys.report(id) })
+  }
+  void client.invalidateQueries({ queryKey: keys.reports })
+}
+
+/** The id of the toast that offers to undo a remove of one report. */
+export function undoToastId(reportId: string): string {
+  return 'undo-report-' + reportId
+}
+
+/** Takes away the *Undo* a remove offered for a report, once a later write on it lands. */
+export function withdrawUndo(reportId: string): void {
+  const offer = clearUndoOffer(reportId)
+  if (offer !== null) toast.dismiss(offer.toastId)
+}
+
+/** The writes of one report, each re-reading the report and the listing after it. */
+export function useReportWrite<T = unknown>(id: string | null) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (send: () => Promise<T>) => send(),
+    onSuccess: () => {
+      if (id !== null) withdrawUndo(id)
+      rereadReport(client, id)
+    },
+    onError: () => rereadReport(client, id),
+  })
+}
+
+/** The restore of one report's version, which writes the version as the next one and re-reads it. */
+export function useRestoreReport() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: NamedWrite & { base: number; seq?: number } }) => api.restoreReport(id, body),
+    onSuccess: (_written, { id }) => {
+      withdrawUndo(id)
+      rereadReport(client, id)
+    },
+    onError: (_error, { id }) => rereadReport(client, id),
+  })
+}
 
 function sameDrawing(previous: { queryKey: readonly unknown[] } | undefined, id: string, variant: string | null): boolean {
   const [kind, held, heldVariant] = previous?.queryKey ?? []
@@ -193,7 +285,7 @@ export function usePostRequest(id: string) {
 export function useReturnPackage(id: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ file, actor, atEntry }: { file: File; actor: string; atEntry: string }) => api.returnPackage(id, file, actor, atEntry),
+    mutationFn: ({ file, actor, atEntry }: { file: File; actor: string | null; atEntry: string }) => api.returnPackage(id, file, actor, atEntry),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.system(id) })
       void client.invalidateQueries({ queryKey: keys.log(id) })
@@ -204,7 +296,7 @@ export function useReturnPackage(id: string) {
 export function useReturnTables(id: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ file, actor }: { file: File; actor: string }) => api.returnTables(id, file, actor),
+    mutationFn: ({ file, actor }: { file: File; actor: string | null }) => api.returnTables(id, file, actor),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.system(id) })
       void client.invalidateQueries({ queryKey: keys.log(id) })

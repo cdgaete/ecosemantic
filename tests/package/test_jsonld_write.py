@@ -8,6 +8,8 @@ from pathlib import Path
 import olca_schema as o
 import pytest
 
+from ecosemantic.conformance.dict_resolver import DictResolver
+from ecosemantic.conformance.systems import COTTON, ELEC_CH
 from ecosemantic.errors import NotFound, NotSupported
 from ecosemantic.model import units
 from ecosemantic.model.entities import Exchange, Process, ProductSystem, Uncertainty
@@ -27,11 +29,9 @@ from ecosemantic.package.jsonld import (
     strip_prefix,
     write_jsonld,
 )
-from ecosemantic.package.olca import Bounds, WrittenLognormal
 from ecosemantic.package.sidecar import supplier_key
+from ecosemantic.ports.records import Bounds, WrittenLognormal
 from ecosemantic.ports.resolver import FlowInfo
-from tests.conftest import COTTON, ELEC_CH
-from tests.dict_resolver import DictResolver
 
 
 def bounded(product_system: ProductSystem) -> ProductSystem:

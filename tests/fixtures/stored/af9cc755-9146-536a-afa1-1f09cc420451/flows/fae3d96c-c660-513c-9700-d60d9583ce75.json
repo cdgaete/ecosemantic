@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "fae3d96c-c660-513c-9700-d60d9583ce75",
+  "category": "ecoinvent-3.11-cutoff/products",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "f6811440-ee37-11de-8a39-0800200c9a66",
+        "name": "Energy"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T20:41:13.808808+00:00",
+  "name": "medium-voltage electricity",
+  "version": "01.00.000"
+}

@@ -24,5 +24,15 @@ export function GraphPage({ view }: { view: SystemView }) {
   const band = useBand(view.id, view.version === null)
   const split = band?.split
   const owns = useMemo(() => ownParts(split), [split])
-  return <ModelGraph system={view.system} latest={marked} outlines={outlines} owns={view.version === null ? owns : undefined} split={view.version === null ? split : undefined} calculate={calculate} />
+  return (
+    <ModelGraph
+      system={view.system}
+      latest={marked}
+      outlines={outlines}
+      owns={view.version === null ? owns : undefined}
+      split={view.version === null ? split : undefined}
+      band={view.version === null ? band : null}
+      calculate={calculate}
+    />
+  )
 }

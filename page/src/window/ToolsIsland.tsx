@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { useUi } from '@/store/ui'
 import { useClearance } from './clearance'
 import { Slot } from './slots'
-import { clearNow, dockedBox, settled, useToolsPlace } from './tools'
+import { clearNow, dockedBox, settled, settledDocked, useToolsPlace } from './tools'
 
 /** The island of the canvas tools: docked at the top centre, beside the name island, or drawn where a person dropped it over the graph. */
 export function ToolsIsland() {
@@ -17,7 +17,15 @@ export function ToolsIsland() {
   useLayoutEffect(() => {
     const drawn = island.current
     if (drawn === null) return
-    setHeld(kept === null ? null : settled(dockedBox(drawn), kept, clearNow()))
+    const place = () => {
+      const docked = dockedBox(drawn)
+      const wanted = kept === null ? null : settled(docked, kept, clearNow())
+      setHeld(wanted ?? settledDocked(docked))
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(drawn)
+    return () => observer.disconnect()
   }, [kept, clearance, setHeld])
   return (
     <div

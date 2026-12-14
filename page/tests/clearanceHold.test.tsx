@@ -30,6 +30,18 @@ describe('a frame whose islands leave', () => {
     expect(right()).toBe(12)
   })
 
+  it('keeps the boxes it measured beside the clearance', () => {
+    const view = render(<Frame island held={false} />)
+    const [island] = useClearance.getState().measured
+    expect(island.side).toBe('right')
+    expect(island.box.left).toBe(700)
+    expect(island.box.top).toBe(0)
+    expect(island.box.right).toBe(1000)
+    expect(island.box.bottom).toBe(800)
+    view.rerender(<Frame island={false} held={false} />)
+    expect(useClearance.getState().measured).toEqual([])
+  })
+
   it('keeps the clearance it had while it is held', () => {
     const view = render(<Frame island held={false} />)
     expect(right()).toBe(312)

@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -23,6 +24,7 @@ from ecosemantic.engine.solver import DEFAULT_SOLVER, SolverName, require_solver
 from ecosemantic.errors import NotFound, Unavailable
 from ecosemantic.files import read_bytes, replace
 from ecosemantic.model.refs import Database, slug
+from ecosemantic.ports.inventory import no_database
 
 T = TypeVar("T")
 FORMAT = 6
@@ -134,11 +136,19 @@ def _wrong_format(name: str, format_: object) -> Unavailable:
 class NativeStore:
     """Every database installed under one data directory, its registry read when the store is
     built and again when the store lists the databases or is asked for a name it does not hold;
-    every port call, catalog query and solve runs on the store's one worker thread."""
+    every port call, catalog query and solve runs on the store's one worker thread. A read-only
+    store reads its registry once, when it is built, and serves that build for its life."""
 
-    def __init__(self, directory: Path, solver: SolverName = DEFAULT_SOLVER) -> None:
+    def __init__(
+        self,
+        directory: Path,
+        solver: SolverName = DEFAULT_SOLVER,
+        *,
+        read_only: bool = False,
+    ) -> None:
         self.directory = directory
         self.solver: SolverName = require_solver(solver)
+        self.read_only = read_only
         self._entries: dict[str, Entry] = {}
         self._builds: dict[str, str] = {}
         self._catalogs: dict[str, duckdb.DuckDBPyConnection] = {}
@@ -148,10 +158,15 @@ class NativeStore:
         self._read()
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="native")
 
+    def _reread(self) -> None:
+        """Read the registry again, which a read-only store reads once, when it is built."""
+        if not self.read_only:
+            self._read()
+
     def _read(self) -> None:
         """Read the build every database's pointer names, close what a database whose build is
         gone or changed leaves loaded, and remove the builds nothing points at while no install
-        writes them."""
+        writes them. A read-only store removes nothing."""
         entries: dict[str, Entry] = {}
         builds: dict[str, str] = {}
         databases = self.directory / DATABASES_DIR
@@ -186,6 +201,8 @@ class NativeStore:
                 self._drop(name)
         self._entries = entries
         self._builds = builds
+        if self.read_only:
+            return
         for path in pending:
             remove_unnamed_builds_if_idle(path)
 
@@ -221,7 +238,7 @@ class NativeStore:
         return self._on_worker(self._listed)
 
     def _listed(self) -> list[Database]:
-        self._read()
+        self._reread()
         return [self._entries[name].database for name in sorted(self._entries)]
 
     def registered(self, name: str) -> Entry:
@@ -233,7 +250,7 @@ class NativeStore:
         return held
 
     def _entry(self, name: str) -> Entry:
-        self._read()
+        self._reread()
         held = self._entries.get(name)
         if held is None:
             raise self._missing(name)
@@ -243,7 +260,7 @@ class NativeStore:
         owner = self._owner(name)
         if owner is not None:
             return NotFound(f"{name!r} holds the elementary flows of {owner!r}; name {owner!r}")
-        return NotFound(f"no database {name!r}; this store serves {sorted(self._entries)}")
+        return no_database(name, list(self._entries))
 
     def elementary_flows_of(self, name: str) -> str:
         """The elementary flows database a served database names."""
@@ -256,7 +273,7 @@ class NativeStore:
         return name
 
     def _technosphere(self, name: str) -> str:
-        self._read()
+        self._reread()
         if name in self._entries:
             return name
         owner = self._owner(name)
@@ -272,7 +289,7 @@ class NativeStore:
         return owner
 
     def _flows_owner(self, name: str) -> str:
-        self._read()
+        self._reread()
         owner = self._owner(name)
         if owner is None:
             raise NotFound(f"no database uses the elementary flows {name!r}")
@@ -300,7 +317,10 @@ class NativeStore:
     def _reload_if_pointer_moved(self, name: str) -> None:
         """Re-read the registry when the build the pointer names is not the one this store
         loaded, so a catalog or background opens the build the pointer names; NotFound when the
-        database is gone."""
+        database is gone. A read-only store opens the build it read, whatever the pointer names
+        now."""
+        if self.read_only:
+            return
         if served_build(self.directory / DATABASES_DIR / slug(name, "-")) == self._builds[name]:
             return
         self._read()
@@ -346,6 +366,10 @@ class NativeStore:
         """Run fn on the worker thread for a served database."""
         self.registered(name)
         return await asyncio.get_running_loop().run_in_executor(self._executor, self._entered, fn)
+
+    def thread_time(self) -> float:
+        """The processor seconds the store's worker thread has used."""
+        return self._on_worker(time.thread_time)
 
     def close(self) -> None:
         """Close every catalog, background and calculation and stop the worker thread."""

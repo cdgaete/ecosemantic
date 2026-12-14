@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from ecosemantic.errors import NotFound
+from ecosemantic.ports.activity import no_call
 from ecosemantic.ports.types import AgentSummary, Call, CallDraft, agents_of, selected
 
 
@@ -32,7 +32,7 @@ class MemoryActivity:
         for call in self._calls:
             if call.id == call_id:
                 return call
-        raise NotFound(f"no call {call_id}")
+        raise no_call(call_id)
 
     async def list_agents(self) -> list[AgentSummary]:
         return agents_of(self._calls)

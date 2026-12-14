@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Comparison</title>
+<style>
+  :root { color-scheme: light dark; font: 13px var(--font-sans, system-ui, sans-serif); background: var(--color-background-primary, Canvas); color: var(--color-text-primary, CanvasText); }
+  body { margin: 0; padding: 12px; }
+  h1 { font-size: 14px; margin: 0 0 8px; }
+  #status { font-size: 12px; margin: 0 0 8px; color: var(--color-text-secondary, #6b7280); }
+  h2 { font-size: 13px; margin: 12px 0 6px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: minmax(140px, 1fr) 3fr auto; gap: 8px; align-items: center; margin: 3px 0; }
+  .bar { height: 12px; background: #2f7f77; border-radius: 2px; }
+  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .num, .missing { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--color-text-secondary, #4b5563); }
+  .unread { margin: 10px 0 0; padding-left: 16px; font-size: 12px; }
+  a { color: inherit; }
+  footer { margin-top: 10px; font-size: 12px; color: var(--color-text-secondary, #6b7280); }
+  .pin { display: grid; gap: 4px; margin-top: 6px; }
+  .pin input, .pin select, .pin button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--color-border-primary, rgba(128,128,128,.45)); border-radius: 4px; padding: 2px 4px; }
+</style>
+</head>
+<body>
+<h1 id="title">Comparison</h1>
+<p id="status" hidden></p>
+<div id="view"></div>
+<footer id="footer"></footer>
+<script>
+/* common */
+  function section(table, column, index) {
+    const cells = table.rows.map((row) => ({ label: row.label, value: row.cells[index] }));
+    const top = Math.max(...cells.map((one) => (one.value === null ? 0 : Math.abs(one.value))), 1e-300);
+    const unit = column.unit === null ? "" : ` (${esc(column.unit)})`;
+    const rows = cells.map((one) => one.value === null
+      ? `<div class="row"><span class="name">${esc(one.label)}</span><span class="missing">no figure</span></div>`
+      : `<div class="row"><span class="name" title="${esc(one.label)}">${esc(one.label)}</span>` +
+        `<div class="bar" style="width:${(100 * Math.abs(one.value) / top).toFixed(1)}%"></div>` +
+        `<span class="num">${fmt(one.value)}</span></div>`).join("");
+    return `<section><h2 title="${esc(column.label)}">${esc(column.short_label)}${unit}</h2>${rows}</section>`;
+  }
+  function unread(sources) {
+    const down = sources.filter((source) => source.state !== "ok");
+    if (!down.length) return "";
+    const listed = down.map((source) => `<li>${esc(source.alias)} is ${esc(source.state)}` +
+      (source.reason === null ? "" : `: ${esc(source.reason)}`) + `</li>`).join("");
+    return `<ul class="unread">${listed}</ul>`;
+  }
+  function render(content) {
+    const value = content.value;
+    const table = value.table;
+    document.getElementById("title").innerHTML = esc(`Comparison of ${table.rows.length} sources`);
+    document.getElementById("view").innerHTML =
+      table.columns.map((column, index) => section(table, column, index)).join("") + unread(value.sources);
+    const footer = document.getElementById("footer");
+    footer.innerHTML = content.view_url ? `<a href="#" id="open">Open the product system in the browser</a>` : "";
+    if (content.view_url) document.getElementById("open").onclick = (e) => { e.preventDefault(); openLink(content.view_url); };
+    pin(footer, content, (alias, sourcesByAlias) => ({ kind: "comparison_matrix", aliases: Object.values(sourcesByAlias), method_ids: value.table.columns.map((column) => column.key) }));
+    context(`the comparison of ${table.rows.length} sources over ${table.columns.length} methods is open in the chat`);
+  }
+</script>
+</body>
+</html>

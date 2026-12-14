@@ -43,6 +43,7 @@
   --role-parameter: 163 117 0;
   --role-result: 200 86 18;
   --role-simulation: 200 86 18;
+  --role-report: 200 86 18;
   --role-database: 95 111 134;
   --role-folder: 95 111 134;
   --role-log: 95 111 134;
@@ -103,6 +104,7 @@
   --role-parameter: 251 187 29;
   --role-result: 255 140 66;
   --role-simulation: 255 140 66;
+  --role-report: 255 140 66;
   --role-database: 148 163 184;
   --role-folder: 148 163 184;
   --role-log: 148 163 184;
@@ -161,6 +163,7 @@
   --color-role-parameter: rgb(var(--role-parameter));
   --color-role-result: rgb(var(--role-result));
   --color-role-simulation: rgb(var(--role-simulation));
+  --color-role-report: rgb(var(--role-report));
   --color-role-database: rgb(var(--role-database));
   --color-role-folder: rgb(var(--role-folder));
   --color-role-log: rgb(var(--role-log));
@@ -212,4 +215,4 @@
 .react-flow__edge-flow .react-flow__edge-path { stroke-width: 1.5px; }
 .react-flow__edge.hot .react-flow__edge-path { stroke: rgb(var(--highlight)); stroke-width: 3px; }
 
-@source inline("text-role-{system,process,product,elementary,parameter,result,database,folder,log,request}");
+@source inline("text-role-{system,process,product,elementary,parameter,result,simulation,report,database,folder,log,request}");

@@ -33,6 +33,7 @@
         "hash": "a15e917754d84a373d3576e6cd5da2c1559930e73f87bdaf236049959c1d47a8",
         "id": "9636d8de-03e7-51d5-9f1a-02ca5de97e82",
         "name": "unfinished",
+        "protected": false,
         "view_url": null
       },
       "unvalidated": null,
@@ -132,6 +133,7 @@
         "hash": "f91e47f3ae08c28e8c522a058e430636b15174362a6981b055c38026a107c05d",
         "id": "b7f31920-33c5-4e54-bfa5-c05a2479dc66",
         "name": "bottle",
+        "protected": false,
         "view_url": null
       },
       "unvalidated": null,
@@ -248,6 +250,7 @@
         "hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
         "id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
         "name": "widget",
+        "protected": false,
         "view_url": null
       },
       "unvalidated": null,

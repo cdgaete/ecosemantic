@@ -8,6 +8,7 @@ import pytest
 from ecosemantic.compute.draws import ParameterDraws
 from ecosemantic.compute.edits import patch_product_system, set_parameter_space
 from ecosemantic.compute.overrides import apply_case, apply_scenario, apply_variant, case_pin
+from ecosemantic.conformance.systems import ORGANIC
 from ecosemantic.errors import Invalid, NotFound, StaleScenario
 from ecosemantic.model.canonical import base_pin, content_hash, stale
 from ecosemantic.model.entities import (
@@ -21,7 +22,6 @@ from ecosemantic.model.entities import (
 )
 from ecosemantic.model.refs import BackgroundRef, ForegroundRef
 from ecosemantic.model.validation import validate
-from tests.conftest import ORGANIC
 
 
 def test_case_sets_parameters_and_materialises(product_system: ProductSystem) -> None:

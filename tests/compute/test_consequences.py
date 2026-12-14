@@ -4,6 +4,7 @@ import uuid
 
 from ecosemantic.compute.consequences import consequences
 from ecosemantic.compute.links import link_pin, pins
+from ecosemantic.conformance.systems import DATABASE
 from ecosemantic.model.canonical import base_pin, content_hash
 from ecosemantic.model.entities import (
     Exchange,
@@ -15,7 +16,6 @@ from ecosemantic.model.entities import (
 )
 from ecosemantic.model.refs import BackgroundRef, SystemRef
 from ecosemantic.model.validation import Pin, validate
-from tests.conftest import DATABASE
 
 
 def _linking(target: ProductSystem, name: str) -> ProductSystem:

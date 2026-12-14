@@ -1,0 +1,67 @@
+{
+  "@type": "Process",
+  "@id": "a09cd23a-3846-51cf-99ae-ec74283af1e1",
+  "category": "ecosemantic/cotton_tshirt",
+  "exchanges": [
+    {
+      "amount": 1.0,
+      "flow": {
+        "@type": "Flow",
+        "@id": "8024da05-c469-5b57-8250-6f8af0f6e9ca",
+        "flowType": "PRODUCT_FLOW",
+        "name": "organic cotton yarn"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "internalId": 1,
+      "isInput": false,
+      "isQuantitativeReference": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+        "name": "kg"
+      }
+    },
+    {
+      "amount": 1.05,
+      "defaultProvider": {
+        "@type": "Process",
+        "@id": "26987e4f-46e0-34ef-a440-66d16d863133",
+        "location": "GLO",
+        "name": "organic cotton fibre supply",
+        "processType": "UNIT_PROCESS"
+      },
+      "flow": {
+        "@type": "Flow",
+        "@id": "afcf15ae-7b2a-5cdc-87de-6ecd1ae7fb0c",
+        "flowType": "PRODUCT_FLOW",
+        "name": "organic cotton fibre"
+      },
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "internalId": 2,
+      "isInput": true,
+      "unit": {
+        "@type": "Unit",
+        "@id": "20aadc24-a391-41cf-b340-3e4529f44bde",
+        "name": "kg"
+      }
+    }
+  ],
+  "lastChange": "2026-12-09T20:41:13.809333+00:00",
+  "lastInternalId": 2,
+  "location": {
+    "@type": "Location",
+    "@id": "56bca136-90bb-3a77-9abb-7ce558af711e",
+    "name": "GLO"
+  },
+  "name": "organic cotton yarn",
+  "processType": "UNIT_PROCESS",
+  "version": "01.00.000"
+}

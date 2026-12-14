@@ -74,7 +74,11 @@ it('says when an agent was last active once its trail goes quiet', async () => {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('a1 · last active 1 h ago')).toBeInTheDocument()
+  const heading = await screen.findByText('client a1 · last active 1 h ago')
+  expect(heading).toHaveAttribute(
+    'title',
+    `Calls grouped by client a1, split after 30 minutes of inactivity · ${hourAgo}`,
+  )
   expect(screen.queryByText(/work in progress/)).toBeNull()
 })
 

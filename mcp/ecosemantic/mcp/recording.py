@@ -22,6 +22,7 @@ from ecosemantic.mcp.context import Callers
 from ecosemantic.mcp.effects import effect_of
 from ecosemantic.mcp.envelopes import envelope_of, tool_error
 from ecosemantic.mcp.host import refuse_remote_path
+from ecosemantic.mcp.reach import reach
 from ecosemantic.model.refs import slug
 from ecosemantic.model.summary import Summarising
 from ecosemantic.ports.storage import StoragePort
@@ -30,6 +31,9 @@ from ecosemantic.ports.types import CallDraft, Effect, LogEntry, checked_agent
 VIEW = "view"
 AGENT_PARAMETER = "agent"
 STARTED = "ecosemantic/started"
+BRIDGE_CLIENT_HEADER = "x-ecosemantic-client"
+"""The header the bridge sets on a request it forwards, naming the client its OAuth grant
+carries."""
 
 
 @runtime_checkable
@@ -47,13 +51,21 @@ def client_name(context: MiddlewareContext[CallToolRequestParams]) -> str | None
     return None if introduced is None else introduced.client_info.name
 
 
-def agent_named(on_url: str | None, configured: str | None, client: str) -> str:
+def agent_named(
+    on_url: str | None,
+    configured: str | None,
+    client: str,
+    bridged_client: str | None = None,
+) -> str:
     """The calling agent's name: the one on the URL it calls, else the one the server was given,
-    else its client's name as a slug. An agent is never named as the page."""
+    else the name the bridge's grant carries for the chat, else its client's name as a slug. An
+    agent is never named as the page."""
     if on_url is not None:
         name = on_url
     elif configured is not None:
         name = configured
+    elif bridged_client is not None and bridged_client.strip() != "":
+        name = slug(bridged_client, "-")
     else:
         name = slug(client, "-")
     if name == VIEW:
@@ -110,10 +122,16 @@ class Recorder(Middleware):
             raise tool_error(refused) from refused
         request = served.request_context.request if served.request_context else None
         on_url = request.query_params.get(AGENT_PARAMETER) if request is not None else None
+        scope = request_scope()
+        bridged_client = (
+            request.headers.get(BRIDGE_CLIENT_HEADER)
+            if request is not None and scope is not None and reach(scope) == "bridge"
+            else None
+        )
         meta = served.request_context.meta if served.request_context else None
         started = isinstance(meta, dict) and meta.get(STARTED) is True
         try:
-            agent = agent_named(on_url, caller.agent, client)
+            agent = agent_named(on_url, caller.agent, client, bridged_client)
         except Invalid as refused:
             raise tool_error(refused) from refused
         arguments = dict(context.message.arguments or {})

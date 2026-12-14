@@ -5,13 +5,13 @@ import uuid
 import numpy as np
 import pytest
 
+from ecosemantic.conformance.data import CODES, FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system, split_system
 from ecosemantic.engine.calculation import Calculation
 from ecosemantic.errors import Invalid, NotFound
 from ecosemantic.model.entities import Exchange, Process, ProductSystem
 from ecosemantic.model.refs import BackgroundRef, DemandItem, ElementaryFlowRef, ForegroundRef
-from tests.conftest import fixture_system, split_system
 from tests.engine.conftest import SMALL, small
-from tests.fixture_data import CODES, FIXTURE_DB
 
 
 def host() -> ProductSystem:

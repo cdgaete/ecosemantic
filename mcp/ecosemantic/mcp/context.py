@@ -16,13 +16,16 @@ from pathlib import Path
 from typing import Literal, Protocol
 from urllib.parse import urlencode
 
+from ecosemantic.errors import Invalid
 from ecosemantic.events import EventBus, following
 from ecosemantic.mcp.calls import current
 from ecosemantic.model.entities import Actor, ActorKind, Person
 from ecosemantic.ports.activity import ActivityPort
+from ecosemantic.ports.brand import BrandPort
 from ecosemantic.ports.calculation import CalculationPort
 from ecosemantic.ports.install import InstallLauncher, InstallPort
 from ecosemantic.ports.inventory import InventoryPort
+from ecosemantic.ports.reports import ReportPort
 from ecosemantic.ports.resolver import Resolver
 from ecosemantic.ports.run import RunLauncher, RunPort
 from ecosemantic.ports.search import SearchPort
@@ -45,12 +48,14 @@ def _person_actor(person: Person) -> Actor:
 
 @dataclass(frozen=True)
 class AccountStart:
-    """How the engine was started, the loopback address of the accounts screen it serves, and the
-    bridge page's address when it is bridged."""
+    """How the engine was started, the loopback address of the accounts screen it serves, the
+    bridge page's address when it is bridged, and the account page's address a bridge or a platform
+    serves, which the page links to while someone is signed in."""
 
     start: Start = "headless"
     screen: str | None = None
     page: str | None = None
+    account: str | None = None
 
 
 class Callers(Protocol):
@@ -86,6 +91,8 @@ class ServerContext:
     launcher: RunLauncher
     installs: InstallPort
     installer: InstallLauncher
+    reports: ReportPort
+    brand: BrandPort
     systems_dir: Path
     data_dir: Path
     uploads_dir: Path
@@ -100,9 +107,10 @@ class ServerContext:
     agent: str | None = None
     person: Person | None = None
 
-    def lock(self, product_system_id: uuid.UUID) -> asyncio.Lock:
-        """The lock a write on one product system holds from its read to its write."""
-        return self.locks.setdefault(product_system_id, asyncio.Lock())
+    def lock(self, record_id: uuid.UUID) -> asyncio.Lock:
+        """The lock a write on one product system or one report holds from its read to its
+        write."""
+        return self.locks.setdefault(record_id, asyncio.Lock())
 
     async def caller(self, scope: Mapping[str, object] | None) -> ServerContext:
         """This context, which is the one a server given it answers every request with."""
@@ -113,10 +121,15 @@ class ServerContext:
         and the watchers, with a client of its own."""
         return replace(self, person=person, client={})
 
-    def serving(self) -> AbstractAsyncContextManager[None]:
+    def serving(
+        self, ended: Callable[[BaseException | None], None] | None = None
+    ) -> AbstractAsyncContextManager[None]:
         """Publish what other processes write to this context's store, for as long as the caller
-        serves it."""
-        return following(self.storage, self.runs, self.installs, self.events)
+        serves it. `ended`, when given, is called once when a pump ends while the store is
+        served, with the pump's error or None for a stream that ended."""
+        return following(
+            self.storage, self.runs, self.installs, self.events, reports=self.reports, ended=ended
+        )
 
     def acting(self) -> Actor:
         """Who a write is made by: without a person, the agent of the call in progress or else the
@@ -142,9 +155,11 @@ class ServerContext:
 
     def posted_by(self, stated: str) -> Actor:
         """Who a route's write is made by: the person this context names, or, when it names none,
-        the person the form states."""
+        the person the form states, which a form on a local engine always names."""
         if self.person is not None:
             return _person_actor(self.person)
+        if not stated.strip():
+            raise Invalid("a write on a local engine names the person who posts it")
         return Actor(kind="person", name=stated)
 
     def page_link(
@@ -159,12 +174,12 @@ class ServerContext:
             return None
         return page_under(self.view_url, f"/systems/{product_system_id}{path}", params)
 
-    def page_at(self, path: str) -> str | None:
-        """A page at the path given, keeping the token the announced URL carries; None where no
-        view is served."""
+    def page_at(self, path: str, params: Sequence[tuple[str, str]] = ()) -> str | None:
+        """A page at the path given with the query parameters given, keeping the token the
+        announced URL carries; None where no view is served."""
         if self.view_url is None:
             return None
-        return page_under(self.view_url, path)
+        return page_under(self.view_url, path, params)
 
     def deep_link(self, product_system_id: uuid.UUID) -> str | None:
         """The page of one product system, keeping the token the announced URL carries."""

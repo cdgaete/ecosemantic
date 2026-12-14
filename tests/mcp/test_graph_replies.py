@@ -10,6 +10,8 @@ from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import ToolError
 from mcp.types import Implementation, TextContent
 
+from ecosemantic.conformance.data import GWP
+from ecosemantic.conformance.systems import uid
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.envelopes import Answer
 from ecosemantic.mcp.graph import Arrangement, LayoutRead
@@ -19,8 +21,6 @@ from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import ProductSystem, method_id
 from ecosemantic.ports.types import Layout, Spot, page_start
 from ecosemantic.troubles import WEIGHTS
-from tests.conftest import uid
-from tests.fixture_data import GWP
 from tests.layout_fixtures import (
     LONG_VIEW_URL,
     REPLY_BYTES,

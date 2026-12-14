@@ -12,6 +12,34 @@ export function variantsOf(call: Call): string[] {
   return Array.isArray(variants) ? variants.filter((v): v is string => typeof v === 'string') : []
 }
 
+function sameScope(first: Call, other: Call): boolean {
+  return (
+    first.arguments.method_id === other.arguments.method_id &&
+    first.arguments.impact_method === other.arguments.impact_method &&
+    JSON.stringify(first.arguments.demand ?? null) === JSON.stringify(other.arguments.demand ?? null)
+  )
+}
+
+/** Variants of `chosen` together with every variant still held in `system` that an earlier
+ * successful calculation scored under the same method and demand, so a narrow check does not clear
+ * the cases already scored on the model. */
+export function mergedVariants(calls: Call[], chosen: Call, system: ProductSystem): string[] {
+  const names: string[] = []
+  const seen = new Set<string>()
+  const push = (name: string) => {
+    if (!seen.has(name)) {
+      seen.add(name)
+      names.push(name)
+    }
+  }
+  variantsOf(chosen).forEach(push)
+  for (const call of calls) {
+    if (call.id === chosen.id || call.outcome !== 'ok' || !sameScope(chosen, call)) continue
+    for (const name of variantsOf(call)) if (heldVariant(system, name) !== null) push(name)
+  }
+  return names
+}
+
 export function paramsOfCall(call: Call): ResultParams {
   const { method_id, impact_method, demand } = call.arguments
   return {

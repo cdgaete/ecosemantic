@@ -65,7 +65,9 @@ class ImpactResult(BaseModel):
     and scores its emissions as credits. `methods` lists every method scored once, in the order
     `scores`, each variant's `scores` and each Monte Carlo category follow, and a score names its
     method by `method_id`. `totals` holds one total per weighting set of the family the methods
-    belong to, each resting on the method's value choices."""
+    belong to, each resting on the method's value choices. `product_system_id` and `at_hash`
+    name the stored system the score was read from and the hash it was calculated at, both None
+    for a system no store holds."""
 
     product_system: str
     database: Database
@@ -79,6 +81,8 @@ class ImpactResult(BaseModel):
     treatments_run_backwards: list[str] = Field(default_factory=list)
     variants: list[VariantScores] = Field(default_factory=list)
     uncertainty: MonteCarloResult | None = None
+    product_system_id: uuid.UUID | None = None
+    at_hash: str | None = None
 
     def summarise(self) -> Summary:
         """The base scores, one per method, and the demand they were scored for."""
@@ -116,7 +120,9 @@ class ContributionResult(BaseModel):
     sending a positive amount to a treatment, which runs it backwards. `cut` is what a flat list
     leaves out, under its cut-off and past its length, and a tree holds its own `truncated`
     beside none. `method` is the method of `total`, which names it by `method_id`, and `variant`
-    is the case or the scenario it decomposed, none for the base."""
+    is the case or the scenario it decomposed, none for the base. `product_system_id` and
+    `at_hash` name the stored system the decomposition was read from and the hash it was
+    calculated at, both None for a system no store holds."""
 
     database: Database
     by: Decomposition
@@ -132,6 +138,8 @@ class ContributionResult(BaseModel):
     stages: list[StagePart] | None = None
     cut: Cut | None = None
     variant: str | None = None
+    product_system_id: uuid.UUID | None = None
+    at_hash: str | None = None
 
     def summarise(self) -> Summary:
         """The total the decomposition divides."""

@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderAt } from './render'
 import { App, Screens } from '@/App'
 import { api } from '@/api/client'
-import type { SystemRead } from '@/api/types'
+import type { Answer, ListedReport, SystemRead } from '@/api/types'
 import { paths } from '@/lib/paths'
 import { useUi } from '@/store/ui'
 import { shortHash } from '@/lib/format'
@@ -18,6 +18,7 @@ import log from './fixtures/log.json'
 import requests from './fixtures/requests.json'
 import elementaryFlow from './fixtures/elementary_flow.json'
 import agents from './fixtures/agents.json'
+import reports from './fixtures/reports.json'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -34,12 +35,14 @@ vi.mock('@/api/client', async (importOriginal) => {
       elementaryFlow: vi.fn(async () => elementaryFlow),
       agents: vi.fn(async () => agents),
       runs: vi.fn(async () => runs),
+      reports: vi.fn(async () => reports),
     },
   }
 })
 
 const base = `/systems/${system.value.id}`
 const nothing = (): void => undefined
+const listedReports = reports as unknown as Answer<ListedReport[]>
 
 describe('palette', () => {
   beforeEach(() => {
@@ -52,7 +55,7 @@ describe('palette', () => {
   })
 
   it('lists every menu item that can run by the path to it, and none that is disabled', () => {
-    const all = menus({ systemId: null, resultOpen: false, openRequests: 0, theme: 'dark', inspector: 'open', inspectorShown: true, openInspector: nothing, closeInspector: nothing, toggleWidened: nothing, openNavigation: nothing, importFile: nothing, downloadResult: nothing, setTheme: nothing, newRequest: nothing, reorganise: nothing, resetLayout: nothing })
+    const all = menus({ systemId: null, resultOpen: false, openRequests: 0, theme: 'dark', inspector: 'open', inspectorShown: true, openInspector: nothing, closeInspector: nothing, toggleWidened: nothing, openNavigation: nothing, importFile: nothing, downloadResult: nothing, pinResult: nothing, setTheme: nothing, newRequest: nothing, reorganise: nothing, resetLayout: nothing })
     const labels = leaves(all).map((item) => item.label)
     expect(labels).toContain('View › Theme › Light')
     expect(labels).toContain('View › Theme › ✓ Dark')
@@ -145,5 +148,16 @@ describe('palette', () => {
     expect(await screen.findByRole('option', { name: /Fundición/ })).toBeInTheDocument()
     fireEvent.change(box, { target: { value: 'smelter' } })
     expect(await screen.findByRole('option', { name: /Fundición/ })).toHaveTextContent('smelter')
+  })
+
+  it('finds a report by a word of its title and goes to it', async () => {
+    const go = vi.fn()
+    const held = listedReports.value[0]
+    useUi.setState({ paletteOpen: true })
+    renderAt(base, <Palette menus={[]} go={go} />)
+    fireEvent.change(screen.getByPlaceholderText('Go to a process, a database, a page or a command…'), { target: { value: 'study' } })
+    const group = await screen.findByRole('group', { name: 'Reports' })
+    fireEvent.click(within(group).getByRole('option', { name: held.title }))
+    expect(go).toHaveBeenCalledWith(paths.report(held.id))
   })
 })

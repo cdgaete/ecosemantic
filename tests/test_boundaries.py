@@ -24,6 +24,7 @@ ROOTS = (
     "installs/sources.py",
     "installs/supervisor.py",
     "installs/worker.py",
+    "conformance/background.py",
 )
 INSTALL_ROOTS = ("installs/sources.py", "installs/supervisor.py")
 LIBRARIES = ("bw2data", "bw2calc", "bw_processing", "olca_schema")
@@ -47,7 +48,7 @@ LAYERS = (
     ("textmap", "layout", "backends", "databases"),
     ("mcp", "settings", "runs"),
     ("telemetry", "installs", "view", "bridge"),
-    ("local", "serve"),
+    ("local", "serve", "conformance"),
     ("workspace", "cli", "tray"),
     ("console",),
 )
@@ -425,10 +426,11 @@ def test_no_mcp_module_names_the_telemetry_sdk() -> None:
 
 
 TEST_DOUBLES = REPOSITORY / "tests"
+RESOLVER_DOUBLE = REPOSITORY / "app" / "ecosemantic" / "conformance" / "dict_resolver.py"
 
 
 def test_no_test_double_names_a_backend() -> None:
-    doubles = sorted(TEST_DOUBLES.glob("memory_*.py")) + [TEST_DOUBLES / "dict_resolver.py"]
+    doubles = sorted(TEST_DOUBLES.glob("memory_*.py")) + [RESOLVER_DOUBLE]
     offenders = [
         path.name
         for path in doubles

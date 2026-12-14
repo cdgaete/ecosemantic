@@ -14,7 +14,11 @@ export function formatAmount(value: number): string {
 }
 
 export function formatShare(fraction: number | null): string {
-  return fraction === null ? '–' : `${(100 * fraction).toFixed(1)} %`
+  if (fraction === null) return '–'
+  const percent = 100 * fraction
+  if (percent > 0 && percent < 0.1) return '< 0.1 %'
+  if (percent < 0 && percent > -0.1) return '> -0.1 %'
+  return `${percent.toFixed(1)} %`
 }
 
 export function cutNotice(cut: Cut | null): string | null {
@@ -22,13 +26,13 @@ export function cutNotice(cut: Cut | null): string | null {
   const items = (count: number) => (count === 1 ? '1 item' : `${count} items`)
   const cutoff = `the ${formatShare(cut.cutoff)} cut-off`
   const together = (share: number | null) => (share === null ? 'together no share of a total of 0' : `together ${formatShare(share)} of the total`)
-  const said: string[] = []
-  if (cut.below > 0) said.push(`${items(cut.below)} under ${cutoff} ${cut.below === 1 ? 'is' : 'are'} not shown, ${together(cut.share)}.`)
+  const notices: string[] = []
+  if (cut.below > 0) notices.push(`${items(cut.below)} under ${cutoff} ${cut.below === 1 ? 'is' : 'are'} not shown, ${together(cut.share)}.`)
   if (cut.unlisted > 0)
-    said.push(
+    notices.push(
       `${items(cut.unlisted)} that ${cut.unlisted === 1 ? 'reaches' : 'reach'} ${cutoff} ${cut.unlisted === 1 ? 'is' : 'are'} past the end of the list, ${together(cut.unlisted_share)}.`,
     )
-  return said.length === 0 ? null : said.join(' ')
+  return notices.length === 0 ? null : notices.join(' ')
 }
 
 export function shortHash(hash: string | null): string {
@@ -86,4 +90,8 @@ export function formatAgo(instant: string, now: Date = new Date()): string {
   const days = Math.floor(hours / 24)
   if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`
   return instant.slice(0, 10)
+}
+
+export function said(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`
 }

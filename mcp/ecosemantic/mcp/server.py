@@ -26,6 +26,7 @@ from ecosemantic.mcp import (
     modelling,
     panels,
     parameters,
+    reports,
     requests,
     runs,
     systems,
@@ -77,7 +78,8 @@ INSTRUCTIONS = (
     f"{calculation.MAX_ITERATIONS} draws in the call; "
     f"start_monte_carlo runs up to {MAX_DRAWS} outside it. A product system's hash is the content "
     "hash, over its processes, exchanges, parameters, cases, reference process and database "
-    "build; its name, description, scenarios and layout are in no hash, so two empty systems "
+    "build; its name, description, process comments and metadata, scenarios and layout are in "
+    "no hash, so two empty systems "
     "of different names share one. create_scenario pins a what-if to the base hash, the same "
     "projection without the cases and the build, so a case written or deleted moves no "
     "scenario and a scenario's base_hash is never a system's hash; after any later edit, "
@@ -104,6 +106,19 @@ INSTRUCTIONS = (
     "changes no number. A client that can "
     "hand work to a subagent or a separate session arranges it there and brings back only the "
     "score, the troubles left and the page link.\n"
+    "\n"
+    "Report. create_report starts a report; create_report_source pins a product system at its "
+    "current hash under an alias; create_report_group and create_report_block arrange blocks the "
+    "engine fills: no block takes a number. A narrative block cites figures as "
+    "{{score:<alias>:<method_id>}}, {{part:<block>:<row>}}, {{share:<block>:<row>}} or "
+    "{{total:<block>}}, or an operator over two of them, and a number typed in its prose is an "
+    "open point. get_report answers every figure, state and check; rebase_report_sources moves a "
+    "pin once a system changes; check_report answers currency, staleness and gates; "
+    "compare_product_systems scores several systems over several methods; export_report writes "
+    "HTML, XLSX or JSON. Every write keeps a version: get_report's log names them, get_report "
+    "with seq reads one and restore_report brings one back as the next write; delete_report keeps "
+    "a report deleted until restore_report brings it back, and only delete_report with for_good "
+    "removes a deleted report for good.\n"
     "\n"
     "Guides. Three resources hold a short checklist and a worked example each; read one before "
     "the task it names: guide://ecosemantic/building-a-model, "
@@ -177,6 +192,26 @@ ROSTER = [
     "list_installs",
     "get_install",
     "cancel_install",
+    "list_reports",
+    "get_report",
+    "check_report",
+    "compare_product_systems",
+    "create_report",
+    "update_report",
+    "delete_report",
+    "restore_report",
+    "create_report_source",
+    "update_report_source",
+    "delete_report_source",
+    "rebase_report_sources",
+    "create_report_group",
+    "update_report_group",
+    "delete_report_group",
+    "create_report_block",
+    "update_report_block",
+    "move_report_block",
+    "delete_report_block",
+    "export_report",
     "view_link",
 ]
 
@@ -261,6 +296,7 @@ def build_server(
     calculation.register(server)
     runs.register(server)
     installs.register(server)
+    reports.register(server)
     panels.register(server)
     guides.register(server)
     view.register(server)

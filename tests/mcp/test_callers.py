@@ -18,6 +18,8 @@ from mcp.server.auth.provider import AccessToken
 from mcp.types import INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from ecosemantic.conformance.data import FIXTURE_DB, GWP
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.errors import Unavailable
 from ecosemantic.events import Event
 from ecosemantic.local import build_context
@@ -25,7 +27,8 @@ from ecosemantic.mcp import discovery
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.envelopes import bound, envelope_of
 from ecosemantic.mcp.server import ROSTER, build_server
-from ecosemantic.model.entities import Actor, Person, ProductSystem, method_id
+from ecosemantic.model.entities import Actor, Person, ProductSystem, method_id, state_of
+from ecosemantic.ports.reports import NamedGroup, ReportDocument, SourceRef, SourceTableBlock
 from ecosemantic.ports.types import ProductSystemSummary, RequestDraft, RunPatch, trail
 from ecosemantic.view.app import build_view
 from tests.callers import (
@@ -39,8 +42,6 @@ from tests.callers import (
     signed_in,
     store_of,
 )
-from tests.conftest import fixture_system
-from tests.fixture_data import FIXTURE_DB, GWP
 from tests.memory_storage import MemoryStorage
 
 ANA = Person(id="ana", name="Ana")
@@ -322,6 +323,61 @@ async def test_neither_caller_reaches_the_other_s_system(context: ServerContext)
                     await mine.call_tool(tool, arguments)
                 assert kind_of(caught) == "not_found", tool
     assert len(await ben.storage.log(uuid.UUID(ben_id))) == 1
+
+
+async def test_a_report_one_store_holds_is_listed_and_read_by_that_caller_alone(
+    context: ServerContext,
+) -> None:
+    ana, ben = stores(context)
+    system = fixture_system().product_system
+    assert system is not None
+    mine = system.model_copy(deep=True, update={"id": uuid.uuid4(), "name": "mine"})
+    await ana.storage.put_product_system(mine, ana.actor, "created")
+    held = await ana.storage.get_product_system(mine.id)
+    document = ReportDocument(
+        id=uuid.uuid4(),
+        title="Mine",
+        sources=[SourceRef(alias="mine", product_system_id=held.id, content_hash=state_of(held))],
+        groups=[
+            NamedGroup(id="findings", title="Findings", blocks=[SourceTableBlock(id="pinned")])
+        ],
+    )
+    await ana.reports.put_report(document, ana.actor, "created", base=None)
+    host = Host({"ana": (ana, ANA), "ben": (ben, BEN)})
+    async with served(host) as app:
+        async with chat(app, "ana") as hers, chat(app, "ben") as his:
+            by_ana = (await hers.call_tool("list_reports", {})).structured_content["value"]
+            by_ben = (await his.call_tool("list_reports", {})).structured_content["value"]
+            assert [one["id"] for one in by_ana] == [str(document.id)]
+            assert by_ben == []
+            with pytest.raises(ToolError) as caught:
+                await his.call_tool("get_report", {"report_id": str(document.id)})
+            assert kind_of(caught) == "not_found"
+            read = await hers.call_tool("get_report", {"report_id": str(document.id)})
+    assert read.structured_content["value"]["sources"][0]["state"] == "ok"
+
+
+async def test_a_report_one_caller_creates_is_invisible_to_the_other(
+    context: ServerContext,
+) -> None:
+    ana, ben = stores(context)
+    host = Host({"ana": (ana, ANA), "ben": (ben, BEN)})
+    async with served(host) as app:
+        async with chat(app, "ana") as hers, chat(app, "ben") as his:
+            made = await hers.call_tool("create_report", {"title": "Ana's portfolio"})
+            report_id = made.structured_content["value"]["id"]
+            by_ana = (await hers.call_tool("list_reports", {})).structured_content["value"]
+            by_ben = (await his.call_tool("list_reports", {})).structured_content["value"]
+            assert [one["id"] for one in by_ana] == [report_id]
+            assert by_ben == []
+            with pytest.raises(ToolError) as caught:
+                await his.call_tool("get_report", {"report_id": report_id})
+            assert kind_of(caught) == "not_found"
+            with pytest.raises(ToolError) as caught:
+                await his.call_tool("update_report", {"report_id": report_id, "title": "Mine now"})
+            assert kind_of(caught) == "not_found"
+    held = await ana.reports.get_report(uuid.UUID(report_id))
+    assert (held.document.title, held.seq) == ("Ana's portfolio", 1)
 
 
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
@@ -631,6 +687,14 @@ async def test_a_tool_that_reaches_the_host_is_refused_over_mcp(
             ),
             ("import_product_system", {"path": str(named / "x.zip")}),
             ("export_tables", {"product_system_id": system_id, "path": str(named)}),
+            (
+                "export_report",
+                {
+                    "report_id": str(uuid.uuid4()),
+                    "path": str(named / "report.json"),
+                    "format": "json",
+                },
+            ),
             ("import_tables", {"path": str(named)}),
             ("install_database", {"source": "uslci", "version": "2024"}),
             ("cancel_install", {"install_id": str(uuid.uuid4())}),

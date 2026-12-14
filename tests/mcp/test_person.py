@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from fastmcp import FastMCP
 
+from ecosemantic.conformance.data import GWP
+from ecosemantic.conformance.systems import fixture_system
+from ecosemantic.errors import Invalid
 from ecosemantic.mcp.calls import InProgress, begin, end
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.direct import run_tool
 from ecosemantic.model.entities import Actor, Person, ProductSystem, method_id
-from tests.fixture_data import GWP
 
 ANA = Person(id="a", name="Ana")
 GWP_ID = method_id(" > ".join(GWP))
@@ -65,6 +68,16 @@ def test_without_a_person_every_writer_is_as_before(context: ServerContext) -> N
     assert context.acting() == context.actor
 
 
+def test_a_write_on_a_local_engine_names_the_person_who_posts_it(
+    context: ServerContext,
+) -> None:
+    with pytest.raises(Invalid, match="names the person who posts it"):
+        context.posted_by("")
+    with pytest.raises(Invalid, match="names the person who posts it"):
+        context.posted_by("   ")
+    assert context.for_person(ANA).posted_by("") == Actor(kind="person", id="a", name="Ana")
+
+
 async def test_a_recorded_call_names_the_person(
     context: ServerContext, full_server: FastMCP, fixture_system_stored: ProductSystem
 ) -> None:
@@ -80,9 +93,11 @@ async def test_a_recorded_call_names_the_person(
     assert call.person == ANA
 
 
-async def test_a_context_serves_its_own_store(
-    ports_only: ServerContext, product_system: ProductSystem
-) -> None:
+async def test_a_context_serves_its_own_store(ports_only: ServerContext) -> None:
+    """The system is one the context's own background answers, since a store renders what it
+    saves and so resolves every reference the system names."""
+    product_system = fixture_system().product_system
+    assert product_system is not None
     queue = ports_only.events.subscribe_all()
     async with ports_only.serving():
         await ports_only.storage.put_product_system(product_system, ports_only.actor, "created")

@@ -2,26 +2,27 @@ from __future__ import annotations
 
 import dataclasses
 import uuid
+from importlib import resources
+from importlib.metadata import version
 from urllib.parse import parse_qs, urlsplit
 
 from fastmcp import Client
 
+from ecosemantic.conformance.data import GWP
 from ecosemantic.mcp.context import ServerContext
-from ecosemantic.mcp.panels import PANELS, html
+from ecosemantic.mcp.panels import CARRIED_BY, PANELS, html
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import Case, ProductSystem, method_id
-from tests.fixture_data import GWP
 from tests.memory_storage import MemoryStorage
 
 GWP_ID = method_id(" > ".join(GWP))
-CARRIERS = {
-    "contribution_analysis": "contribution",
-    "calculate_impact": "impact",
-    "calculate_inventory": "inventory",
-}
+CARRIERS = {tool: name for name, tool in CARRIED_BY.items()}
+COMMON = (resources.files("ecosemantic.mcp") / "panels" / "common.js").read_text(encoding="utf-8")
 
 
-async def test_exactly_three_tools_name_a_panel(context: ServerContext) -> None:
+async def test_every_tool_a_panel_is_carried_by_names_it_and_no_other_names_one(
+    context: ServerContext,
+) -> None:
     async with Client(build_server(context)) as client:
         tools = await client.list_tools()
     for tool in tools:
@@ -38,11 +39,12 @@ async def test_the_resources_are_html_documents_speaking_the_protocol(
 ) -> None:
     async with Client(build_server(context)) as client:
         listed = {str(r.uri): r for r in await client.list_resources()}
-        for uri in PANELS.values():
+        for name, uri in PANELS.items():
             assert listed[uri].mime_type == "text/html;profile=mcp-app"
             content = (await client.read_resource(uri))[0]
             assert content.mime_type == "text/html;profile=mcp-app"
             text = content.text
+            assert text == html(name), uri
             assert text.lstrip().lower().startswith("<!doctype html>")
             for method in (
                 "ui/initialize",
@@ -51,7 +53,25 @@ async def test_the_resources_are_html_documents_speaking_the_protocol(
                 "ui/open-link",
             ):
                 assert method in text, (uri, method)
+            assert "esc(" in text, uri
+            assert "/* common */" not in text, uri
+            assert "http://" not in text and "https://" not in text, uri
             assert "<script src=" not in text and "<link " not in text
+
+
+def test_every_panel_introduces_itself_and_reports_its_size_to_the_host() -> None:
+    installed = version("ecosemantic-mcp")
+    for name in PANELS:
+        document = html(name)
+        for held in (
+            "protocolVersion: PROTOCOL_VERSION",
+            '"2026-01-26"',
+            "appInfo: APP_INFO",
+            installed,
+            "ui/notifications/size-changed",
+        ):
+            assert held in document, (name, held)
+        assert "__ECOSEMANTIC_VERSION__" not in document, name
 
 
 async def test_each_result_links_to_the_page_that_shows_it(
@@ -87,7 +107,7 @@ async def test_each_result_links_to_the_page_that_shows_it(
 async def test_an_impact_link_carries_one_variants_key_per_name(
     context: ServerContext, fixture_system_stored: ProductSystem
 ) -> None:
-    store = MemoryStorage()
+    store = MemoryStorage(context.resolver)
     named = fixture_system_stored.model_copy(
         deep=True,
         update={
@@ -143,3 +163,75 @@ def test_the_impact_panel_reads_each_spec_from_the_answer_s_methods_by_id() -> N
     assert "value.methods" in document
     assert "specOf(value, score.method_id)" in document
     assert "specOf(value, category.method_id)" in document
+
+
+def test_the_shared_script_pins_a_result_into_a_group_of_a_report() -> None:
+    # this reads the document; the script runs over recorded answers in page/tests/panels.test.ts
+    for name in ("list_reports", "create_report_source", "create_report_block"):
+        assert name in COMMON, name
+    assert '"g_" + Date.now().toString(36)' in COMMON
+    assert '"b_" + Date.now().toString(36)' in COMMON
+
+
+def test_the_three_panels_offer_pin_to_group_and_the_inventory_offers_none() -> None:
+    for name in ("comparison", "contribution", "impact"):
+        assert "pin(footer, content," in html(name), name
+    assert "pin(" not in html("inventory")
+
+
+def test_no_panel_asks_through_a_modal_its_host_may_refuse() -> None:
+    # a host's sandbox may refuse a modal, so each panel asks in place
+    for name in PANELS:
+        assert "confirm(" not in html(name), name
+    report = html("report")
+    assert 'class="ask"' not in report
+    assert "data-remove-yes" not in report and "data-remove-no" not in report
+    assert "restore_report" in report and "delete_report_block" in report
+
+
+def test_every_panel_shows_where_a_call_stands_in_the_host_s_colours() -> None:
+    for name in PANELS:
+        document = html(name)
+        assert 'id="status"' in document, name
+        for variable in (
+            "--color-background-primary",
+            "--color-text-primary",
+            "--color-text-secondary",
+            "--color-border-primary",
+            "--font-sans",
+        ):
+            assert f"var({variable}," in document, (name, variable)
+
+
+def test_the_shared_script_takes_the_host_context_fullscreen_and_a_call_s_state() -> None:
+    for held in (
+        'DISPLAY_MODES = ["inline", "fullscreen"]',
+        "appCapabilities: { availableDisplayModes: DISPLAY_MODES }",
+        "ui/notifications/host-context-changed",
+        "ui/request-display-mode",
+        "ui/message",
+        "ui/notifications/tool-input",
+        "ui/notifications/tool-cancelled",
+        "ui/notifications/tool-result",
+        '"host-fonts"',
+        '"data-theme"',
+        "structuredContent",
+    ):
+        assert held in COMMON, held
+
+
+def test_the_report_panel_goes_fullscreen_and_asks_about_a_block() -> None:
+    report = html("report")
+    assert 'id="fullscreen"' in report
+    assert "requestDisplayMode(" in report
+    assert 'data-ask="' in report
+    assert "askHost(" in report
+
+
+def test_the_report_panel_stacks_a_wide_table_and_turns_a_wide_comparison() -> None:
+    # this reads the document; the script runs over recorded answers in page/tests/panels.test.ts
+    report = html("report")
+    assert "overflow-x" not in report
+    assert "stacks(table) ? records(table) : laid(table)" in report
+    assert 'block.kind === "comparison_matrix" && block.columns.length >= TRANSPOSE_FROM' in report
+    assert ".length >= STACK_FROM" in report

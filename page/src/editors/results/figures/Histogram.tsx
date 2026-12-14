@@ -1,8 +1,10 @@
 import { formatAmount } from '@/lib/format'
 import { bins } from '@/lib/histogram'
 
+const HISTOGRAM_BINS = 20
+
 export function Histogram({ samples, mean, median, percentiles, medianCi95, unit }: { samples: number[]; mean: number; median: number; percentiles: [number, number]; medianCi95: [number, number] | null; unit: string }) {
-  const rows = bins(samples, 24)
+  const rows = bins(samples, HISTOGRAM_BINS)
   const W = 640
   const H = 220
   const pad = { l: 40, r: 12, t: 12, b: 32 }
@@ -14,8 +16,8 @@ export function Histogram({ samples, mean, median, percentiles, medianCi95, unit
   const x = (v: number) => (single ? pad.l + plot / 2 : pad.l + ((v - low) / (high - low)) * plot)
   const y = (n: number) => H - pad.b - (n / tall) * (H - pad.t - pad.b)
   const marks: { at: number; label: string; cls: string }[] = [
-    { at: mean, label: 'mean', cls: 'stroke-primary' },
-    { at: median, label: 'median', cls: 'stroke-accent' },
+    { at: mean, label: 'mean', cls: 'stroke-foreground' },
+    { at: median, label: 'median', cls: 'stroke-destructive' },
     { at: percentiles[0], label: '2.5th pct', cls: 'stroke-warning' },
     { at: percentiles[1], label: '97.5th pct', cls: 'stroke-warning' },
   ]
@@ -25,7 +27,14 @@ export function Histogram({ samples, mean, median, percentiles, medianCi95, unit
         <line x1={pad.l} y1={H - pad.b} x2={W - pad.r} y2={H - pad.b} className="stroke-border" />
         <line x1={pad.l} y1={pad.t} x2={pad.l} y2={H - pad.b} className="stroke-border" />
         {rows.map((b) => (
-          <rect key={b.x0} x={single ? pad.l + plot / 2 - plot / 48 : x(b.x0)} y={y(b.n)} width={single ? plot / 24 : Math.max(1, x(b.x1) - x(b.x0) - 1)} height={H - pad.b - y(b.n)} className="fill-primary/70" />
+          <rect
+            key={b.x0}
+            x={single ? pad.l + plot / 2 - plot / (HISTOGRAM_BINS * 2) : x(b.x0)}
+            y={y(b.n)}
+            width={single ? plot / HISTOGRAM_BINS : Math.max(1, x(b.x1) - x(b.x0) - 1)}
+            height={H - pad.b - y(b.n)}
+            className="fill-primary/70"
+          />
         ))}
         {marks.map((m) => (
           <line key={m.label} x1={x(m.at)} y1={pad.t} x2={x(m.at)} y2={H - pad.b} className={m.cls} strokeDasharray="4 3" />

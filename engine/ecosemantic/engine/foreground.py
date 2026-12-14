@@ -28,6 +28,14 @@ from ecosemantic.model.validation import Loop, linked_reference, loops, undelive
 Block = Literal["own", "uses", "direct"]
 
 
+def off_background(system: ProductSystem, name: str) -> str | None:
+    """Why a system cannot enter the foreground of the background `name`: it is on another
+    database. None when it is on that one."""
+    if system.database.name == name:
+        return None
+    return f"{system.name} is on {system.database.name!r}, the background is {name!r}"
+
+
 class _Entry(NamedTuple):
     row: int
     column: int
@@ -120,17 +128,11 @@ class Foreground:
         and materialised; Invalid for a system on another database or a loop that delivers
         nothing."""
         name = background.database.name
-        if product_system.database.name != name:
-            raise Invalid(
-                f"{product_system.name} is on {product_system.database.name!r}, "
-                f"the background is {name!r}"
-            )
         others = sorted(linked.values(), key=lambda other: str(other.id))
-        for other in others:
-            if other.database.name != name:
-                raise Invalid(
-                    f"{other.name} is on {other.database.name!r}, the background is {name!r}"
-                )
+        for document in (product_system, *others):
+            stopped = off_background(document, name)
+            if stopped is not None:
+                raise Invalid(stopped)
         fg = cls(background, product_system)
         fg.columns = [Column(product_system.id, None, p) for p in product_system.processes]
         for other in others:

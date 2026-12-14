@@ -9,8 +9,8 @@ import pytest
 
 from ecosemantic.cli import main
 from ecosemantic.cli.clients import SERVER, found, installed_command
+from ecosemantic.conformance.data import FIXTURE_DB
 from ecosemantic.local import default_directories
-from tests.fixture_data import FIXTURE_DB
 
 
 def connected(argv: list[str], capsys: pytest.CaptureFixture[str]) -> dict[str, object]:

@@ -6,6 +6,8 @@ import pytest
 from ecosemantic.backends.native.install import install
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.store import NativeStore
+from ecosemantic.conformance.background import fixture_bundle, served_build
+from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, LOOP_DB
 from ecosemantic.engine.background import Background
 from ecosemantic.engine.calculation import Calculation
 from ecosemantic.errors import NotFound
@@ -13,8 +15,6 @@ from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import BackgroundRef, DemandItem, ElementaryFlowRef
 from ecosemantic.package.background import read_background
 from ecosemantic.package.canonical import UNSTATED, UNSTATED_NAME
-from tests.engine_fixture import fixture_bundle, served_build
-from tests.fixture_data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, LOOP_DB
 from tests.openlca_fixture import FLOW_IDS as OPENLCA_FLOWS
 from tests.openlca_fixture import METHOD as OLCA_METHOD
 from tests.openlca_fixture import (

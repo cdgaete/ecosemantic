@@ -28,3 +28,29 @@ async def test_every_committed_fixture_has_the_shape_of_a_fresh_recording(
     assert sorted(committed) == sorted(recorded)
     for name, payload in recorded.items():
         assert shape(committed[name]) == shape(payload), name
+
+
+def test_the_recorded_report_names_the_links_to_its_history_and_its_pdf() -> None:
+    held = json.loads((FIXTURES / "report.json").read_text(encoding="utf-8"))
+    assert (held["history_url"], held["pdf_url"]) == (None, None)
+
+
+def test_the_recorded_narrative_answers_runs_that_rejoin_into_its_rendered_text() -> None:
+    held = json.loads((FIXTURES / "report.json").read_text(encoding="utf-8"))
+    [prose] = [
+        block
+        for block in held["value"]["blocks"].values()
+        if block["form"] == "prose" and block["runs"] is not None
+    ]
+    assert [run["kind"] for run in prose["runs"]] == ["text", "figure", "text"]
+    assert "".join(run["text"] for run in prose["runs"]) == prose["check"]["rendered"]
+    assert prose["check"]["rendered"] == "Electricity and steel make 97.6% of the footprint."
+    figures = [run for run in prose["runs"] if run["kind"] == "figure"]
+    assert [figure["derivation"] for figure in figures] == [
+        "sum of share of electricity production [GLO] 77.0% and share of steel production [GLO] "
+        "20.6%",
+    ]
+    assert [cite["key"] for figure in figures for cite in figure["cites"]] == [
+        "share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
+        "share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
+    ]

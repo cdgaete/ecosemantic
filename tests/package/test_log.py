@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from ecosemantic.conformance.systems import CO2
 from ecosemantic.errors import Invalid
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Actor, Exchange, ProductSystem
@@ -16,7 +17,6 @@ from ecosemantic.package.log import (
     verify_chain,
     write_log,
 )
-from tests.conftest import CO2
 
 AGENT = Actor(kind="agent", id="claude")
 
@@ -53,6 +53,9 @@ def test_diff_reports_entity_level_changes(product_system: ProductSystem) -> Non
     assert len(changes) == 5
     amount = next(c for c in changes if c.entity == "exchange" and c.op == "update")
     assert amount.before == 50.0 and amount.after == 40.0
+    deleted = next(c for c in changes if c.entity == "case" and c.op == "delete")
+    assert deleted.before == product_system.cases[1].model_dump(mode="json")
+    assert deleted.after is None
 
 
 def test_entries_chain_on_hashes(product_system: ProductSystem) -> None:

@@ -1,0 +1,20 @@
+{
+  "@type": "UnitGroup",
+  "@id": "5beb6eed-33a9-47b8-9ede-1dfe8f679159",
+  "defaultFlowProperty": {
+    "@type": "FlowProperty",
+    "@id": "01846770-4cfe-4a25-8ad9-919d8d378345",
+    "name": "Number of items"
+  },
+  "lastChange": "2026-12-09T20:41:13.808622+00:00",
+  "name": "Units of items",
+  "units": [
+    {
+      "@id": "6dabe201-aaac-4509-92f0-d00c26cb72ab",
+      "conversionFactor": 1.0,
+      "isRefUnit": true,
+      "name": "Item(s)"
+    }
+  ],
+  "version": "01.00.000"
+}

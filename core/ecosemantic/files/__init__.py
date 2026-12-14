@@ -6,8 +6,9 @@ both refused on Windows where Linux allows them. Each operation is retried `REPL
 times, `REPLACE_WAIT_SECONDS` apart, and once the bound is spent the caller is answered with an
 `Unavailable` naming the file and that another process holds it. `write_whole` stages the bytes
 in a sibling beside the file and lands them through that retry, so a reader sees one whole
-version or the other. `forget` drops the file of a lock whose guard is gone, since POSIX leaves
-it behind at release.
+version or the other. `create_whole` links a staged, owner-only sibling into place where no file
+is, so the file appears whole or not at all. `forget` drops the file of a lock whose guard is
+gone, since POSIX leaves it behind at release.
 """
 
 from __future__ import annotations
@@ -79,6 +80,28 @@ def write_whole(path: Path, data: bytes) -> None:
     finally:
         with contextlib.suppress(OSError):
             sibling.unlink(missing_ok=True)
+
+
+def create_whole(path: Path, data: bytes) -> bool:
+    """Write `data` at `path` where nothing is yet, readable by its owner alone: the bytes staged
+    in a sibling, then linked into place, which refuses an existing `path` on POSIX and Windows
+    alike, so a reader finds no file or the whole of it. Whether the file was created, false where
+    one was there; `Unavailable` for a write the system refuses. The sibling is removed whatever
+    fails."""
+    sibling = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        handle = os.open(sibling, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(handle, "wb") as opened:
+            opened.write(data)
+        os.link(sibling, path)
+    except FileExistsError:
+        return False
+    except OSError as error:
+        raise Unavailable(f"cannot write {path}: {error.strerror}") from error
+    finally:
+        with contextlib.suppress(OSError):
+            sibling.unlink(missing_ok=True)
+    return True
 
 
 def forget(lock: FileLock) -> None:

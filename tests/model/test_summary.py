@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from ecosemantic.compute.results import ContributionResult, ImpactResult
+from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import BackgroundRef, DemandItem, ElementaryFlowRef, ForegroundRef
 from ecosemantic.model.summary import SUMMARY_ITEMS, Summary, SummaryItem, SummaryScore, listed
 from ecosemantic.ports.types import BackgroundProcess, ElementaryFlowHit, ProcessHit, Score
-from tests.fixture_data import FIXTURE_DATABASE
 
 GWP = Method.of(("fixture", "IPCC", "climate change", "GWP100"), "kg CO2-Eq")
 GWP_SPEC = "fixture > IPCC > climate change > GWP100"

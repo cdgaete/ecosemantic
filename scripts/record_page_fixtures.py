@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import time
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from pydantic import SecretStr
 from starlette.testclient import TestClient
 
 from ecosemantic.compute.edits import add_scenario
+from ecosemantic.compute.reports import row_key
 from ecosemantic.local import build_context
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
@@ -29,6 +31,17 @@ from ecosemantic.model.entities import (
     Process,
     ProductSystem,
     method_id,
+    state_of,
+)
+from ecosemantic.ports.reports import (
+    ComparisonBlock,
+    ContributionBlock,
+    GateBlock,
+    NamedGroup,
+    NarrativeBlock,
+    ReportDocument,
+    SourceRef,
+    SourceTableBlock,
 )
 from ecosemantic.ports.types import (
     Account,
@@ -43,9 +56,16 @@ from ecosemantic.view.app import build_view
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tests.conftest import fixture_system, uid  # noqa: E402
-from tests.engine_fixture import install_fixtures  # noqa: E402
-from tests.fixture_data import FIXTURE_BIO, FIXTURE_DATABASE, FIXTURE_DB, FLOW_IDS, GWP
+from ecosemantic.conformance.background import install_fixtures  # noqa: E402
+from ecosemantic.conformance.data import (
+    CODES,
+    FIXTURE_BIO,
+    FIXTURE_DATABASE,
+    FIXTURE_DB,
+    FLOW_IDS,
+    GWP,
+)
+from ecosemantic.conformance.systems import fixture_system, uid  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parents[1] / "page" / "tests" / "fixtures"
 GWP_ID = method_id(" > ".join(GWP))
@@ -148,6 +168,74 @@ async def store_systems(context: ServerContext) -> tuple[str, str]:
     return str(system.id), str(unfinished.id)
 
 
+async def store_report(context: ServerContext, system_id: str) -> str:
+    """Store one report pinning the recorded system under an alias in one group, holding its
+    prose citing the shares two processes make of its contribution, its source table, the score of
+    it under the method the impact recording uses, drawn as a table since it holds one row, its
+    impact by process, drawn as bars, and a gate; answer its id."""
+    held = await context.storage.get_product_system(uuid.UUID(system_id))
+    electricity, steel = (row_key(CODES[name]) for name in ("elec", "steel"))
+    prose = NarrativeBlock(
+        id="read",
+        title="What the footprint is made of",
+        body=(
+            "Electricity and steel make "
+            f"{{{{sum(share:processes:{electricity},share:processes:{steel})}}}}"
+            " of the footprint."
+        ),
+    )
+    document = ReportDocument(
+        id=uuid.uuid4(),
+        title="Widget study",
+        description="The fixture widget, pinned as it was read",
+        sources=[
+            SourceRef(
+                alias="widget",
+                product_system_id=held.id,
+                content_hash=state_of(held),
+                role="baseline",
+            )
+        ],
+        groups=[
+            NamedGroup(
+                id="findings",
+                title="Findings",
+                description="What the sources say",
+                blocks=[
+                    prose,
+                    SourceTableBlock(id="sources", title="Sources"),
+                    ComparisonBlock(
+                        id="scores",
+                        show_as="chart",
+                        aliases=["widget"],
+                        method_ids=[GWP_ID],
+                    ),
+                    ContributionBlock(
+                        id="processes",
+                        alias="widget",
+                        method_id=GWP_ID,
+                        by="process",
+                    ),
+                    GateBlock(id="gate", checks=["hash_currency", "source_states"]),
+                ],
+            )
+        ],
+    )
+    await context.reports.put_report(document, PERSON, "created the report", base=None)
+    return str(document.id)
+
+
+async def store_retired_report(context: ServerContext) -> str:
+    """Store the report the page lists as deleted; answer its id."""
+    document = ReportDocument(
+        id=uuid.uuid4(),
+        title="Retired study",
+        description="A study the fixture removed",
+    )
+    await context.reports.put_report(document, PERSON, "created the report", base=None)
+    return str(document.id)
+
+
 def finished_run(client: TestClient, run_id: str) -> dict[str, object]:
     """The run's answer once it is no longer open."""
     deadline = time.monotonic() + 120
@@ -181,9 +269,19 @@ async def record_installs(context: ServerContext) -> None:
     )
 
 
-def record(client: TestClient, system_id: str, unfinished_id: str) -> dict[str, object]:
+def record(
+    client: TestClient,
+    system_id: str,
+    unfinished_id: str,
+    report_id: str,
+    retired_id: str,
+) -> dict[str, object]:
     """Every answer the page's tests read, keyed by fixture name."""
     base = f"/api/product-systems/{system_id}"
+    retired = client.post(
+        f"/api/reports/{retired_id}/delete", json={"actor": PERSON.name, "base": 1}
+    )
+    assert retired.status_code == 200, retired.text
     recorded: dict[str, object] = {
         "databases": client.get("/api/databases").json(),
         "sources": client.get("/api/sources").json(),
@@ -232,6 +330,10 @@ def record(client: TestClient, system_id: str, unfinished_id: str) -> dict[str, 
             json={"ids": list(FLOW_IDS.values())},
         ).json(),
         "systems": client.get("/api/product-systems").json(),
+        "reports": client.get("/api/reports").json(),
+        "reports_deleted": client.get("/api/reports", params={"deleted": "true"}).json(),
+        "report": client.get(f"/api/reports/{report_id}").json(),
+        "report_check": client.get(f"/api/reports/{report_id}/check").json(),
         "home": client.get("/api/home").json(),
         "system": client.get(base).json(),
         "parameters": client.get(f"{base}/parameters").json(),
@@ -411,10 +513,12 @@ async def record_fixtures(context: ServerContext) -> dict[str, object]:
     recorded route."""
     system_id, unfinished_id = await store_systems(context)
     await record_installs(context)
+    report_id = await store_report(context, system_id)
+    retired_id = await store_retired_report(context)
     server = build_server(context)
     agent_system, searched, computed = await agent_at_work(server)
     with TestClient(build_view(context, server, static=NOWHERE), client=LOOPBACK) as client:
-        recorded = record(client, system_id, unfinished_id)
+        recorded = record(client, system_id, unfinished_id, report_id, retired_id)
         activity = record_activity(client, agent_system, searched, computed)
     return {**recorded, **activity, **await record_panel(server, system_id)}
 

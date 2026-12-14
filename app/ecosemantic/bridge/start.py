@@ -25,9 +25,11 @@ from ecosemantic.settings import browser_reachable
 
 @dataclass(frozen=True)
 class BridgeStart:
-    """What a start learned: the bridge's document, the session the tunnel opens with, and the
-    engine, account, handle and page address the server announces and admits proofs for."""
+    """What a start learned: the bridge's own address, whose account page the page links to, its
+    document, the session the tunnel opens with, and the engine, account, handle and page address
+    the server announces and admits proofs for."""
 
+    bridge_url: str
     config: BridgeConfiguration
     session: Session
     engine: UUID
@@ -88,6 +90,7 @@ async def _by_token(token: str, bridge_url: str) -> BridgeStart:
             Registration(engine=None, name=engine_name(), version=engine_version()),
         )
     return BridgeStart(
+        bridge_url=bridge_url,
         config=config,
         session=EngineTokenSession(token),
         engine=registered.engine,
@@ -129,6 +132,7 @@ async def _by_credential(
     if stored:
         credential = await _registered(http, config, session, credential)
     return BridgeStart(
+        bridge_url=bridge_url,
         config=config,
         session=session,
         engine=credential.engine,

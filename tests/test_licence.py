@@ -4,6 +4,7 @@ required notice, and states both in its metadata."""
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import json
 import tomllib
 from pathlib import Path
@@ -59,6 +60,18 @@ def test_each_distribution_states_its_licence_readme_author_and_home(member: str
 def test_the_page_states_the_licence() -> None:
     package = json.loads((REPOSITORY / "page" / "package.json").read_text(encoding="utf-8"))
     assert package["license"] == "PolyForm-Noncommercial-1.0.0"
+
+
+def test_the_typesetter_is_apache_licensed() -> None:
+    holders = [
+        member
+        for member in MEMBERS
+        if any(
+            one.split(">")[0].split("=")[0] == "typst" for one in project(member)["dependencies"]
+        )
+    ]
+    assert holders == ["core"]
+    assert importlib.metadata.metadata("typst")["License-Expression"] == "Apache-2.0"
 
 
 def test_no_document_calls_the_package_open_source() -> None:

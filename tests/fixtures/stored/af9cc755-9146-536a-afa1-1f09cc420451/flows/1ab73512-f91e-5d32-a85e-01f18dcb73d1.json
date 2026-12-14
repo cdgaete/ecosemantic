@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "1ab73512-f91e-5d32-a85e-01f18dcb73d1",
+  "category": "ecoinvent-3.11-cutoff/products",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T20:41:13.809225+00:00",
+  "name": "polyester fibre",
+  "version": "01.00.000"
+}

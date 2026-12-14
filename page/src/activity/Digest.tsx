@@ -1,8 +1,11 @@
 import type { LogEntry } from '@/api/types'
+import { said } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useUi } from '@/store/ui'
 import { ValidationBadge } from '@/window/Badges'
-import { digestOf, digestPhrases, said, type DigestFilter } from './digest'
+import { digestOf, digestPhrases, type DigestFilter, type DigestKey } from './digest'
+
+const ALWAYS_SHOWN: ReadonlySet<DigestKey> = new Set(['processes', 'exchanges', 'edits', 'deletions'])
 
 interface DigestProps {
   systemId: string
@@ -19,7 +22,9 @@ export function Digest({ systemId, since, latest, fresh, failed, filter, onFilte
   if (fresh.length === 0) return <p className="px-4 pt-2 text-xs text-muted-foreground">Nothing new since #{since}.</p>
   const digest = digestOf(fresh)
   const items: [DigestFilter, string][] = [
-    ...digestPhrases(digest).map(({ key, text }): [DigestFilter, string] => [key, text]),
+    ...digestPhrases(digest)
+      .filter(({ key }) => ALWAYS_SHOWN.has(key) || digest[key] > 0 || filter === key)
+      .map(({ key, text }): [DigestFilter, string] => [key, text]),
     ['failed', said(failed, 'failed call', 'failed calls')],
   ]
   return (

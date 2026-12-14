@@ -11,10 +11,10 @@ import pytest
 from ecosemantic.backends.native.catalog import catalog_rows, write_catalog
 from ecosemantic.backends.native.search import NativeSearch
 from ecosemantic.backends.native.store import FORMAT, Entry, NativeStore
+from ecosemantic.conformance.data import PROCESSES
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import Database
 from ecosemantic.package.background import Import, ImportedMethod
-from tests.fixture_data import PROCESSES
 
 NAME = "ranking"
 # a catalog alone: no background is compiled, so its fingerprint names none

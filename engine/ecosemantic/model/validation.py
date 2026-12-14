@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections import deque
 from collections.abc import Sequence
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 import scipy.sparse as sp
@@ -238,14 +238,23 @@ def reference_of(product_system: ProductSystem, parameter: str) -> str:
     return product_system.reference_process
 
 
+def no_reference(linked: ProductSystem, owner: str) -> str | None:
+    """Why a system `owner` links answers no functional unit: it names no reference process. None
+    when it names one."""
+    if linked.reference_process is not None:
+        return None
+    return (
+        f"{owner} links {linked.name}, which has no reference process; "
+        "set one with update_product_system"
+    )
+
+
 def linked_reference(linked: ProductSystem, owner: str) -> Process:
     """The reference process of a system `owner` links; Invalid names both and the remedy."""
-    if linked.reference_process is None:
-        raise Invalid(
-            f"{owner} links {linked.name}, which has no reference process; "
-            "set one with update_product_system"
-        )
-    return linked.process(linked.reference_process)
+    stopped = no_reference(linked, owner)
+    if stopped is not None:
+        raise Invalid(stopped)
+    return linked.process(cast("str", linked.reference_process))
 
 
 def off_build(documents: Sequence[ProductSystem], installed: Database) -> list[ProductSystem]:

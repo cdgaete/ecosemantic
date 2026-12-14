@@ -22,7 +22,7 @@ from typing import cast
 from opentelemetry.metrics import MeterProvider
 from pydantic import JsonValue
 
-from ecosemantic.backends.filesystem.storage import FilesystemStorage
+from ecosemantic.backends.filesystem.systems import FilesystemSystemRecords
 from ecosemantic.backends.native.calculation import NativeCalculation
 from ecosemantic.backends.native.install import install
 from ecosemantic.backends.native.inventory import NativeInventory
@@ -87,6 +87,7 @@ from ecosemantic.package.manifest import BaseDatabase, Manifest, read_manifest
 from ecosemantic.package.model_package import import_model_package
 from ecosemantic.package.release import build_release
 from ecosemantic.package.resolver import InventoryResolver
+from ecosemantic.package.systems import StoredSystems
 from ecosemantic.package.working import (
     build_working,
     foreground_processes,
@@ -709,10 +710,11 @@ def _databases(data: Path) -> object:
         store.close()
 
 
-def _parts(data: Path, systems: Path) -> tuple[NativeStore, FilesystemStorage, InventoryResolver]:
+def _parts(data: Path, systems: Path) -> tuple[NativeStore, StoredSystems, InventoryResolver]:
     store = NativeStore(data)
     resolver = InventoryResolver(NativeInventory(store))
-    return store, FilesystemStorage(systems, resolver), resolver
+    records = FilesystemSystemRecords(systems)
+    return store, StoredSystems(records, resolver), resolver
 
 
 def _held(data: Path, manifest: Manifest, imported: Import) -> bool:

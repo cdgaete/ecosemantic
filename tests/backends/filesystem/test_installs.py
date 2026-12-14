@@ -15,10 +15,10 @@ from ecosemantic.backends.filesystem.installs import (
     install_dir,
     uploads_dir,
 )
+from ecosemantic.conformance.installs import InstallConformance, draft
 from ecosemantic.errors import Unavailable
 from ecosemantic.ports.install import InstallPort
 from ecosemantic.ports.types import InstallPatch
-from tests.conformance.installs import InstallConformance, draft
 
 
 async def entering(installs: FilesystemInstalls) -> None:

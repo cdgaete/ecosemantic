@@ -6,7 +6,7 @@ import type { Exchange, Process, ProductSystem } from '@/api/types'
 import { useFlowSides, type FlowSide } from '@/api/useFlowSides'
 import { paths } from '@/lib/paths'
 import { rowsOf } from '@/lib/placement'
-import { describeUncertainty } from '@/lib/uncertainty'
+import { exchangeUncertainty } from '@/lib/uncertainty'
 import { RequestAction } from '@/requests/RequestAction'
 import { DataTable, type Column } from '@/window/DataTable'
 import { Section } from '@/window/Section'
@@ -46,7 +46,19 @@ function provider(
   return elementaryProvider(flows[input.id])
 }
 
-export function InputsOutputsPage({ systemId, system, process, state }: { systemId: string; system: ProductSystem; process: Process; state: CanvasVariant | null }) {
+export function InputsOutputsPage({
+  systemId,
+  system,
+  process,
+  state,
+  uncertainReads = {},
+}: {
+  systemId: string
+  system: ProductSystem
+  process: Process
+  state: CanvasVariant | null
+  uncertainReads?: Record<string, string[]>
+}) {
   const { flows, errors: flowErrors } = useFlowSides(process.exchanges)
   const follow = useFollowSupplier(process.name)
   const followed = useFollowedExchange()
@@ -71,7 +83,7 @@ export function InputsOutputsPage({ systemId, system, process, state }: { system
     amountColumn((e) => e.amount),
     unitColumn((e) => e.unit),
     { key: 'formula', header: 'Formula', render: (e) => (e.formula ? <code>{e.formula}</code> : '') },
-    { key: 'uncertainty', header: 'Uncertainty', render: (e) => describeUncertainty(e.uncertainty, e.unit) },
+    { key: 'uncertainty', header: 'Uncertainty', render: (e) => exchangeUncertainty(e, system.parameters, uncertainReads) },
     providerColumn((e) => provider(e, systemId, system, flows, providers, follow)),
     { key: 'description', header: 'Description', render: (e) => e.comment ?? '' },
     { key: 'request', header: '', render: (e) => <RequestAction systemId={systemId} entity="exchange" entityId={e.id} /> },

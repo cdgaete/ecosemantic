@@ -1,0 +1,20 @@
+{
+  "@type": "Flow",
+  "@id": "7770be79-c7a4-5137-8f32-09ae29a8763a",
+  "category": "Elementary flows/air",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "ELEMENTARY_FLOW",
+  "lastChange": "2026-12-09T20:41:13.808879+00:00",
+  "name": "Carbon dioxide, fossil",
+  "version": "01.00.000"
+}

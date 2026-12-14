@@ -8,8 +8,8 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
+from ecosemantic.conformance.data import CODES, FIXTURE_DB, GWP
 from ecosemantic.model.entities import method_id
-from tests.fixture_data import CODES, FIXTURE_DB, GWP
 
 GWP_ID = method_id(" > ".join(GWP))
 
@@ -100,7 +100,9 @@ async def test_set_parameters_drives_a_formula_and_a_case(
         assert [p["name"] for p in space["value"]["parameters"]] == ["elec_kwh"]
         assert [c["name"] for c in space["value"]["cases"]] == ["lean"]
         whole = (
-            await client.call_tool("get_product_system", {"product_system_id": bottle})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": bottle, "detail": "full"}
+            )
         ).structured_content["value"]
         exchange = next(e for e in whole["processes"][0]["exchanges"] if e["id"] == exchange_id)
         assert exchange["amount"] == 3.0
@@ -209,7 +211,7 @@ async def test_a_scenario_is_refused_when_stale_and_calculates_when_rebased(
                 "entity": "scenario",
                 "id": "half",
                 "field": None,
-                "before": None,
+                "before": rebased["value"],
                 "after": None,
             }
         ]
@@ -247,7 +249,8 @@ async def test_a_scenario_swap_records_the_suppliers_name_and_applying_it_names_
         assert made["value"]["overrides"][0]["name"] == "glass"
         whole = (
             await client.call_tool(
-                "get_product_system", {"product_system_id": bottle, "variant": "glass"}
+                "get_product_system",
+                {"product_system_id": bottle, "variant": "glass", "detail": "full"},
             )
         ).structured_content["value"]
     exchange = next(e for e in whole["processes"][0]["exchanges"] if e["id"] == exchange_id)
@@ -406,7 +409,9 @@ async def test_a_scenario_that_zeroes_a_production_amount_is_refused_by_the_tool
     async with Client(full_server) as client:
         await _electricity_bottle(client, bottle)
         whole = (
-            await client.call_tool("get_product_system", {"product_system_id": bottle})
+            await client.call_tool(
+                "get_product_system", {"product_system_id": bottle, "detail": "full"}
+            )
         ).structured_content["value"]
         production = next(
             e for e in whole["processes"][0]["exchanges"] if e["type"] == "production"
@@ -476,3 +481,76 @@ async def test_set_parameters_takes_a_distribution_and_get_parameters_answers_it
         "maximum": 200.0,
     }
     assert space["values"]["transport_km"] == 120.0
+
+
+async def test_set_parameters_patches_a_parameter_and_keeps_what_the_call_omits(
+    full_server: FastMCP, bottle: str
+) -> None:
+    async with Client(full_server) as client:
+        await client.call_tool(
+            "set_parameters",
+            {
+                "product_system_id": bottle,
+                "parameters": [
+                    {
+                        "name": "elec_kwh",
+                        "value": 2.0,
+                        "unit": "kilowatt hour",
+                        "description": "metered at the plant",
+                        "uncertainty": {
+                            "type": "lognormal",
+                            "params": {"loc": math.log(2.0), "scale": 0.1},
+                        },
+                    }
+                ],
+            },
+        )
+        await client.call_tool(
+            "set_parameters",
+            {"product_system_id": bottle, "parameters": [{"name": "elec_kwh", "value": 3.0}]},
+        )
+        space = (
+            await client.call_tool("get_parameters", {"product_system_id": bottle})
+        ).structured_content["value"]
+    [patched] = space["parameters"]
+    assert patched["value"] == 3.0
+    assert patched["description"] == "metered at the plant"
+    assert patched["unit"] == "kilowatt hour"
+    assert patched["uncertainty"]["type"] == "lognormal"
+    assert patched["uncertainty"]["params"] == {
+        "loc": pytest.approx(math.log(3.0)),
+        "scale": 0.1,
+    }
+
+
+async def test_set_parameters_clears_the_distribution_a_call_states_null(
+    full_server: FastMCP, bottle: str
+) -> None:
+    async with Client(full_server) as client:
+        await client.call_tool(
+            "set_parameters",
+            {
+                "product_system_id": bottle,
+                "parameters": [
+                    {
+                        "name": "elec_kwh",
+                        "value": 2.0,
+                        "description": "metered at the plant",
+                        "uncertainty": {"type": "normal", "params": {"loc": 2.0, "scale": 0.1}},
+                    }
+                ],
+            },
+        )
+        cleared = (
+            await client.call_tool(
+                "set_parameters",
+                {
+                    "product_system_id": bottle,
+                    "parameters": [{"name": "elec_kwh", "uncertainty": None}],
+                },
+            )
+        ).structured_content["value"]
+    [patched] = cleared["parameters"]
+    assert patched["uncertainty"] is None
+    assert patched["value"] == 2.0
+    assert patched["description"] == "metered at the plant"

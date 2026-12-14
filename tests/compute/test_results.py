@@ -4,10 +4,10 @@ import pytest
 from pydantic import ValidationError
 
 from ecosemantic.compute.results import ContributionResult, ImpactResult
+from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import DemandItem, ForegroundRef
 from ecosemantic.ports.types import Score
-from tests.fixture_data import FIXTURE_DATABASE
 
 GWP = Method.of(("db", "IPCC", "climate change", "climate change"), "kg CO2-Eq")
 TOTAL = Score(value=1.0, unit="kg CO2-Eq", method_id=GWP.id)

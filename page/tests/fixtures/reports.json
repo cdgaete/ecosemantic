@@ -1,0 +1,37 @@
+{
+  "hint": null,
+  "value": [
+    {
+      "block_count": 5,
+      "groups": [
+        {
+          "id": "findings",
+          "number": "1",
+          "title": "Findings"
+        }
+      ],
+      "id": "d7920d96-a1cf-43b3-8b82-071346c6a3e6",
+      "moved": [],
+      "seq": 1,
+      "sources": [
+        {
+          "alias": "widget",
+          "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+          "metadata": {},
+          "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+          "quantity": 1.0,
+          "role": "baseline",
+          "variant": null
+        }
+      ],
+      "title": "Widget study",
+      "updated_at": "2026-12-14T15:39:56.998375Z",
+      "updated_by": {
+        "id": null,
+        "kind": "person",
+        "name": "Carlos"
+      }
+    }
+  ],
+  "view_url": null
+}

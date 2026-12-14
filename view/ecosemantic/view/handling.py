@@ -1,5 +1,6 @@
 """What every route handler of the view shares: the caller it answers for, its error boundary,
-a working directory, an uploaded zip and a download that cleans up after itself."""
+the body it reads, a working directory, an uploaded zip and a download that cleans up after
+itself."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, JsonValue
 from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile
 from starlette.requests import Request
@@ -103,6 +104,26 @@ def for_caller(callers: Callers) -> Callable[[ContextHandler], Handler]:
         return answering(call)
 
     return wrapping
+
+
+async def json_object(request: Request) -> dict[str, JsonValue]:
+    """The request body as a JSON object; Invalid when it is not one."""
+    try:
+        body = await request.json()
+    except ValueError as error:
+        raise Invalid("the body is not JSON") from error
+    if not isinstance(body, dict):
+        raise Invalid("the body is not a JSON object")
+    return body
+
+
+async def read_body(request: Request, reads: frozenset[str]) -> dict[str, JsonValue]:
+    """The request body, Invalid naming each key of it that the write does not read."""
+    body = await json_object(request)
+    unread = sorted(key for key in body if key not in reads)
+    if unread:
+        raise Invalid(f"the body names what the write does not read: {', '.join(unread)}")
+    return body
 
 
 @contextlib.contextmanager

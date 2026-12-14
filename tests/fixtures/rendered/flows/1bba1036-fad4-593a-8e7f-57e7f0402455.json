@@ -1,0 +1,25 @@
+{
+  "@type": "Flow",
+  "@id": "1bba1036-fad4-593a-8e7f-57e7f0402455",
+  "category": "ecosemantic/cotton_tshirt",
+  "flowProperties": [
+    {
+      "conversionFactor": 1.0,
+      "flowProperty": {
+        "@type": "FlowProperty",
+        "@id": "93a60a56-a3c8-11da-a746-0800200b9a66",
+        "name": "Mass"
+      },
+      "isRefFlowProperty": true
+    }
+  ],
+  "flowType": "PRODUCT_FLOW",
+  "lastChange": "2026-12-09T19:07:49.606645+00:00",
+  "location": {
+    "@type": "Location",
+    "@id": "d88fc6ed-f21e-3464-935f-f76288b84103",
+    "name": "CH"
+  },
+  "name": "cotton fabric",
+  "version": "01.00.000"
+}

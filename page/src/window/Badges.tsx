@@ -37,3 +37,10 @@ export function RequestsBadge({ id }: { id: string }) {
 export function CanvasBadge() {
   return <span className="shrink-0 rounded-full bg-selected px-1.5 text-xs font-normal text-muted-foreground">on the canvas</span>
 }
+
+/** An amber dot on a report whose pinned sources have moved, labelled with the aliases of those that did. */
+export function MovedMark({ moved }: { moved: string[] }) {
+  if (moved.length === 0) return null
+  const label = 'Sources moved: ' + moved.join(', ')
+  return <span role="img" aria-label={label} title={label} className="inline-block size-[7px] shrink-0 self-center rounded-full bg-warning" />
+}

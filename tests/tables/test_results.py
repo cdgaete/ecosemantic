@@ -14,6 +14,7 @@ from ecosemantic.compute.results import (
     VariantScores,
 )
 from ecosemantic.compute.stages import StageInput, StagePart, StageProcess
+from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.model.entities import Method, method_id
 from ecosemantic.model.refs import BackgroundRef, DemandItem, ElementaryFlowRef, ForegroundRef
 from ecosemantic.ports.types import (
@@ -39,7 +40,6 @@ from ecosemantic.tables.results import (
     write_impact,
     write_inventory,
 )
-from tests.fixture_data import FIXTURE_DATABASE
 
 AT = datetime(2026, 9, 17, 14, 32, 5, tzinfo=UTC)
 DEMAND = [DemandItem(ref=ForegroundRef(code="battery"), amount=1.0)]

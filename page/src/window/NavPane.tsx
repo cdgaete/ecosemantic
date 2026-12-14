@@ -1,8 +1,8 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { useCalculations, useDatabases, useLayout, useRuns, useSystem, useSystems } from '@/api/queries'
-import type { Arrangement, ListedDatabase, Process, ProductSystem, SystemCard } from '@/api/types'
+import { useCalculations, useDatabases, useLayout, useReports, useRuns, useSystem, useSystems } from '@/api/queries'
+import type { Arrangement, ListedDatabase, ListedReport, Process, ProductSystem, SystemCard } from '@/api/types'
 import { formatAmount } from '@/lib/format'
 import { beginsAWord } from '@/lib/matching'
 import { distinguishingId, sharedNames } from '@/lib/names'
@@ -10,8 +10,9 @@ import { AppLink } from '@/lib/router'
 import { databaseOfPath, paths } from '@/lib/paths'
 import { useUi } from '@/store/ui'
 import { places } from '@/editors/explorer/sections'
-import { CanvasBadge } from './Badges'
+import { CanvasBadge, MovedMark } from './Badges'
 import { Icon } from './Icon'
+import { Profile } from './Profile'
 import { NARROW_BELOW } from './inspector'
 import { useMinWidth } from './useMinWidth'
 
@@ -46,7 +47,7 @@ function Twisty({ open, onClick }: { open: boolean; onClick: () => void }) {
   )
 }
 
-function Node({ icon, label, to, count, depth, twisty, note, current }: { icon: ReactNode; label: string; to?: string; count?: string; depth: number; twisty?: ReactNode; note?: string; current?: boolean }) {
+function Node({ icon, label, to, count, depth, twisty, note, current, mark }: { icon: ReactNode; label: string; to?: string; count?: string; depth: number; twisty?: ReactNode; note?: string; current?: boolean; mark?: ReactNode }) {
   const body = (
     <>
       {icon}
@@ -68,6 +69,7 @@ function Node({ icon, label, to, count, depth, twisty, note, current }: { icon: 
       ) : (
         <span className="flex min-w-0 items-start gap-1.5 px-1">{body}</span>
       )}
+      {mark === undefined ? null : <span className="ml-auto flex shrink-0 items-center pl-1">{mark}</span>}
     </div>
   )
 }
@@ -156,14 +158,46 @@ function DatabaseNode({ database, depth }: { database: ListedDatabase; depth: nu
   )
 }
 
+function ReportNode({ report, depth }: { report: ListedReport; depth: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Node
+        icon={<Icon name="report" />}
+        label={report.title}
+        to={paths.report(report.id)}
+        depth={depth}
+        twisty={<Twisty open={open} onClick={() => setOpen((o) => !o)} />}
+        mark={<MovedMark moved={report.moved} />}
+      />
+      {open ? (
+        <>
+          {report.groups.map((group) => (
+            <Node
+              key={group.id}
+              icon={<Icon name="folder" />}
+              label={group.number + ' ' + group.title}
+              to={paths.reportSection(report.id, group.id)}
+              depth={depth + 1}
+            />
+          ))}
+          <Node icon={<Icon name="log" />} label="History" to={paths.reportHistory(report.id)} depth={depth + 1} />
+        </>
+      ) : null}
+    </>
+  )
+}
+
 export function NavPane() {
   const systems = useSystems()
   const databases = useDatabases()
+  const reports = useReports()
   const canvasSystemId = useUi((s) => s.canvasSystemId)
   const [filter, setFilter] = useState('')
   const listed = systems.data?.value ?? []
   const shared = sharedNames(listed)
   const cards = listed.filter((c) => beginsAWord(filter, [c.name]))
+  const kept = (reports.data?.value ?? []).filter((report) => beginsAWord(filter, [report.title]))
   return (
     <div className="flex h-full min-w-0 flex-col bg-background text-[12.5px]">
       <input
@@ -182,6 +216,13 @@ export function NavPane() {
         {(databases.data?.value ?? []).map((db) => (
           <DatabaseNode key={db.name} database={db} depth={1} />
         ))}
+        <Node icon={<Icon name="report" />} label="Reports" to={paths.reports()} depth={0} count={String(kept.length)} />
+        {kept.map((report) => (
+          <ReportNode key={report.id} report={report} depth={1} />
+        ))}
+      </div>
+      <div className="border-t p-1">
+        <Profile placement="nav" />
       </div>
     </div>
   )

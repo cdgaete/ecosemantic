@@ -9,14 +9,15 @@ from pathlib import Path
 
 import pytest
 
+from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.errors import NotSupported
 from ecosemantic.local import build_context
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.installs import cancel_install, install_database
+from ecosemantic.mcp.reports import export_report
 from ecosemantic.mcp.systems import export_product_system, import_product_system
 from ecosemantic.mcp.tables import export_tables, import_tables
 from ecosemantic.model.entities import Person, ProductSystem
-from tests.conftest import fixture_system
 from tests.mcp.test_installs import sources
 from tests.memory_installs import MemoryInstaller, MemoryInstalls
 
@@ -72,6 +73,12 @@ async def _export_folder(context: ServerContext, stored: ProductSystem, work: Pa
     return await export_tables(context, str(stored.id), str(work / "tables"))
 
 
+async def _export_report(context: ServerContext, stored: ProductSystem, work: Path) -> object:
+    return await export_report(
+        context, str(uuid.uuid4()), str(work / "mine.txt"), "json", replace=True
+    )
+
+
 async def _import_folder(context: ServerContext, stored: ProductSystem, work: Path) -> object:
     return await import_tables(context, str(work / "missing" / "tables"))
 
@@ -98,6 +105,11 @@ CASES: dict[str, tuple[Reaches, str]] = {
         _export_folder,
         "export_tables reaches the host's machine, which a signed-in person does not; "
         "download the tables from the product system's page",
+    ),
+    "export_report": (
+        _export_report,
+        "export_report reaches the host's machine, which a signed-in person does not; "
+        "download the report from its page",
     ),
     "import_tables": (
         _import_folder,

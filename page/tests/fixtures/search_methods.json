@@ -7,6 +7,7 @@
       "impact_category": "climate change",
       "impact_method": "gwp",
       "indicator": "GWP100",
+      "short_label": "Climate change",
       "spec": "fixture > gwp > climate change > GWP100",
       "tuple": [
         "fixture",

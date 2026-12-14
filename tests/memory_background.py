@@ -5,11 +5,23 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 from typing import cast
 
+from ecosemantic.conformance.data import (
+    CAS_FIELDS,
+    CLASSIFICATIONS,
+    CODES,
+    FIXTURE_BIO,
+    FIXTURE_DATABASE,
+    FIXTURE_DB,
+    FLOW_IDS,
+    FLOWS,
+    METHODS,
+    PROCESSES,
+)
 from ecosemantic.errors import NotFound
 from ecosemantic.model.entities import Method, method_named
 from ecosemantic.model.refs import BackgroundRef, Database, ElementaryFlowRef
 from ecosemantic.package.canonical import cas_number
-from ecosemantic.ports.inventory import no_flow
+from ecosemantic.ports.inventory import no_database, no_flow
 from ecosemantic.ports.search import Phrase, browsed, phrases, spellings
 from ecosemantic.ports.terms import tokens
 from ecosemantic.ports.types import (
@@ -34,18 +46,6 @@ from ecosemantic.ports.types import (
     page_holding,
     page_start,
 )
-from tests.fixture_data import (
-    CAS_FIELDS,
-    CLASSIFICATIONS,
-    CODES,
-    FIXTURE_BIO,
-    FIXTURE_DATABASE,
-    FIXTURE_DB,
-    FLOW_IDS,
-    FLOWS,
-    METHODS,
-    PROCESSES,
-)
 
 LOCATION = "GLO"
 LOCATION_NAME = "Global"
@@ -67,7 +67,7 @@ def _cas(key: str) -> tuple[str | None, str | None]:
 
 def _known(database: str) -> None:
     if database not in (FIXTURE_DB, FIXTURE_BIO):
-        raise NotFound(f"no database {database!r}; this fixture serves {[FIXTURE_DB]}")
+        raise no_database(database, [FIXTURE_DB])
 
 
 def _stored(key: str) -> list[str]:

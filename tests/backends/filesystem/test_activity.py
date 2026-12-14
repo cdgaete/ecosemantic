@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from ecosemantic.backends.filesystem.activity import ACTIVITY_DIR, FilesystemActivity
+from ecosemantic.conformance.activity import ActivityConformance, draft
 from ecosemantic.errors import Unavailable
 from ecosemantic.ports.activity import ActivityPort
-from tests.conformance.activity import ActivityConformance, draft
 
 
 class TestFilesystemActivity(ActivityConformance):

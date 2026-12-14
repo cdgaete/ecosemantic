@@ -6,7 +6,13 @@ import uuid
 from datetime import datetime
 from typing import Protocol, runtime_checkable
 
+from ecosemantic.errors import NotFound
 from ecosemantic.ports.types import AgentSummary, Call, CallDraft
+
+
+def no_call(call_id: uuid.UUID) -> NotFound:
+    """The miss every activity store raises for a call it does not hold."""
+    return NotFound(f"no call {call_id}")
 
 
 @runtime_checkable

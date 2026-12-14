@@ -1,4 +1,4 @@
-import type { Uncertainty } from '@/api/types'
+import type { Exchange, Parameter, Uncertainty } from '@/api/types'
 import { formatAmount } from './format'
 
 function amount(v: number | boolean): string {
@@ -25,4 +25,22 @@ export function describeUncertainty(u: Uncertainty | null, unit: string): string
   if (u.type === 'triangular') return `triangular, ${withUnit(`${amount(p.minimum)} to ${amount(p.maximum)}`, unit)}, mode ${amount(p.loc)}`
   if (u.type === 'normal') return `normal, sd ${withUnit(amount(p.scale), unit)}${bounds(u, unit)}`
   return `lognormal, GSD² ${formatAmount(Math.exp(2 * Number(p.scale)))}${bounds(u, unit)}`
+}
+
+/**
+ * The spread a row states: its own when set, else the spread of every uncertain parameter its
+ * formula reads, each named, else none.
+ */
+export function exchangeUncertainty(exchange: Exchange, parameters: Parameter[], uncertainReads: Record<string, string[]>): string {
+  if (exchange.uncertainty !== null) return describeUncertainty(exchange.uncertainty, exchange.unit)
+  const names = uncertainReads[exchange.id] ?? []
+  if (names.length === 0) return 'none'
+  const byName = new Map(parameters.map((parameter) => [parameter.name, parameter]))
+  return names
+    .map((name) => {
+      const parameter = byName.get(name)
+      if (parameter === undefined) throw new Error(`uncertain_reads names ${name}, which ${exchange.name} does not read`)
+      return `${parameter.name}: ${describeUncertainty(parameter.uncertainty, parameter.unit)}`
+    })
+    .join('; ')
 }

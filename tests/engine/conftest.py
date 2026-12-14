@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import pytest
 
+from ecosemantic.conformance.background import fixture_background
+from ecosemantic.conformance.data import GWP, WATER
 from ecosemantic.engine.background import Background, Factors, Rows
 from ecosemantic.engine.calculation import Calculation
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import Database, DemandItem, ForegroundRef
-from tests.engine_fixture import fixture_background
-from tests.fixture_data import GWP, WATER
 
 GWP_METHOD = Method.of(GWP, "kg CO2-Eq")
 WATER_METHOD = Method.of(WATER, "m3")

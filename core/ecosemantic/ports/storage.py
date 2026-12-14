@@ -10,6 +10,7 @@ from typing import Protocol, runtime_checkable
 from ecosemantic.errors import Conflict, NotFound
 from ecosemantic.model.entities import Actor, ProductSystem
 from ecosemantic.ports.types import (
+    DeletionRecord,
     Layout,
     LogEntry,
     Outcome,
@@ -52,6 +53,11 @@ class StoragePort(Protocol):
     ) -> LogEntry: ...
 
     async def delete_product_system(self, product_system_id: uuid.UUID, actor: Actor) -> None: ...
+
+    async def deletions(self) -> list[DeletionRecord]:
+        """Every product system the store removed, oldest first, with the actor that removed
+        it and the state it went at."""
+        ...
 
     async def log(self, product_system_id: uuid.UUID) -> list[LogEntry]: ...
 

@@ -5,9 +5,10 @@ import { layoutAnswer } from './placements'
 import { resizePage } from './setup'
 import { api } from '@/api/client'
 import type { Answer, Call, ImpactArguments, ImpactResult, Method, ProductSystem, Score, Value, VariantScores } from '@/api/types'
+import { ranBy } from '@/editors/results/calculations'
 import { ResultBand } from '@/editors/results/ResultBand'
 import { GraphPage } from '@/editors/system/GraphPage'
-import { formatAmount, shortHash } from '@/lib/format'
+import { formatAmount, formatAgo, shortHash } from '@/lib/format'
 import { useUi } from '@/store/ui'
 import system from './fixtures/system.json'
 import log from './fixtures/log.json'
@@ -17,7 +18,7 @@ import recordedSplit from './fixtures/contributions_stage.json'
 
 const doc = system.value as ProductSystem
 const recorded = calculations.value[0] as unknown as Call
-const base = recordedImpact as Answer<ImpactResult>
+const base = recordedImpact as unknown as Answer<ImpactResult>
 const split = recordedSplit as unknown as Awaited<ReturnType<typeof api.contributions>>
 
 const water: Method = {
@@ -91,6 +92,22 @@ async function open(calls: Call[] = [recorded]) {
 }
 
 const band = () => within(screen.getByRole('group', { name: 'Result band' }))
+const chip = () => band().getByRole('button', { name: 'Calculation summary' })
+const method = 'gwp > climate change > GWP100'
+const summary = (name: string, score: string, unit: string) => `${name} · ${score} ${unit}`
+
+async function openSummary() {
+  fireEvent.keyDown(chip(), { key: 'Enter' })
+  return within(await screen.findByRole('menu'))
+}
+
+async function closeSummary() {
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+}
+
+const provenance = (menu: ReturnType<typeof within>, who: string) =>
+  menu.getByText((_content: string, element: Element | null) => element?.tagName === 'P' && (element.textContent ?? '').startsWith(`Ran by ${who}`))
 
 function loneBand(width: number, calls: Call[]) {
   resizePage(width)
@@ -103,9 +120,10 @@ function loneBand(width: number, calls: Call[]) {
     </>,
   )
 }
-const status = () => band().getByRole('status')
 const label = (name: string, score: number, unit: string) => `${name} ${formatAmount(score)} ${unit}`
 const runAgain = 'Run again: gwp > climate change > GWP100 · base values'
+const hashNotice = `Recorded on ${shortHash(recorded.at_hash)}; computed here on the current model, ${shortHash(doc.hash)}.`
+const heavyCall = { ...recorded, arguments: { ...recorded.arguments, variants: ['heavy'] } }
 
 beforeEach(() => {
   useUi.setState({ canvasSystemId: doc.id, canvasVariant: null, chosenEntry: null, resultCategories: {}, startedImpact: null })
@@ -113,13 +131,15 @@ beforeEach(() => {
   vi.mocked(api.contributions).mockClear()
 })
 
+afterEach(() => resizePage(1024))
+
 it('without a calculation the band offers calculate', async () => {
   await open([])
   await waitFor(() => expect(screen.getByRole('group', { name: 'Result band' })).toBeInTheDocument())
   expect(band().getByRole('button', { name: 'New calculation…' })).toBeInTheDocument()
   expect(band().queryByRole('button', { name: 'Open result' })).not.toBeInTheDocument()
-  expect(band().queryByRole('button', { name: runAgain })).not.toBeInTheDocument()
-  expect(band().queryByRole('group', { name: 'Case shown' })).not.toBeInTheDocument()
+  expect(band().queryByRole('button', { name: 'Calculation summary' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
 })
 
 it('offers only a new calculation below 768 px while no call succeeded', async () => {
@@ -130,107 +150,182 @@ it('offers only a new calculation below 768 px while no call succeeded', async (
   expect(band().queryByRole('button', { name: 'Open result' })).not.toBeInTheDocument()
 })
 
-it('opens the result of the band without starting a run', async () => {
+it('shows one compact chip naming the method and the active score', async () => {
   await open()
-  await screen.findByRole('group', { name: 'Case shown' })
-  fireEvent.click(band().getByRole('button', { name: 'Open result' }))
-  expect(place()).toBe(`/systems/${doc.id}/results/impact?call=${recorded.id}`)
-  expect(useUi.getState().startedImpact).toBeNull()
+  await screen.findByRole('button', { name: 'Calculation summary' })
+  expect(chip()).toHaveTextContent(summary(method, formatAmount(4.158), 'kg CO2-Eq'))
+  expect(band().queryByRole('group', { name: 'Case shown' })).not.toBeInTheDocument()
+  expect(band().queryByRole('button', { name: runAgain })).not.toBeInTheDocument()
+  expect(band().queryByRole('button', { name: 'New calculation…' })).not.toBeInTheDocument()
 })
 
-it('repeats the latest call on the current model, naming what it repeats', async () => {
+it('opens the popover on the method, its single category and the cases it scored', async () => {
   await open()
-  fireEvent.click(await band().findByRole('button', { name: runAgain }))
-  expect(place()).toBe(`/systems/${doc.id}/results/impact?call=${recorded.id}`)
-  expect(useUi.getState().startedImpact).toBe(doc.id)
-})
-
-it('names the three calculations in words from 1280 px', async () => {
-  resizePage(1440)
-  await open()
-  await screen.findByRole('group', { name: 'Case shown' })
-  expect(band().getByRole('button', { name: 'Open result' })).toHaveTextContent('Open result')
-  expect(band().getByRole('button', { name: runAgain })).toHaveTextContent('Run again')
-  expect(band().getByRole('button', { name: 'New calculation…' })).toHaveTextContent('New calculation…')
-})
-
-it('keeps the primary action in words and the rest in a labelled menu below 768 px', async () => {
-  loneBand(700, [recorded])
-  await screen.findByRole('group', { name: 'Case shown' })
-  expect(band().getByRole('button', { name: 'Open result' })).toHaveTextContent('Open result')
-  fireEvent.keyDown(band().getByRole('button', { name: 'More calculation actions' }), { key: 'Enter' })
-  expect(await screen.findByRole('menuitem', { name: 'New calculation…' })).toBeInTheDocument()
-  fireEvent.click(await screen.findByRole('menuitem', { name: runAgain }))
-  expect(useUi.getState().startedImpact).toBe(doc.id)
-  expect(place()).toBe(`/systems/${doc.id}/results/impact?call=${recorded.id}`)
-})
-
-afterEach(() => resizePage(1024))
-
-it('the band names the calculation and each case it scored', async () => {
-  await open([{ ...recorded, arguments: { ...recorded.arguments, variants: ['heavy'] } }])
-  const shown = await screen.findByRole('group', { name: 'Case shown' })
-  expect(band().getByTitle('gwp > climate change > GWP100')).toBeInTheDocument()
+  const menu = await openSummary()
+  expect(menu.getByTitle(method)).toBeInTheDocument()
+  expect(menu.getByText('climate change · GWP100')).toBeInTheDocument()
+  expect(menu.queryByLabelText('Category')).not.toBeInTheDocument()
+  const shown = menu.getByRole('group', { name: 'Case shown' })
   const baseCase = within(shown).getByRole('button', { name: label('Base values', 4.158, 'kg CO2-Eq') })
-  const heavy = within(shown).getByRole('button', { name: label('heavy', 5.548, 'kg CO2-Eq') })
   expect(baseCase).toHaveAttribute('aria-pressed', 'true')
-  expect(heavy).toHaveAttribute('aria-pressed', 'false')
+  await closeSummary()
 })
 
-it('a case chosen in the band is the canvas state', async () => {
-  await open([{ ...recorded, arguments: { ...recorded.arguments, variants: ['heavy'] } }])
-  const shown = await screen.findByRole('group', { name: 'Case shown' })
-  fireEvent.click(within(shown).getByRole('button', { name: /^heavy/ }))
+it('names who ran the calculation, from the person, their id, the page or the agent', () => {
+  expect(ranBy({ ...recorded, person: { id: 'p-1', name: 'Ada Lovelace' } })).toBe('Ada Lovelace')
+  expect(ranBy({ ...recorded, person: { id: 'p-1', name: null } })).toBe('p-1')
+  expect(ranBy({ ...recorded, origin: 'view', person: undefined })).toBe('page')
+  expect(ranBy({ ...recorded, person: undefined })).toBe('fixture-agent')
+})
+
+it('the popover names the agent that ran the calculation and when', async () => {
+  await open()
+  const menu = await openSummary()
+  const line = provenance(menu, 'fixture-agent')
+  const time = line.querySelector('time')
+  expect(time).toHaveAttribute('dateTime', recorded.started_at)
+  expect(time).toHaveAttribute('title', recorded.started_at)
+  expect(time).toHaveTextContent(formatAgo(recorded.started_at))
+})
+
+it('the popover names the person who ran the calculation', async () => {
+  await open([{ ...recorded, person: { id: 'p-1', name: 'Ada Lovelace' } }])
+  const menu = await openSummary()
+  expect(provenance(menu, 'Ada Lovelace')).toBeInTheDocument()
+})
+
+it('the popover names the page as the runner of a calculation the page started', async () => {
+  await open([{ ...recorded, origin: 'view', person: undefined }])
+  const menu = await openSummary()
+  expect(provenance(menu, 'page')).toBeInTheDocument()
+})
+
+it('a family switches category inside the popover', async () => {
+  await open([{ ...recorded, arguments: { product_system_id: doc.id, impact_method: 'IPCC 2021' } }])
+  const menu = await openSummary()
+  const select = menu.getByLabelText('Category')
+  expect(within(select).getAllByRole('option')).toHaveLength(2)
+  fireEvent.change(select, { target: { value: water.id } })
+  await waitFor(() =>
+    expect(within(menu.getByRole('group', { name: 'Case shown' })).getByRole('button', { name: label('Base values', 0.42, 'm3 eq') })).toBeInTheDocument(),
+  )
+  await waitFor(() => expect(splitBodies()).toContainEqual(expect.objectContaining({ by: 'stage', method_id: water.id })))
+  expect(splitBodies().some((body) => 'impact_method' in body)).toBe(false)
+  await closeSummary()
+  await waitFor(() => expect(chip()).toHaveTextContent(summary('water use · AWARE', formatAmount(0.42), 'm3 eq')))
+})
+
+it('a case chosen in the popover is the canvas state', async () => {
+  await open([heavyCall])
+  const menu = await openSummary()
+  const shown = menu.getByRole('group', { name: 'Case shown' })
+  const heavy = await within(shown).findByRole('button', { name: label('heavy', 5.548, 'kg CO2-Eq') })
+  fireEvent.click(heavy)
   expect(useUi.getState().canvasVariant).toBe('heavy')
-  await waitFor(() => expect(within(shown).getByRole('button', { name: /^heavy/ })).toHaveAttribute('aria-pressed', 'true'))
+  await waitFor(() => expect(heavy).toHaveAttribute('aria-pressed', 'true'))
   expect(screen.getByLabelText('State')).toHaveValue('heavy')
-  fireEvent.change(screen.getByLabelText('State'), { target: { value: 'lighter' } })
-  await waitFor(() => expect(status()).toHaveTextContent('scenario lighter: not in this calculation'))
-  expect(within(shown).getByRole('button', { name: /^Base values/ })).toHaveAttribute('aria-pressed', 'false')
-  expect(within(shown).getByRole('button', { name: /^heavy/ })).toHaveAttribute('aria-pressed', 'false')
+  await closeSummary()
+  await waitFor(() => expect(chip()).toHaveTextContent(summary(method, formatAmount(5.548), 'kg CO2-Eq')))
 })
 
-it('a state the calculation did not score offers to calculate with it', async () => {
-  await open([{ ...recorded, arguments: { ...recorded.arguments, variants: ['heavy'] } }])
+it('the State selector names each scored state beside its score', async () => {
+  await open([heavyCall])
+  const select = await screen.findByLabelText('State')
+  await waitFor(() =>
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      `base values — ${formatAmount(4.158)} kg CO2-Eq`,
+      `case heavy — ${formatAmount(5.548)} kg CO2-Eq`,
+      'scenario lighter',
+    ]),
+  )
+})
+
+it('a state the calculation did not score offers to calculate with it inside the popover', async () => {
+  await open([heavyCall])
   fireEvent.change(await screen.findByLabelText('State'), { target: { value: 'lighter' } })
-  fireEvent.click(await screen.findByRole('button', { name: 'Calculate with it' }))
+  await waitFor(() => expect(chip()).toHaveTextContent('not scored'))
+  const menu = await openSummary()
+  expect(menu.getByRole('status')).toHaveTextContent('scenario lighter: not in this calculation')
+  fireEvent.click(menu.getByRole('button', { name: 'Calculate with it' }))
   expect(place().startsWith(`/systems/${doc.id}/results/impact?`)).toBe(true)
   expect(search().getAll('variants')).toEqual(['heavy', 'lighter'])
 })
 
 it('a case the system no longer holds is shown and not scored', async () => {
   await open([{ ...recorded, arguments: { ...recorded.arguments, variants: ['heavy', 'gone'] } }])
-  const shown = await screen.findByRole('group', { name: 'Case shown' })
+  const menu = await openSummary()
+  const shown = menu.getByRole('group', { name: 'Case shown' })
+  await waitFor(() => expect(within(shown).getByRole('button', { name: /^gone/ })).toBeInTheDocument())
   const gone = within(shown).getByRole('button', { name: /^gone/ })
   expect(gone).toBeDisabled()
   expect(gone).toHaveTextContent('not in the system')
-  await waitFor(() => expect(impactBodies().length).toBeGreaterThan(0))
   expect(impactBodies().some((body) => (body.variants ?? []).includes('gone'))).toBe(false)
   expect(impactBodies()).toContainEqual(expect.objectContaining({ variants: ['heavy'] }))
 })
 
-it('a calculation on another hash names both', async () => {
+it('a calculation on another hash names both inside the popover', async () => {
   await open()
-  const line = `Recorded on ${shortHash(recorded.at_hash)}; computed here on the current model, ${shortHash(doc.hash)}.`
-  await waitFor(() => expect(status()).toHaveTextContent(line))
+  const menu = await openSummary()
+  await waitFor(() => expect(menu.getByRole('status')).toHaveTextContent(hashNotice))
 })
 
-it('a family shows one category chosen in the band', async () => {
-  await open([{ ...recorded, arguments: { product_system_id: doc.id, impact_method: 'IPCC 2021' } }])
-  const select = await screen.findByLabelText('Category')
-  expect(within(select).getAllByRole('option')).toHaveLength(2)
-  fireEvent.change(select, { target: { value: water.id } })
-  await waitFor(() => expect(within(screen.getByRole('group', { name: 'Case shown' })).getByRole('button', { name: label('Base values', 0.42, 'm3 eq') })).toBeInTheDocument())
-  await waitFor(() => expect(splitBodies()).toContainEqual(expect.objectContaining({ by: 'stage', method_id: water.id })))
-  expect(splitBodies().some((body) => 'impact_method' in body)).toBe(false)
-})
-
-it("open result opens the result of the band's calculation", async () => {
-  await open([{ ...recorded, arguments: { ...recorded.arguments, variants: ['heavy'] } }])
-  fireEvent.click(band().getByRole('button', { name: 'Open result' }))
+it('repeats the latest call inside the popover', async () => {
+  await open()
+  const menu = await openSummary()
+  const again = menu.getByRole('menuitem', { name: runAgain })
+  expect(again).toHaveTextContent('Run again')
+  expect(again).toHaveAttribute('title', runAgain)
+  fireEvent.click(again)
+  expect(useUi.getState().startedImpact).toBe(doc.id)
   expect(place()).toBe(`/systems/${doc.id}/results/impact?call=${recorded.id}`)
-  fireEvent.click(within(screen.getByRole('group', { name: 'Case shown' })).getByRole('button', { name: /^heavy/ }))
+})
+
+it('starts another calculation inside the popover', async () => {
+  await open()
+  const menu = await openSummary()
+  fireEvent.click(menu.getByRole('menuitem', { name: 'New calculation…' }))
+  expect(place()).toBe(`/systems/${doc.id}/results/setup`)
+})
+
+it('opens the result of the band beside the chip without starting a run', async () => {
+  resizePage(1440)
+  await open([heavyCall])
+  const opened = await band().findByRole('button', { name: 'Open result' })
+  expect(opened).toHaveTextContent('Open result')
+  fireEvent.click(opened)
+  expect(place()).toBe(`/systems/${doc.id}/results/impact?call=${recorded.id}`)
+  expect(useUi.getState().startedImpact).toBeNull()
+  fireEvent.change(screen.getByLabelText('State'), { target: { value: 'heavy' } })
+  await waitFor(() => expect(screen.getByLabelText('State')).toHaveValue('heavy'))
   fireEvent.click(band().getByRole('button', { name: 'Open result' }))
   expect(search().get('variant')).toBe('heavy')
   expect(search().get('call')).toBe(recorded.id)
+})
+
+it('keeps Open result in words from 1280 px and as an icon below', async () => {
+  resizePage(1024)
+  await open()
+  const icon = await band().findByRole('button', { name: 'Open result' })
+  expect(icon.textContent).toBe('')
+  expect(band().getByRole('button', { name: 'Calculation summary' })).toBeInTheDocument()
+})
+
+it('keeps previously scored cases in the State selector after a narrower calculation on the same method', async () => {
+  const narrow: Call = { ...recorded, id: 'narrow', arguments: { ...recorded.arguments, variants: ['lighter'] } }
+  await open([narrow, heavyCall])
+  const select = await screen.findByLabelText('State')
+  await waitFor(() =>
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      `base values — ${formatAmount(4.158)} kg CO2-Eq`,
+      `case heavy — ${formatAmount(5.548)} kg CO2-Eq`,
+      `scenario lighter — ${formatAmount(4.158)} kg CO2-Eq`,
+    ]),
+  )
+})
+
+it('keeps the chip and an Open result icon in the lone band below 768 px', async () => {
+  loneBand(700, [recorded])
+  await waitFor(() => expect(chip()).toBeInTheDocument())
+  expect(band().getByRole('button', { name: 'Open result' }).textContent).toBe('')
+  expect(band().queryByRole('button', { name: 'More calculation actions' })).not.toBeInTheDocument()
 })

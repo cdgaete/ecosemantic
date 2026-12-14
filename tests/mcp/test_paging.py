@@ -8,8 +8,8 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
+from ecosemantic.conformance.data import FIXTURE_DB
 from ecosemantic.model.entities import ProductSystem
-from tests.fixture_data import FIXTURE_DB
 
 
 def valid_calls(system_id: uuid.UUID) -> dict[str, dict[str, Any]]:

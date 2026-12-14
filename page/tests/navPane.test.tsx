@@ -1,11 +1,12 @@
-import { fireEvent, screen, within } from '@testing-library/react'
-import type { ListedDatabase, ProductSystem } from '@/api/types'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { Answer, ListedDatabase, ListedReport, ProductSystem } from '@/api/types'
 import { api } from '@/api/client'
 import { places } from '@/editors/explorer/sections'
 import { paths } from '@/lib/paths'
 import { useUi } from '@/store/ui'
 import { NavPane } from '@/window/NavPane'
 import databases from './fixtures/databases.json'
+import reports from './fixtures/reports.json'
 import system from './fixtures/system.json'
 import systems from './fixtures/systems.json'
 import { layoutAnswer } from './placements'
@@ -20,12 +21,14 @@ vi.mock('@/api/client', async (importOriginal) => {
       systems: vi.fn(async () => systems),
       databases: vi.fn(async () => databases),
       system: vi.fn(async () => system),
+      reports: vi.fn(async () => reports),
       layout: vi.fn(async () => layoutAnswer({ stages: [], shared_suppliers: [] })),
     },
   }
 })
 
 const listed = databases.value as unknown as ListedDatabase[]
+const listedReports = reports as unknown as Answer<ListedReport[]>
 function counted(name: string): ListedDatabase {
   const found = listed.find((database) => database.name === name)
   if (found === undefined) throw new Error(`the fixture lists no ${name}`)
@@ -52,6 +55,7 @@ describe('the navigation', () => {
   beforeEach(() => {
     useUi.setState({ navDatabases: {}, canvasSystemId: null })
     vi.mocked(api.layout).mockResolvedValue(layoutAnswer({ stages: [], shared_suppliers: [] }))
+    vi.mocked(api.reports).mockResolvedValue(listedReports)
   })
 
   it('folds a database until it is opened, with its count on its row', async () => {
@@ -112,5 +116,43 @@ describe('the navigation', () => {
     expect(screen.getByRole('link', { name: 'Elementary flows' })).toHaveAttribute('href', paths.explorer('looped', 'flows'))
     expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('href', paths.search('looped'))
     expect(within(await rowOf('fixture')).getByRole('button', { name: 'Expand' })).toBeInTheDocument()
+  })
+
+  it('lists the reports after the background databases, with the count its filter keeps', async () => {
+    const held = listedReports.value[0]
+    renderAt('/', <NavPane />)
+    const node = await screen.findByRole('link', { name: /^Reports/ })
+    expect(screen.getByRole('link', { name: /^Background databases/ }).compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(node).toHaveAttribute('href', paths.reports())
+    expect(await screen.findByRole('link', { name: held.title })).toHaveAttribute('href', paths.report(held.id))
+    await waitFor(() => expect(node).toHaveTextContent('1'))
+    expect(screen.queryByTitle(/^Sources moved/)).toBeNull()
+  })
+
+  it('opens a report to its numbered sections and its history', async () => {
+    const held = listedReports.value[0]
+    renderAt('/', <NavPane />)
+    fireEvent.click(within(await rowOf(held.title)).getByRole('button', { name: 'Expand' }))
+    expect(screen.getByRole('link', { name: `${held.groups[0].number} ${held.groups[0].title}` })).toHaveAttribute(
+      'href',
+      paths.reportSection(held.id, held.groups[0].id),
+    )
+    expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute('href', paths.reportHistory(held.id))
+  })
+
+  it('filters a report out by a word its title does not hold', async () => {
+    const held = listedReports.value[0]
+    renderAt('/', <NavPane />)
+    await screen.findByRole('link', { name: held.title })
+    fireEvent.change(screen.getByPlaceholderText('Filter…'), { target: { value: 'cobre' } })
+    expect(screen.queryByRole('link', { name: held.title })).toBeNull()
+    expect(screen.getByRole('link', { name: /^Reports/ })).toHaveTextContent('0')
+  })
+
+  it('marks a report whose sources moved past their pin, naming them', async () => {
+    const held = listedReports.value[0]
+    vi.mocked(api.reports).mockResolvedValue({ ...listedReports, value: [{ ...held, moved: ['widget', 'frame'] }] })
+    renderAt('/', <NavPane />)
+    expect(within(await rowOf(held.title)).getByTitle('Sources moved: widget, frame')).toBeInTheDocument()
   })
 })

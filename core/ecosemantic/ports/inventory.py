@@ -27,6 +27,12 @@ def no_flow(ref: ElementaryFlowRef) -> NotFound:
     return NotFound(f"no flow {ref.id!r} in {ref.database!r}")
 
 
+def no_database(name: str, served: Sequence[str]) -> NotFound:
+    """The miss every inventory raises for a name that is neither a database it serves nor the
+    elementary flows of one, naming the databases it serves."""
+    return NotFound(f"no database {name!r}; this store serves {sorted(served)}")
+
+
 @runtime_checkable
 class InventoryPort(Protocol):
     async def list_databases(self) -> list[Database]: ...

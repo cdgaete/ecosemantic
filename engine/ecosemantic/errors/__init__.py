@@ -120,6 +120,7 @@ class RunOpen(Conflict):
     def __init__(self, run_id: uuid.UUID, product_system_id: uuid.UUID, status: str) -> None:
         self.run_id = run_id
         self.product_system_id = product_system_id
+        self.status = status
         super().__init__(f"run {run_id} is {status}; one run at a time")
 
 

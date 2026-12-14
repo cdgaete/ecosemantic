@@ -16,8 +16,7 @@ from ecosemantic.mcp.context import Callers, ServerContext
 from ecosemantic.mcp.host import OPERATOR_ACCOUNTS, refuse_host
 from ecosemantic.mcp.reach import reach
 from ecosemantic.ports.types import Account, CredentialKind
-from ecosemantic.view.api import json_object
-from ecosemantic.view.handling import for_caller
+from ecosemantic.view.handling import for_caller, json_object
 
 KIND = TypeAdapter(CredentialKind)
 KINDS: tuple[str, ...] = get_args(CredentialKind)

@@ -9,6 +9,8 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
 from ecosemantic.backends.native.install import install
+from ecosemantic.conformance.background import fixture_bundle
+from ecosemantic.conformance.data import CODES, FIXTURE_DB, FLOW_IDS, GWP
 from ecosemantic.local import build_context
 from ecosemantic.mcp import discovery
 from ecosemantic.mcp.context import ServerContext
@@ -16,8 +18,6 @@ from ecosemantic.mcp.discovery import NO_DATABASE
 from ecosemantic.model.entities import method_id
 from ecosemantic.package.background import read_background
 from ecosemantic.ports.types import WeightingFactor, WeightingSet
-from tests.engine_fixture import fixture_bundle
-from tests.fixture_data import CODES, FIXTURE_DB, FLOW_IDS, GWP
 from tests.memory_background import MemoryInventory
 from tests.registered import registered
 
@@ -411,3 +411,14 @@ async def test_a_familys_weighting_sets_are_named(context: ServerContext) -> Non
         ("water", "1 method"),
     ]
     assert hits["weighting_sets"] == {"gwp": ["weighted", None], "water": []}
+
+
+async def test_a_method_hit_carries_the_short_label_it_is_picked_by(server: FastMCP) -> None:
+    async with Client(server) as client:
+        hits = (
+            await client.call_tool("search_methods", {"database": FIXTURE_DB, "query": "fixture"})
+        ).structured_content["items"]
+    assert {(hit["impact_method"], hit["short_label"]) for hit in hits} == {
+        ("gwp", "Climate change"),
+        ("water", "Water use"),
+    }

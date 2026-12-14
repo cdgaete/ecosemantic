@@ -3,7 +3,7 @@ import { menus, type MenuContext, type MenuItem } from '@/window/menus'
 const nothing = (): void => undefined
 
 function context(patch: Partial<MenuContext>): MenuContext {
-  return { systemId: null, resultOpen: false, openRequests: 0, theme: 'dark', inspector: 'open', inspectorShown: true, openInspector: nothing, closeInspector: nothing, toggleWidened: nothing, openNavigation: nothing, importFile: nothing, downloadResult: nothing, setTheme: nothing, newRequest: nothing, reorganise: nothing, resetLayout: nothing, ...patch }
+  return { systemId: null, resultOpen: false, openRequests: 0, theme: 'dark', inspector: 'open', inspectorShown: true, openInspector: nothing, closeInspector: nothing, toggleWidened: nothing, openNavigation: nothing, importFile: nothing, downloadResult: nothing, pinResult: nothing, setTheme: nothing, newRequest: nothing, reorganise: nothing, resetLayout: nothing, ...patch }
 }
 
 function seek(items: MenuItem[], key: string): MenuItem | null {
@@ -51,6 +51,16 @@ describe('menus', () => {
   it('offer a result as files only while one is open', () => {
     expect(find(all({ systemId: 's1' }), 'download').disabled).toBe(true)
     expect(find(all({ systemId: 's1', resultOpen: true }), 'download').disabled).toBe(false)
+  })
+
+  it('offer pinning the result on screen to a report, only while one is open', () => {
+    expect(find(all({ systemId: 's1' }), 'pin-result').disabled).toBe(true)
+    expect(find(all({ systemId: 's1', resultOpen: true }), 'pin-result').disabled).toBe(false)
+    expect(find(all({ systemId: 's1', resultOpen: true }), 'pin-result').label).toBe('Pin result to report…')
+    const ran = vi.fn()
+    const item = find(menus(context({ systemId: 's1', resultOpen: true, pinResult: ran })).flatMap((menu) => menu.items), 'pin-result')
+    item.run?.()
+    expect(ran).toHaveBeenCalled()
   })
 
   it('open the list of product systems from File', () => {

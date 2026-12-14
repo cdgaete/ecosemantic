@@ -32,8 +32,10 @@ from ecosemantic.events import EventBus, following
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import Person
+from ecosemantic.package.reports import StoredReports
 from tests.memory_activity import MemoryActivity
 from tests.memory_installs import MemoryInstaller, MemoryInstalls
+from tests.memory_reports import MemoryReportRecords
 from tests.memory_runs import MemoryLauncher, MemoryRuns
 from tests.memory_storage import MemoryStorage
 
@@ -51,12 +53,13 @@ def store_of(base: ServerContext, view_url: str) -> ServerContext:
     serves."""
     return dataclasses.replace(
         base,
-        storage=MemoryStorage(),
+        storage=MemoryStorage(base.resolver),
         activity=MemoryActivity(),
         runs=MemoryRuns(),
         launcher=MemoryLauncher(),
         installs=MemoryInstalls(),
         installer=MemoryInstaller([]),
+        reports=StoredReports(MemoryReportRecords()),
         events=EventBus(),
         locks={},
         watchers=set(),
@@ -85,7 +88,13 @@ class Host:
         async with AsyncExitStack() as stack:
             for store in self._distinct():
                 await stack.enter_async_context(
-                    following(store.storage, store.runs, store.installs, store.events)
+                    following(
+                        store.storage,
+                        store.runs,
+                        store.installs,
+                        store.events,
+                        reports=store.reports,
+                    )
                 )
             yield
 
@@ -162,20 +171,23 @@ async def posted(
     method: str,
     params: dict[str, object],
     client: str = "claude",
+    headers: Mapping[str, str] | None = None,
+    path: str = PATH,
 ) -> httpx2.Response:
     """One raw post on 2026-07-28, carrying the person's headers, the client's name in `_meta`,
-    and the headers the method's envelope states."""
-    headers = {
+    the headers the method's envelope states and any the caller adds."""
+    sent = {
         "accept": "application/json, text/event-stream",
         "content-type": "application/json",
         MCP_PROTOCOL_VERSION_HEADER: PROTOCOL,
         MCP_METHOD_HEADER: method,
     }
     if person is not None:
-        headers[PERSON] = person
+        sent[PERSON] = person
     named = NAME_BEARING_METHODS.get(method)
     if named is not None and isinstance(params.get(named), str):
-        headers[MCP_NAME_HEADER] = str(params[named])
+        sent[MCP_NAME_HEADER] = str(params[named])
+    sent.update(headers or {})
     body = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -190,4 +202,4 @@ async def posted(
         },
     }
     async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=BASE) as http:
-        return await asyncio.wait_for(http.post(PATH, headers=headers, json=body), timeout=15)
+        return await asyncio.wait_for(http.post(path, headers=sent, json=body), timeout=15)
