@@ -26,23 +26,24 @@ export function RequestForm({ systemId, atHash, system, entity, entityId, onDone
   const [message, setMessage] = useState('')
   const post = usePostRequest(systemId)
   const kinds: RequestKind[] = named ? ['edit', 'return', 'approve'] : ['return', 'approve']
-  const submit = async () => {
-    await post.mutateAsync({
-      ...(actor === null ? {} : { actor }),
-      kind,
-      at_hash: atHash,
-      message,
-      ...(entity !== undefined ? { entity } : {}),
-      ...(entity !== undefined && entityId !== undefined ? { entity_id: entityId } : {}),
-    })
-    onDone()
-  }
+  const submit = () =>
+    post.mutate(
+      {
+        ...(actor === null ? {} : { actor }),
+        kind,
+        at_hash: atHash,
+        message,
+        ...(entity !== undefined ? { entity } : {}),
+        ...(entity !== undefined && entityId !== undefined ? { entity_id: entityId } : {}),
+      },
+      { onSuccess: onDone },
+    )
   return (
     <form
       className="grid max-w-xl grid-cols-[110px_minmax(0,1fr)] items-center gap-2 text-sm"
       onSubmit={(e) => {
         e.preventDefault()
-        void submit()
+        submit()
       }}
     >
       <label htmlFor="request-kind">Kind</label>

@@ -101,7 +101,7 @@ export function Window() {
             <Canvas systemId={drawn} />
           </div>
         )}
-        {overlay ? <div aria-hidden data-scrim title={sheet.label} className="absolute inset-0 bg-black/30" onClick={leaveSheet} /> : null}
+        {overlay ? <div aria-hidden data-scrim title={sheet.label} className="absolute inset-0 bg-scrim/30" onClick={leaveSheet} /> : null}
         <div
           ref={grid}
           className={cn(

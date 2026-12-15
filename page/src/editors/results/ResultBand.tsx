@@ -133,12 +133,12 @@ function Row({ systemId, band }: { systemId: string; band: Band }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label="Calculation summary"
+          aria-label={`${summary}, calculation summary`}
           title={summary}
           className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'nodrag min-w-0 max-w-60 xl:max-w-72 justify-start font-normal')}
         >
           <span className="min-w-0 truncate text-muted-foreground">{named}</span>
-          <span aria-hidden className="shrink-0 text-muted-foreground">{' · '}</span>
+          <span className="shrink-0 text-muted-foreground">{' · '}</span>
           <span className="shrink-0 tabular-nums font-medium">{activeText}</span>
           {band.hashLine === null && band.unscored === null ? null : (
             <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />

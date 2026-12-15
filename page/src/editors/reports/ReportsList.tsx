@@ -62,16 +62,13 @@ function NewReport() {
   const create = useCreateReport()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const submit = async () => {
-    const written = await create.mutateAsync({ actor, title, description })
-    go(paths.reportEdit(written.value.id))
-  }
+  const submit = () => create.mutate({ actor, title, description }, { onSuccess: (written) => go(paths.reportEdit(written.value.id)) })
   return (
     <form
       className="grid max-w-xl grid-cols-[110px_minmax(0,1fr)] items-center gap-2 pb-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault()
-        void submit()
+        submit()
       }}
     >
       <label htmlFor="report-title">Title</label>

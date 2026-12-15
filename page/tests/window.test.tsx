@@ -102,6 +102,19 @@ const rowsOf = (element: Element): number[] => {
   return Array.from({ length: span }, (_, index) => start + index)
 }
 
+const boxAt = (left: number, width: number): DOMRect => ({ left, right: left + width, top: 0, bottom: 900, width, height: 900, x: left, y: 0, toJSON: () => ({}) })
+
+let restores: (() => void)[] = []
+
+// jsdom lays nothing out, so a panel is handed the box the layout would give it, read through the label it carries
+function laidOut(label: string, rect: () => DOMRect): void {
+  const original = HTMLElement.prototype.getBoundingClientRect
+  const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
+    return this.getAttribute('aria-label') === label ? rect() : original.call(this)
+  })
+  restores.push(() => spy.mockRestore())
+}
+
 describe('window', () => {
   beforeEach(() => {
     useUi.setState({ pinned: [], details: null, lastDetails: null, canvasSystemId: null, inspector: 'open', inspectorWidth: null, resultWidth: null, timelineOpen: true, toolsOffset: null, origins: { explorer: null, results: null }, sheetOpen: false, navOpen: false })
@@ -109,6 +122,8 @@ describe('window', () => {
 
   afterEach(() => {
     window.innerWidth = 1024
+    for (const restore of restores) restore()
+    restores = []
   })
 
   it('opens a system as its graph with Activity beside it', async () => {
@@ -358,6 +373,14 @@ describe('window', () => {
     expect(useUi.getState().resultWidth).toBeNull()
     expect(useUi.getState().inspectorWidth).toBe(600)
     expect(drawer.style.width).toBe('')
+  })
+
+  it('says the width of the result drawer on its edge, at its own width', async () => {
+    window.innerWidth = 1440
+    laidOut('Result', () => boxAt(708, 720))
+    renderAt(result, <App router={false} />)
+    const drawer = await screen.findByRole('region', { name: 'Result' })
+    expect(within(drawer).getByRole('separator', { name: 'Resize the result drawer' })).toHaveAttribute('aria-valuenow', '720')
   })
 
   it('leaves the drawer on a click on the exposed graph, and keeps it on a click inside it and on the end of a drag', async () => {
@@ -712,6 +735,26 @@ describe('window', () => {
     expect(inspector.style.width).toBe('')
   })
 
+  it('says the width of the inspector on its edge, at its own width and as dragged', async () => {
+    window.innerWidth = 1440
+    let box = boxAt(1028, 400)
+    laidOut('Inspector', () => box)
+    const open = renderAt(base, <App router={false} />)
+    const inspector = await screen.findByRole('complementary', { name: 'Inspector' })
+    const edge = within(inspector).getByRole('separator', { name: 'Resize the inspector' })
+    expect(edge).toHaveAttribute('aria-valuenow', '400')
+    fireEvent.pointerDown(edge, { clientX: 1028 })
+    fireEvent.pointerMove(window, { clientX: 828 })
+    expect(edge).toHaveAttribute('aria-valuenow', '600')
+    fireEvent.pointerUp(window)
+    open.unmount()
+    useUi.setState({ inspector: 'widened', inspectorWidth: null })
+    box = boxAt(588, 840)
+    renderAt(base, <App router={false} />)
+    const widened = await screen.findByRole('complementary', { name: 'Inspector' })
+    expect(within(widened).getByRole('separator', { name: 'Resize the inspector' })).toHaveAttribute('aria-valuenow', '840')
+  })
+
   it('resizes the inspector from the keyboard', async () => {
     window.innerWidth = 1440
     renderAt(base, <App router={false} />)
@@ -942,9 +985,10 @@ describe('window', () => {
     renderAt(paths.process(system.value.id, widget.code), <App router={false} />)
     await waitFor(() => expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('aria-current', 'page'))
     fireEvent.click(screen.getByRole('button', { name: 'Pin process for quick access' }))
-    const held = screen.getByRole('button', { name: 'Unpin process' })
+    const held = screen.getByRole('button', { name: 'Pinned, unpin process' })
     expect(held).toHaveAttribute('aria-pressed', 'true')
     expect(held).toHaveTextContent('Pinned')
+    expect(held).toHaveAccessibleName(new RegExp(`^${held.textContent!.trim()}`))
     fireEvent.click(held)
     expect(useUi.getState().pinned).toEqual([])
     expect(screen.getByRole('button', { name: 'Pin process for quick access' })).toBeInTheDocument()

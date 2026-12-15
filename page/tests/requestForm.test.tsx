@@ -6,12 +6,13 @@ import { useRequestDialog } from '@/requests/useRequestDialog'
 import { useUi } from '@/store/ui'
 import { Profile } from '@/window/Profile'
 import type { ProductSystem, ServerInfo } from '@/api/types'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import databases from './fixtures/databases.json'
 import server from './fixtures/server.json'
 import system from './fixtures/system.json'
 import systems from './fixtures/systems.json'
 import { layoutAnswer } from './placements'
+import { unhandledDuring } from './unhandled'
 
 const posted = vi.fn(async (_id: string, draft: unknown) => ({ ...(draft as object), id: 'r1', seq: 1, open: true }))
 vi.mock('@/api/client', async (importOriginal) => {
@@ -89,6 +90,21 @@ describe('request form', () => {
     fireEvent.click(screen.getByText('Post request'))
     await waitFor(() => expect(posted).toHaveBeenCalled())
     expect(posted.mock.calls[0][1]).not.toHaveProperty('actor')
+  })
+
+  it('shows a refused request under its button, stays open and leaves no rejection unhandled', async () => {
+    const refusal = 'the product system moved past h1; read it again'
+    posted.mockRejectedValueOnce(new ApiError(409, { error: 'conflict', message: refusal, details: {} }))
+    useUi.setState({ person: 'Carlos' })
+    const onDone = vi.fn()
+    const unhandled = await unhandledDuring(async () => {
+      renderAt('/', <RequestForm systemId="s1" atHash="h1" system={doc} entity="process" entityId="frame" onDone={onDone} />)
+      fireEvent.change(await screen.findByLabelText('Message'), { target: { value: 'use the organic yarn' } })
+      fireEvent.click(screen.getByText('Post request'))
+      expect(await screen.findByText(refusal)).toBeInTheDocument()
+    })
+    expect(unhandled).toEqual([])
+    expect(onDone).not.toHaveBeenCalled()
   })
 
   it('holds nothing back while the server has not said who writes', () => {

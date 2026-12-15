@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createElement } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Screens } from '@/App'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import { keys } from '@/api/queries'
 import { useHeldStream } from '@/api/stream'
 import { paths } from '@/lib/paths'
@@ -19,6 +19,7 @@ import reports from './fixtures/reports.json'
 import reportsDeleted from './fixtures/reports_deleted.json'
 import server from './fixtures/server.json'
 import { renderAt } from './render'
+import { unhandledDuring } from './unhandled'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -83,6 +84,19 @@ describe('the reports the store holds', () => {
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'A second look' } })
     fireEvent.click(screen.getByRole('button', { name: 'New report' }))
     await waitFor(() => expect(screen.getByTestId('place')).toHaveTextContent(paths.reportEdit('made-up-report')))
+  })
+
+  it('shows a refused new report under its button and leaves no rejection unhandled', async () => {
+    const refusal = 'EcoSemantic Cloud holds no reports yet; write a report on an engine of your own'
+    vi.mocked(api.createReport).mockRejectedValue(new ApiError(501, { error: 'not_supported', message: refusal, details: {} }))
+    const unhandled = await unhandledDuring(async () => {
+      renderAt('/reports', <><Screens /><Place /></>)
+      fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'A second look' } })
+      fireEvent.click(screen.getByRole('button', { name: 'New report' }))
+      expect(await screen.findByText(refusal)).toBeInTheDocument()
+    })
+    expect(unhandled).toEqual([])
+    expect(screen.getByTestId('place')).toHaveTextContent('/reports')
   })
 
   it('says so while no report is held', async () => {

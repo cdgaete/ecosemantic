@@ -2,6 +2,10 @@
 
 Each release names what it adds, changes and removes, newest first.
 
+## 0.3.2
+
+- *New report* and *Post request* send their write through the mutation's `mutate` and move on in its `onSuccess`, so a refused write shows its message under the button and leaves no rejection unhandled (`page/src/editors/reports/ReportsList.tsx`, `page/src/requests/RequestForm.tsx`); `page/tests/unhandled.ts` records the rejections no handler took while a test ran.
+
 ## 0.3.1
 
 - **Changed:** `ContributionResult` leaves out of a dump each of `processes`, `root`, `truncated`, `flows`, `stages` and `cut` that holds nothing, so a decomposition's answer carries the row its axis names and no row of the others, and a reader of one still finds none where the field is absent; `page/src/api/types.ts` types the six as optional, `cutNotice` takes a `Cut | undefined`, and the contribution tree, stage, flow and process pages read an absent row as `undefined`.

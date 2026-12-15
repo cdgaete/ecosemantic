@@ -87,7 +87,7 @@ export function Inspector() {
           <Button
             size="sm"
             variant="ghost"
-            aria-label={`Unpin ${NOUN_OF[details.kind]}`}
+            aria-label={`Pinned, unpin ${NOUN_OF[details.kind]}`}
             aria-pressed={true}
             className="h-7 shrink-0 bg-foreground/8 px-2 text-xs hover:bg-foreground/12"
             onClick={() => unpin(details.id)}

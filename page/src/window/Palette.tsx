@@ -42,7 +42,7 @@ export function Palette({ menus, go }: { menus: Menu[]; go: (path: string) => vo
   const here = useLocation().pathname
   const narrow = !useMinWidth(NARROW_BELOW)
   return (
-    <Command.Dialog open={open} onOpenChange={setOpen} label="Command palette" loop filter={MATCHES_WORDS} overlayClassName="fixed inset-0 z-40 bg-black/40" contentClassName="fixed top-[18%] left-1/2 z-50 w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl">
+    <Command.Dialog open={open} onOpenChange={setOpen} label="Command palette" loop filter={MATCHES_WORDS} overlayClassName="fixed inset-0 z-40 bg-scrim/40" contentClassName="fixed top-[18%] left-1/2 z-50 w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl">
       <Command.Input placeholder="Go to a process, a database, a page or a command…" className="w-full border-b bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground" />
       <Command.List className="max-h-[50vh] overflow-auto p-1 text-sm">
         <Command.Empty className="px-2 py-3 text-muted-foreground">Nothing matches.</Command.Empty>

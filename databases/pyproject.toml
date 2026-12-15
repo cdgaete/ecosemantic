@@ -1,6 +1,6 @@
 [project]
 name = "ecosemantic-databases"
-version = "0.3.1"
+version = "0.3.2"
 description = "Native EcoSemantic bundles built from a source database's own files."
 requires-python = ">=3.12"
 license = "PolyForm-Noncommercial-1.0.0"
@@ -20,8 +20,8 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "ecosemantic-engine==0.3.1",
-    "ecosemantic-core==0.3.1",
+    "ecosemantic-engine==0.3.2",
+    "ecosemantic-core==0.3.2",
     "pydantic>=2.12,<3",
     "olca-schema==2.4.0",
     "pyyaml>=6.0.1,<7",

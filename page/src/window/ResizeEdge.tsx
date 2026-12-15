@@ -17,7 +17,17 @@ export interface ResizeEdgeProps {
  */
 export function ResizeEdge({ label, panel, width, onDrag, onDrop, onReset }: ResizeEdgeProps) {
   const [dragging, setDragging] = useState(false)
+  const [measured, setMeasured] = useState<number | null>(null)
   const dragged = useRef<number | null>(null)
+  useEffect(() => {
+    const held = panel()
+    if (held === null) return
+    const read = () => setMeasured(Math.round(held.getBoundingClientRect().width))
+    read()
+    const observer = new ResizeObserver(read)
+    observer.observe(held)
+    return () => observer.disconnect()
+  }, [panel])
   useEffect(() => {
     if (!dragging) return
     const move = (event: PointerEvent) => {
@@ -55,7 +65,7 @@ export function ResizeEdge({ label, panel, width, onDrag, onDrop, onReset }: Res
       aria-label={label}
       aria-valuemin={NARROWEST}
       aria-valuemax={Math.round(window.innerWidth * WIDEST_SHARE)}
-      aria-valuenow={width ?? undefined}
+      aria-valuenow={width ?? measured ?? undefined}
       tabIndex={0}
       title="Drag to resize; double-click to return to the usual width"
       className={cn(

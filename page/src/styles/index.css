@@ -36,6 +36,7 @@
   --node-border: 42 135 67;
   --link-stroke: 75 85 101;
   --xy-edge-stroke: rgb(var(--link-stroke));
+  --scrim: 0 0 0;
   --role-system: 23 128 143;
   --role-process: 42 135 67;
   --role-product: 23 128 143;
@@ -76,11 +77,11 @@
   --primary-foreground: 15 23 42;
   --secondary: 30 41 59;
   --secondary-foreground: 107 203 119;
-  --accent: 77 150 169;
+  --accent: 109 169 184;
   --accent-foreground: 15 23 42;
   --muted: 30 41 59;
   --muted-foreground: 148 163 184;
-  --destructive: 255 107 107;
+  --destructive: 255 116 116;
   --destructive-foreground: 15 23 42;
   --border: 51 65 85;
   --input: 51 65 85;
@@ -97,6 +98,7 @@
   --node-border: 107 203 119;
   --link-stroke: 148 163 184;
   --xy-edge-stroke: rgb(var(--link-stroke));
+  --scrim: 0 0 0;
   --role-system: 95 179 196;
   --role-process: 107 203 119;
   --role-product: 95 179 196;
@@ -156,6 +158,7 @@
   --color-selected: rgb(var(--selected));
   --color-node-border: rgb(var(--node-border));
   --color-link-stroke: rgb(var(--link-stroke));
+  --color-scrim: rgb(var(--scrim));
   --color-role-system: rgb(var(--role-system));
   --color-role-process: rgb(var(--role-process));
   --color-role-product: rgb(var(--role-product));

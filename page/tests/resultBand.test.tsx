@@ -92,7 +92,7 @@ async function open(calls: Call[] = [recorded]) {
 }
 
 const band = () => within(screen.getByRole('group', { name: 'Result band' }))
-const chip = () => band().getByRole('button', { name: 'Calculation summary' })
+const chip = () => band().getByRole('button', { name: /, calculation summary$/ })
 const method = 'gwp > climate change > GWP100'
 const summary = (name: string, score: string, unit: string) => `${name} · ${score} ${unit}`
 
@@ -138,7 +138,7 @@ it('without a calculation the band offers calculate', async () => {
   await waitFor(() => expect(screen.getByRole('group', { name: 'Result band' })).toBeInTheDocument())
   expect(band().getByRole('button', { name: 'New calculation…' })).toBeInTheDocument()
   expect(band().queryByRole('button', { name: 'Open result' })).not.toBeInTheDocument()
-  expect(band().queryByRole('button', { name: 'Calculation summary' })).not.toBeInTheDocument()
+  expect(band().queryByRole('button', { name: /, calculation summary$/ })).not.toBeInTheDocument()
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
 })
 
@@ -152,11 +152,17 @@ it('offers only a new calculation below 768 px while no call succeeded', async (
 
 it('shows one compact chip naming the method and the active score', async () => {
   await open()
-  await screen.findByRole('button', { name: 'Calculation summary' })
+  await screen.findByRole('button', { name: /, calculation summary$/ })
   expect(chip()).toHaveTextContent(summary(method, formatAmount(4.158), 'kg CO2-Eq'))
   expect(band().queryByRole('group', { name: 'Case shown' })).not.toBeInTheDocument()
   expect(band().queryByRole('button', { name: runAgain })).not.toBeInTheDocument()
   expect(band().queryByRole('button', { name: 'New calculation…' })).not.toBeInTheDocument()
+})
+
+it('names the calculation chip by the text it shows, then what it is', async () => {
+  await open()
+  await screen.findByRole('button', { name: /, calculation summary$/ })
+  expect(chip()).toHaveAccessibleName(`${chip().textContent!.trim()}, calculation summary`)
 })
 
 it('opens the popover on the method, its single category and the cases it scored', async () => {
@@ -307,7 +313,7 @@ it('keeps Open result in words from 1280 px and as an icon below', async () => {
   await open()
   const icon = await band().findByRole('button', { name: 'Open result' })
   expect(icon.textContent).toBe('')
-  expect(band().getByRole('button', { name: 'Calculation summary' })).toBeInTheDocument()
+  expect(band().getByRole('button', { name: /, calculation summary$/ })).toBeInTheDocument()
 })
 
 it('keeps previously scored cases in the State selector after a narrower calculation on the same method', async () => {
