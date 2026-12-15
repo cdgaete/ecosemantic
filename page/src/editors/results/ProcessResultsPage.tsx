@@ -20,7 +20,7 @@ export function ProcessResultsPage({ result }: { result: Result }) {
   const parts = useContributions(id, result.hash, { by: 'process', method_id: chosen?.method_id, top_n: 50, cutoff: cutoff / 100, demand: demandOf(params!, result.root), ...(variant !== null ? { variant } : {}) }, chosen !== undefined && !result.stale)
   const answer = parts.data?.value
   const total = answer?.total
-  const cut = answer?.cut ?? null
+  const cut = answer?.cut
   const unit = total?.unit ?? chosen?.unit ?? ''
   const columns: Column<Hotspot>[] = [
     { key: 'share', header: 'Contribution', align: 'right', render: (h) => formatShare(h.fraction) },
@@ -31,7 +31,7 @@ export function ProcessResultsPage({ result }: { result: Result }) {
   ]
   const summary: SummaryRow[] = []
   if (total !== undefined) {
-    if (cut !== null) {
+    if (cut !== undefined) {
       const rest = cut.below_score + cut.unlisted_score
       summary.push({ key: 'rest', cells: { share: formatShare(total.value === 0 ? null : rest / total.value), process: 'Rest', score: formatAmount(rest) } })
     }

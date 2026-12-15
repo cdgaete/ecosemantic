@@ -384,16 +384,14 @@ const CONTRIBUTION_RESULT_KEYS = {
   credit_loops: true,
   linked_credit_loops: true,
   treatments_run_backwards: true,
-  processes: true,
-  root: true,
-  truncated: true,
-  flows: true,
-  stages: true,
-  cut: true,
   variant: true,
   product_system_id: true,
   at_hash: true,
-} satisfies Record<keyof ContributionResult, true>
+} satisfies Record<Exclude<keyof ContributionResult, ContributionRow>, true>
+
+type ContributionRow = 'processes' | 'root' | 'truncated' | 'flows' | 'stages' | 'cut'
+
+const CONTRIBUTION_ROW_OF = { process: 'processes', path: 'root', flow: 'flows', stage: 'stages' } as const satisfies Record<ContributionResult['by'], ContributionRow>
 
 const CUT_KEYS = { cutoff: true, below: true, share: true, below_score: true, unlisted: true, unlisted_share: true, unlisted_score: true } satisfies Record<keyof Cut, true>
 
@@ -827,7 +825,12 @@ function expectScoreKeys(score: Score, methods: Method[]): void {
 }
 
 function expectContributionKeys(result: ContributionResult): void {
-  expectKeys(result, CONTRIBUTION_RESULT_KEYS)
+  const { processes, root, truncated, flows, stages, cut, ...always } = result
+  expectKeys(always, CONTRIBUTION_RESULT_KEYS)
+  const carried = { processes, root, flows, stages }
+  expect(Object.entries(carried).filter(([, rows]) => rows !== undefined).map(([name]) => name)).toEqual([CONTRIBUTION_ROW_OF[result.by]])
+  expect(truncated !== undefined).toBe(result.by === 'path')
+  expect(cut !== undefined).toBe(result.by === 'process' || result.by === 'flow')
   expectKeys(result.method, METHOD_KEYS)
   expectKeys(result.total, SCORE_KEYS)
   expect(result.total.method_id).toBe(result.method.id)
@@ -1101,13 +1104,13 @@ describe('recorded response keys match the types field for field', () => {
     expectKeys(typedByProcess, ANSWER_KEYS)
     expectContributionKeys(typedByProcess.value)
     const processes = typedByProcess.value.processes
-    expect(processes).not.toBeNull()
+    expect(processes).toBeDefined()
     processes?.forEach((hotspot) => {
       expectKeys(hotspot, HOTSPOT_KEYS)
       expectRefKeys(hotspot.ref)
     })
-    expect(typedByProcess.value.root).toBeNull()
-    expect(typedByProcess.value.flows).toBeNull()
+    expect(typedByProcess.value.root).toBeUndefined()
+    expect(typedByProcess.value.flows).toBeUndefined()
     if (typedByProcess.value.cut) expectKeys(typedByProcess.value.cut, CUT_KEYS)
   })
 
@@ -1115,30 +1118,30 @@ describe('recorded response keys match the types field for field', () => {
     expectKeys(typedByFlow, ANSWER_KEYS)
     expectContributionKeys(typedByFlow.value)
     const flows = typedByFlow.value.flows
-    expect(flows).not.toBeNull()
+    expect(flows).toBeDefined()
     flows?.forEach((hotspot) => {
       expectKeys(hotspot, FLOW_HOTSPOT_KEYS)
       expectKeys(hotspot.flow, ELEMENTARY_FLOW_REF_KEYS)
     })
-    expect(typedByFlow.value.processes).toBeNull()
-    expect(typedByFlow.value.root).toBeNull()
+    expect(typedByFlow.value.processes).toBeUndefined()
+    expect(typedByFlow.value.root).toBeUndefined()
   })
 
   it('contributions by path', () => {
     expectKeys(typedByPath, ANSWER_KEYS)
     expectContributionKeys(typedByPath.value)
-    expect(typedByPath.value.root).not.toBeNull()
+    expect(typedByPath.value.root).toBeDefined()
     if (typedByPath.value.root) expectTreeNodeKeys(typedByPath.value.root)
-    expect(typedByPath.value.processes).toBeNull()
-    expect(typedByPath.value.flows).toBeNull()
-    expect(typedByPath.value.cut).toBeNull()
+    expect(typedByPath.value.processes).toBeUndefined()
+    expect(typedByPath.value.flows).toBeUndefined()
+    expect(typedByPath.value.cut).toBeUndefined()
   })
 
   it('contributions by stage', () => {
     expectKeys(typedByStage, ANSWER_KEYS)
     expectContributionKeys(typedByStage.value)
     const stages = typedByStage.value.stages
-    expect(stages).not.toBeNull()
+    expect(stages).toBeDefined()
     stages?.forEach((part) => {
       expectKeys(part, STAGE_PART_KEYS)
       part.processes.forEach((process) => {
@@ -1152,9 +1155,9 @@ describe('recorded response keys match the types field for field', () => {
       })
     })
     expect(typedByStage.value.by).toBe('stage')
-    expect(typedByStage.value.processes).toBeNull()
-    expect(typedByStage.value.root).toBeNull()
-    expect(typedByStage.value.flows).toBeNull()
+    expect(typedByStage.value.processes).toBeUndefined()
+    expect(typedByStage.value.root).toBeUndefined()
+    expect(typedByStage.value.flows).toBeUndefined()
   })
 
   it('inventory', () => {

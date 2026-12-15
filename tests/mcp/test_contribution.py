@@ -143,7 +143,7 @@ async def test_by_process_is_an_exact_partition(server: FastMCP, widget: uuid.UU
                 {"product_system_id": str(widget), "method_id": GWP_ID, "by": "process"},
             )
         ).structured_content["value"]
-    assert out["by"] == "process" and out["root"] is None
+    assert out["by"] == "process" and "root" not in out
     assert out["method"]["id"] == out["total"]["method_id"] == GWP_ID
     assert out["total"]["value"] == pytest.approx(4.158)
     assert out["database"]["fingerprint"] == FIXTURE_FINGERPRINT
@@ -167,7 +167,7 @@ async def test_by_path_nests_and_sums_to_each_parent(server: FastMCP, widget: uu
                 },
             )
         ).structured_content["value"]
-    assert out["by"] == "path" and out["processes"] is None
+    assert out["by"] == "path" and "processes" not in out
     assert out["root"]["score"] == pytest.approx(4.158)
     assert out["truncated"] is False
     _sums_to_parent(out["root"])
@@ -235,7 +235,7 @@ async def test_by_flow_partitions_the_total_over_substances(
                 {"product_system_id": str(widget), "method_id": GWP_ID, "by": "flow"},
             )
         ).structured_content["value"]
-    assert out["by"] == "flow" and out["processes"] is None and out["root"] is None
+    assert out["by"] == "flow" and "processes" not in out and "root" not in out
     assert sum(f["score"] for f in out["flows"]) == pytest.approx(out["total"]["value"])
     assert out["flows"][0]["name"] == "Carbon dioxide, fossil"
     assert out["flows"][0]["fraction"] == pytest.approx(3.85 / 4.158)
@@ -265,7 +265,7 @@ async def test_a_list_by_process_or_by_flow_drops_what_is_under_the_cutoff_and_s
     assert [f["name"] for f in flows["flows"]] == ["Carbon dioxide, fossil"]
     assert flows["cut"]["below"] == 1
     assert flows["cut"]["share"] == pytest.approx(0.308 / 4.158)
-    assert path["cut"] is None
+    assert "cut" not in path
 
 
 async def test_a_list_top_n_cuts_short_says_what_it_leaves_unlisted(
@@ -579,7 +579,7 @@ async def test_an_omitted_by_splits_a_staged_system_by_stage(
     async with Client(page_server) as client:
         split = (await client.call_tool("contribution_analysis", args)).structured_content
     out = split["value"]
-    assert out["by"] == "stage" and out["processes"] is None and out["root"] is None
+    assert out["by"] == "stage" and "processes" not in out and "root" not in out
     assert [s["stage"] for s in out["stages"]] == ["assembly", "materials"]
     assert [s["score"] for s in out["stages"]] == pytest.approx([2.49, 1.668])
     assert out["total"]["value"] == pytest.approx(4.158)
@@ -593,7 +593,7 @@ async def test_an_omitted_by_splits_an_unstaged_system_by_process(
     async with Client(page_server) as client:
         split = (await client.call_tool("contribution_analysis", args)).structured_content
     out = split["value"]
-    assert out["by"] == "process" and out["stages"] is None and out["root"] is None
+    assert out["by"] == "process" and "stages" not in out and "root" not in out
     assert out["total"]["value"] == pytest.approx(4.158)
     assert sum(p["score"] for p in out["processes"]) == pytest.approx(4.158)
     assert urlsplit(split["view_url"]).path.endswith("/results/processes")
@@ -605,7 +605,7 @@ async def test_an_explicit_by_process_keeps_a_staged_system_flat(
     args = {"product_system_id": str(staged), "method_id": GWP_ID, "by": "process"}
     async with Client(server) as client:
         out = (await client.call_tool("contribution_analysis", args)).structured_content["value"]
-    assert out["by"] == "process" and out["stages"] is None and out["root"] is None
+    assert out["by"] == "process" and "stages" not in out and "root" not in out
     assert sum(p["score"] for p in out["processes"]) == pytest.approx(4.158)
 
 

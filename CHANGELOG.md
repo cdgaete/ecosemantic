@@ -2,6 +2,10 @@
 
 Each release names what it adds, changes and removes, newest first.
 
+## 0.3.1
+
+- **Changed:** `ContributionResult` leaves out of a dump each of `processes`, `root`, `truncated`, `flows`, `stages` and `cut` that holds nothing, so a decomposition's answer carries the row its axis names and no row of the others, and a reader of one still finds none where the field is absent; `page/src/api/types.ts` types the six as optional, `cutNotice` takes a `Cut | undefined`, and the contribution tree, stage, flow and process pages read an absent row as `undefined`.
+
 ## 0.3.0
 
 - The comparison panel heads each section by its column's short label with the full one as its title and its unit, and names each row by its label; the contribution panel draws `by="stage"` as a bar per stage, named by its stage and *no stage* where it states none, with its share in the bar's row, and draws the path tree for `by="path"` alone; and *Pin to group…* holds its button disabled from the click until the write it makes answers or fails.

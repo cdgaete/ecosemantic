@@ -267,7 +267,7 @@ it('draws a bar per stage with its share, the one of no stage named as such, and
     value: { stages: { stage: string | null; score: number; fraction: number }[]; root: unknown }
   }
   const [part] = answer.value.stages
-  expect(answer.value.root).toBeNull()
+  expect(answer.value.root).toBeUndefined()
   answer.value.stages = [
     { ...part, stage: 'use', score: 3, fraction: 0.75 },
     { ...part, stage: null, score: 1, fraction: 0.25 },

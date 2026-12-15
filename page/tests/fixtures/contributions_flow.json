@@ -69,17 +69,13 @@
       ],
       "unit": "kg CO2-Eq"
     },
-    "processes": null,
     "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
-    "root": null,
-    "stages": null,
     "total": {
       "method_id": "m_bff077f3bd",
       "unit": "kg CO2-Eq",
       "value": 4.158
     },
     "treatments_run_backwards": [],
-    "truncated": null,
     "variant": null
   },
   "view_url": null

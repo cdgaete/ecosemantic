@@ -113,14 +113,21 @@ class InventoryResult(BaseModel):
     treatments_run_backwards: list[str] = Field(default_factory=list)
 
 
+def _absent(value: object) -> bool:
+    """Whether a row of a decomposition holds nothing, so a dump leaves the row out."""
+    return value is None
+
+
 class ContributionResult(BaseModel):
     """One decomposition of a total over the database build `database` names: flat over
     emitters, nested over paths, flat over flows, or split over life-cycle stages, with the
     processes of each loop holding a credit, whose delivery no check decides, and each exchange
     sending a positive amount to a treatment, which runs it backwards. `cut` is what a flat list
     leaves out, under its cut-off and past its length, and a tree holds its own `truncated`
-    beside none. `method` is the method of `total`, which names it by `method_id`, and `variant`
-    is the case or the scenario it decomposed, none for the base. `product_system_id` and
+    beside none. The rows the axis does not name hold nothing, and a dump leaves out each of the
+    six that holds nothing, so a reader finds only the row its axis names and no row of the
+    others. `method` is the method of `total`, which names it by `method_id`, and `variant` is
+    the case or the scenario it decomposed, none for the base. `product_system_id` and
     `at_hash` name the stored system the decomposition was read from and the hash it was
     calculated at, both None for a system no store holds."""
 
@@ -131,12 +138,12 @@ class ContributionResult(BaseModel):
     credit_loops: list[list[str]]
     linked_credit_loops: list[LinkedLoop] = Field(default_factory=list)
     treatments_run_backwards: list[str] = Field(default_factory=list)
-    processes: list[Hotspot] | None = None
-    root: TreeNode | None = None
-    truncated: bool | None = None
-    flows: list[FlowHotspot] | None = None
-    stages: list[StagePart] | None = None
-    cut: Cut | None = None
+    processes: list[Hotspot] | None = Field(default=None, exclude_if=_absent)
+    root: TreeNode | None = Field(default=None, exclude_if=_absent)
+    truncated: bool | None = Field(default=None, exclude_if=_absent)
+    flows: list[FlowHotspot] | None = Field(default=None, exclude_if=_absent)
+    stages: list[StagePart] | None = Field(default=None, exclude_if=_absent)
+    cut: Cut | None = Field(default=None, exclude_if=_absent)
     variant: str | None = None
     product_system_id: uuid.UUID | None = None
     at_hash: str | None = None

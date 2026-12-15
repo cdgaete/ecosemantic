@@ -21,8 +21,8 @@ export function formatShare(fraction: number | null): string {
   return `${percent.toFixed(1)} %`
 }
 
-export function cutNotice(cut: Cut | null): string | null {
-  if (cut === null) return null
+export function cutNotice(cut: Cut | undefined): string | null {
+  if (cut === undefined) return null
   const items = (count: number) => (count === 1 ? '1 item' : `${count} items`)
   const cutoff = `the ${formatShare(cut.cutoff)} cut-off`
   const together = (share: number | null) => (share === null ? 'together no share of a total of 0' : `together ${formatShare(share)} of the total`)

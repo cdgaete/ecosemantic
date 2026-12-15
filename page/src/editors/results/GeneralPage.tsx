@@ -19,7 +19,7 @@ export function GeneralPage({ result }: { result: Result }) {
   const methods = impact.data?.value.methods
   const firstMethod = first === undefined || methods === undefined ? undefined : methodById(methods, first.method_id)
   const top = useContributions(id, hash, { by: 'process', method_id: first?.method_id, top_n: 5, demand: demandOf(params!, root), ...(variant !== null ? { variant } : {}) }, first !== undefined && !stale)
-  const cut = cutNotice(top.data?.value.cut ?? null)
+  const cut = cutNotice(top.data?.value.cut)
   const rootProcess = system?.processes.find((p) => p.code === root)
   const action = <RequestAction systemId={id} entity="product_system" entityId={id} />
   const columns: Column<Hotspot>[] = [

@@ -395,12 +395,12 @@ export interface ContributionResult {
   credit_loops: string[][]
   linked_credit_loops: LinkedLoop[]
   treatments_run_backwards: string[]
-  processes: Hotspot[] | null
-  root: TreeNode | null
-  truncated: boolean | null
-  flows: FlowHotspot[] | null
-  stages: StagePart[] | null
-  cut: Cut | null
+  processes?: Hotspot[]
+  root?: TreeNode
+  truncated?: boolean
+  flows?: FlowHotspot[]
+  stages?: StagePart[]
+  cut?: Cut
   variant: string | null
   product_system_id: string | null
   at_hash: string | null
