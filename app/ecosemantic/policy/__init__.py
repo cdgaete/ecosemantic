@@ -3,10 +3,10 @@ cloud and its organisations, and telemetry, each with the side that set it."""
 
 from __future__ import annotations
 
+import ctypes
 import json
-import os
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -92,13 +92,53 @@ def _refused[T](rule: Rule[T], field: str) -> NotSupported:
     return NotSupported(f"{rule.path} sets {field}: {value}; ask your administrator")
 
 
-def company_path(platform: str = sys.platform, environ: Mapping[str, str] = os.environ) -> Path:
-    """The file a company's administrator places, wherever this operating system keeps it."""
+class _Guid(ctypes.Structure):
+    """A Windows GUID as the shell's functions take it."""
+
+    _fields_ = [
+        ("data1", ctypes.c_uint32),
+        ("data2", ctypes.c_uint16),
+        ("data3", ctypes.c_uint16),
+        ("data4", ctypes.c_ubyte * 8),
+    ]
+
+
+PROGRAM_DATA = _Guid(
+    0x62AB5D82, 0xFDC1, 0x4DC3, (ctypes.c_ubyte * 8)(0xA9, 0xDD, 0x07, 0x0D, 0x1D, 0x49, 0x5D, 0x97)
+)
+"""`FOLDERID_ProgramData`, the known folder Windows keeps machine-wide program data in."""
+
+
+def program_data() -> Path:
+    """The folder Windows keeps machine-wide program data in, as its shell names it: a process a
+    client starts with a trimmed environment carries no `ProgramData` variable, and the shell's
+    answer does not depend on one."""
+    if sys.platform != "win32":
+        raise NotSupported("only Windows names a ProgramData folder")
+    shell32 = ctypes.WinDLL("shell32")
+    ole32 = ctypes.WinDLL("ole32")
+    found = ctypes.c_wchar_p()
+    answered = shell32.SHGetKnownFolderPath(
+        ctypes.byref(PROGRAM_DATA), 0, None, ctypes.byref(found)
+    )
+    try:
+        if answered != 0 or found.value is None:
+            raise Invalid(
+                f"Windows names no ProgramData folder: SHGetKnownFolderPath answered "
+                f"{answered & 0xFFFFFFFF:#010x}"
+            )
+        return Path(found.value)
+    finally:
+        ole32.CoTaskMemFree(found)
+
+
+def company_path(
+    platform: str = sys.platform, windows_folder: Callable[[], Path] = program_data
+) -> Path:
+    """The file a company's administrator places, wherever this operating system keeps it: on
+    Windows under the folder its shell names for machine-wide program data."""
     if platform == "win32":
-        named = environ.get("ProgramData")
-        if named is None:
-            raise Invalid(f"ProgramData is unset, so this Windows host names no {FILE} folder")
-        return Path(named) / WINDOWS_FOLDER / FILE
+        return windows_folder() / WINDOWS_FOLDER / FILE
     if platform == "darwin":
         return Path(MACOS_FOLDER) / FILE
     return Path(LINUX_FOLDER) / FILE

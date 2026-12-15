@@ -1,6 +1,6 @@
 [project]
 name = "ecosemantic"
-version = "0.3.4"
+version = "0.3.5"
 description = "Agent-driven life cycle assessment on your own machine: the command and the local composition."
 requires-python = ">=3.12"
 license = "PolyForm-Noncommercial-1.0.0"
@@ -20,12 +20,12 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "ecosemantic-engine==0.3.4",
-    "ecosemantic-relay==0.3.4",
-    "ecosemantic-core==0.3.4",
-    "ecosemantic-databases[ecoinvent]==0.3.4",
-    "ecosemantic-mcp==0.3.4",
-    "ecosemantic-view==0.3.4",
+    "ecosemantic-engine==0.3.5",
+    "ecosemantic-relay==0.3.5",
+    "ecosemantic-core==0.3.5",
+    "ecosemantic-databases[ecoinvent]==0.3.5",
+    "ecosemantic-mcp==0.3.5",
+    "ecosemantic-view==0.3.5",
     "fastmcp>=4,<5",
     "fastmcp-slim>=4,<5",
     "httpx2>=2.12,<3",
@@ -43,7 +43,7 @@ dependencies = [
 
 [project.optional-dependencies]
 conformance = ["pytest>=8", "pytest-asyncio>=1.1"]
-mkl = ["ecosemantic-engine[mkl]==0.3.4"]
+mkl = ["ecosemantic-engine[mkl]==0.3.5"]
 tray = [
     "filelock>=3.29.5,<4",
     "pystray==0.19.5; sys_platform == 'win32'",

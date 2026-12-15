@@ -2,6 +2,10 @@
 
 Each release names what it adds, changes and removes, newest first.
 
+## 0.3.5
+
+- On Windows the company's `policy.json` is found under the folder the shell names for machine-wide program data (`SHGetKnownFolderPath`, `FOLDERID_ProgramData`, `ecosemantic.policy.program_data`) rather than the `ProgramData` variable, which a process a client starts with the MCP SDK's default environment does not carry, so such an engine starts; `company_path` takes the folder's function in place of an environment.
+
 ## 0.3.4
 
 - `scripts/installer_check.py` starts the engine with the ruling the tray reads (`rules_for(settings.databases)`), as `engine_command` takes it, and `tests/test_serve.py` matches a policy file's path literally, so the Windows installer check and tests pass with *The boundary*; `test_thread_time_rises_with_a_solve` leaves, since one fixture solve finishes inside a tick of the thread clock Windows keeps, and the Windows path checks name their folder `Ñandú Café`, a made-up name of the same length that keeps the accents, the `ñ` and the space they test.

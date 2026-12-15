@@ -293,25 +293,26 @@ def test_telemetry_answers_the_bool_the_ruling_carries(tmp_path):
 
 def test_the_company_file_sits_where_windows_keeps_it():
     folder = Path("C:/ProgramData")
-    assert company_path("win32", {"ProgramData": str(folder)}) == (
-        folder / "EcoSemantic" / "policy.json"
-    )
+    assert company_path("win32", lambda: folder) == folder / "EcoSemantic" / "policy.json"
 
 
 def test_the_company_file_sits_where_macos_keeps_it():
-    assert company_path("darwin", {}) == Path(
-        "/Library/Application Support/EcoSemantic/policy.json"
-    )
+    assert company_path("darwin") == Path("/Library/Application Support/EcoSemantic/policy.json")
 
 
 def test_the_company_file_sits_where_linux_keeps_it():
-    assert company_path("linux", {}) == Path("/etc/ecosemantic/policy.json")
+    assert company_path("linux") == Path("/etc/ecosemantic/policy.json")
 
 
-def test_a_windows_host_that_names_no_program_data_is_refused():
-    with pytest.raises(Invalid) as refused:
-        company_path("win32", {})
-    assert "ProgramData" in str(refused.value)
+@pytest.mark.skipif(sys.platform != "win32", reason="the shell's ProgramData folder is Windows'")
+def test_windows_names_its_program_data_folder_with_no_variable_set(monkeypatch):
+    # a client started with the MCP SDK's default environment carries no ProgramData
+    monkeypatch.delenv("ProgramData", raising=False)
+    monkeypatch.delenv("PROGRAMDATA", raising=False)
+    placed = company_path()
+    assert placed.name == "policy.json"
+    assert placed.parent.name == "EcoSemantic"
+    assert placed.parent.parent.is_dir()
 
 
 def test_a_command_reads_the_companys_file_and_the_one_in_its_data_directory(tmp_path, monkeypatch):
