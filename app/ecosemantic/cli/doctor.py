@@ -13,6 +13,7 @@ from pathlib import Path
 from ecosemantic.cli.clients import CLIENTS, SERVER, held, placed
 from ecosemantic.errors import EcoSemanticError, Invalid, Unavailable
 from ecosemantic.local import default_directories
+from ecosemantic.policy import rules_for
 from ecosemantic.settings import bind, settings_from
 from ecosemantic.telemetry import status
 
@@ -21,13 +22,13 @@ def _directory(path: Path) -> dict[str, object]:
     return {"path": str(path), "exists": path.is_dir()}
 
 
-def _view(systems: Path) -> dict[str, object]:
-    """The page's address and whether its port is free, or the message of a setting this install
-    cannot use: the one place that answers `settings_from`'s refusal, since reporting a refusal is
-    what doctor is for."""
+def _view(data: Path, systems: Path) -> dict[str, object]:
+    """The page's address and whether its port is free, or the message of a policy file or a
+    setting this install cannot use: reporting a refusal is what doctor is for, and this is where it
+    answers one rather than raising it."""
     try:
-        settings = settings_from(os.environ, systems)
-    except Invalid as refused:
+        settings = settings_from(os.environ, systems, ruling=rules_for(data))
+    except EcoSemanticError as refused:
         return {"error": str(refused)}
     try:
         bind(settings.host, settings.port).close()
@@ -86,7 +87,7 @@ def report(data: Path, systems: Path, databases: object) -> dict[str, object]:
         "solver": {"pardiso": importlib.util.find_spec("pypardiso") is not None},
         "directories": {"data": _directory(data), "systems": _directory(systems)},
         "databases": databases,
-        "view": _view(systems),
+        "view": _view(data, systems),
         "telemetry": _telemetry(data),
         "clients": {client: _client(client) for client in CLIENTS},
     }

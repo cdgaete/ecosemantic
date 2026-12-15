@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 import pytest
@@ -14,6 +15,7 @@ from ecosemantic.relay.messages import (
     Reset,
     ResponseStart,
     Welcome,
+    _Message,
     decode,
     door_of,
     encode,
@@ -71,3 +73,33 @@ def test_mcp_and_its_subpaths_belong_to_the_chats_door() -> None:
     assert door_of("/mcpx") == "page"
     assert door_of("/api/mcp") == "page"
     assert door_of("/") == "page"
+
+
+class OldWelcome(_Message):
+    """The welcome a model that declares no release reads: the message's fields, none of them the
+    release."""
+
+    type: Literal["welcome"] = "welcome"
+    protocol: int
+    engine: UUID
+    account: str
+    handle: str
+    now: datetime
+    keys: list[dict[str, str]]
+
+
+def test_a_welcome_carrying_a_release_validates_on_a_model_that_declares_none() -> None:
+    named = Welcome(
+        protocol=PROTOCOL,
+        engine=ENGINE,
+        account="acct_1",
+        handle="widgets",
+        now=NOW,
+        keys=[KEY],
+        release="0.4.0",
+    )
+    assert "release" not in OldWelcome.model_fields
+    assert named.release == "0.4.0"
+    read = OldWelcome.model_validate_json(encode(named))
+    assert read.handle == "widgets"
+    assert decode(encode(named)) == named

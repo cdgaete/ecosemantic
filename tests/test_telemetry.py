@@ -33,16 +33,21 @@ from opentelemetry.sdk.metrics.export import (
 )
 
 from ecosemantic import telemetry
-from ecosemantic.errors import Invalid, Unavailable
+from ecosemantic.errors import Invalid, NotSupported, Unavailable
 from ecosemantic.telemetry import Choice, begin, chosen, end, record, serving, status
+
+COMPANY = "company-policy.json"
 
 
 @pytest.fixture(autouse=True)
-def clean(monkeypatch):
+def clean(monkeypatch, tmp_path):
     monkeypatch.delenv(telemetry.SWITCH, raising=False)
     monkeypatch.delenv("DO_NOT_TRACK", raising=False)
     monkeypatch.delenv(telemetry.ENDPOINT_VARIABLE, raising=False)
     monkeypatch.setattr(telemetry, "country_here", lambda environ: "CL", raising=False)
+    monkeypatch.setattr(
+        "ecosemantic.policy.company_path", lambda: tmp_path / COMPANY, raising=False
+    )
 
 
 def kept(data_dir: Path) -> dict:
@@ -701,3 +706,86 @@ def test_no_exemplar_is_attached(tmp_path, monkeypatch):
     ]
     assert len(points) == 2
     assert all(not point.exemplars for point in points)
+
+
+def company_policy(folder: Path, fields: dict) -> Path:
+    """A company's policy file under this folder, holding these fields."""
+    path = folder / COMPANY
+    path.write_text(json.dumps(fields), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("environ", "held"),
+    [
+        ({}, None),
+        ({"ECOSEMANTIC_TELEMETRY": "on"}, None),
+        ({"DO_NOT_TRACK": "0"}, None),
+        ({}, {"choice": "on"}),
+    ],
+)
+def test_a_company_that_turns_telemetry_off_decides_over_the_switches_and_the_file(
+    tmp_path, environ, held
+):
+    company_policy(tmp_path, {"telemetry": False})
+    if held is not None:
+        (tmp_path / telemetry.FILE).write_text(json.dumps(held), encoding="utf-8")
+    assert chosen(environ, tmp_path) == Choice(False, "policy")
+
+
+def test_a_company_that_turns_telemetry_off_starts_no_counts(tmp_path):
+    company_policy(tmp_path, {"telemetry": False})
+    stream = io.StringIO()
+    provider = begin(
+        {"ECOSEMANTIC_TELEMETRY": "on"}, tmp_path, "stdio", stream, InMemoryMetricReader()
+    )
+    assert provider is None
+    assert stream.getvalue() == ""
+    assert not (tmp_path / telemetry.FILE).exists()
+
+
+def test_status_names_the_policy_file_that_turns_telemetry_off(tmp_path):
+    company = company_policy(tmp_path, {"telemetry": False})
+    held = status({"ECOSEMANTIC_TELEMETRY": "on"}, tmp_path)
+    assert held["on"] is False
+    assert held["reason"] == "policy"
+    assert held["policy"] == str(company)
+
+
+@pytest.mark.parametrize("environ", [{}, {"ECOSEMANTIC_TELEMETRY": "on"}])
+def test_a_person_s_own_telemetry_off_rules_the_same(tmp_path, environ):
+    person = tmp_path / "policy.json"
+    person.write_text(json.dumps({"telemetry": False}), encoding="utf-8")
+    assert chosen(environ, tmp_path) == Choice(False, "policy")
+    assert begin(environ, tmp_path, "stdio", io.StringIO()) is None
+    assert status(environ, tmp_path)["policy"] == str(person)
+
+
+def test_a_person_cannot_record_telemetry_on_under_a_company_that_turns_it_off(tmp_path):
+    company = company_policy(tmp_path, {"telemetry": False})
+    with pytest.raises(NotSupported) as refused:
+        record({"ECOSEMANTIC_TELEMETRY": "on"}, tmp_path, on=True)
+    assert str(refused.value) == f"{company} sets telemetry: false; ask your administrator"
+    assert not (tmp_path / telemetry.FILE).exists()
+
+
+def test_a_person_cannot_record_telemetry_on_under_their_own_off(tmp_path):
+    person = tmp_path / "policy.json"
+    person.write_text(json.dumps({"telemetry": False}), encoding="utf-8")
+    with pytest.raises(NotSupported) as refused:
+        record({}, tmp_path, on=True)
+    assert str(refused.value) == f"your own setting in {person} sets telemetry: false"
+
+
+def test_turning_telemetry_off_is_recorded_under_a_company_that_turns_it_off(tmp_path):
+    company_policy(tmp_path, {"telemetry": False})
+    record({"ECOSEMANTIC_TELEMETRY": "on"}, tmp_path, on=False)
+    assert kept(tmp_path)["choice"] == "off"
+
+
+def test_a_company_file_that_cannot_be_read_is_refused_naming_it(tmp_path):
+    company = tmp_path / COMPANY
+    company.write_text("{broken", encoding="utf-8")
+    with pytest.raises(Invalid) as refused:
+        chosen({}, tmp_path)
+    assert str(company) in str(refused.value)

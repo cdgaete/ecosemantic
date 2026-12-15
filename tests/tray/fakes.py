@@ -7,11 +7,17 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ecosemantic.policy import Ruling, ruling
 from ecosemantic.settings import workspace_digest
 from ecosemantic.settings.handover import SERVICE, BridgeHealth, Health
 from ecosemantic.tray.menu import StartAtLogin
 
 SCREEN = "http://127.0.0.1:12266/accounts"
+
+
+def unruled(folder: Path) -> Ruling:
+    """The ruling of a machine that holds no policy file at all."""
+    return ruling(folder / "absent-company.json", folder / "absent-person.json")
 
 
 @dataclass

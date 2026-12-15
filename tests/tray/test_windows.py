@@ -290,7 +290,10 @@ def test_the_icon_lets_windows_end_the_session(tmp_path: Path) -> None:
             wintypes.LPARAM,
         )
         windows.user32.SendMessageW.restype = ctypes.c_ssize_t
-        wanted = windows.clipped(f"{windows.APP} — Connected as ana", windows.TOOLTIP_UNITS)
+        wanted = windows.clipped(
+            f"{windows.APP} — This computer, through the bridge — connected as ana",
+            windows.TOOLTIP_UNITS,
+        )
         deadline = time.monotonic() + 30
         while showing.icon.title != wanted:
             assert time.monotonic() < deadline, (

@@ -58,6 +58,11 @@ ecosemantic.package.working.restore_systems
 ecosemantic.mcp.context.ServerContext
 ecosemantic.mcp.context.Callers
 ecosemantic.mcp.context.AccountStart
+ecosemantic.mcp.door.Door
+ecosemantic.mcp.door.ENGINE_DOOR
+ecosemantic.mcp.door.engine_opening
+ecosemantic.mcp.door.engine_place
+ecosemantic.mcp.door.no_update
 ecosemantic.mcp.server.build_server
 ecosemantic.mcp.host.OPERATOR_INSTALLS
 ecosemantic.view.app.build_view
@@ -71,6 +76,18 @@ ecosemantic.local.DatabasePorts
 ecosemantic.local.database_ports
 ecosemantic.local.bound_context
 ecosemantic.runs.worker.carry_run
+```
+
+## What a company's policy file and the person's setting rule
+
+```
+ecosemantic.policy.Policy
+ecosemantic.policy.Ruling
+ecosemantic.policy.Rule
+ecosemantic.policy.ruling
+ecosemantic.policy.read_policy
+ecosemantic.policy.company_path
+ecosemantic.policy.rules_for
 ```
 
 ## The conformance suites

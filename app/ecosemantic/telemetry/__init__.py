@@ -36,6 +36,7 @@ from opentelemetry.sdk.resources import Resource
 
 from ecosemantic.errors import Invalid, Unavailable
 from ecosemantic.files import replace
+from ecosemantic.policy import Ruling, rules_for
 from ecosemantic.settings import Transport
 from ecosemantic.telemetry.location import country_here
 
@@ -61,7 +62,7 @@ CHOICES = ("on", "off")
 CONTENT_TYPE = "application/x-protobuf"
 LOG = logging.getLogger("opentelemetry.ecosemantic")
 
-Reason = Literal["ECOSEMANTIC_TELEMETRY", "DO_NOT_TRACK", "telemetry.json", "default"]
+Reason = Literal["ECOSEMANTIC_TELEMETRY", "DO_NOT_TRACK", "telemetry.json", "policy", "default"]
 CountryAnswer = Literal["yes", "no"]
 
 
@@ -145,11 +146,14 @@ def _switched(environ: Mapping[str, str]) -> Choice | None:
 
 
 def _decided(
-    environ: Mapping[str, str], data_dir: Path, *, always_read: bool = False
+    environ: Mapping[str, str], data_dir: Path, ruled: Ruling, *, always_read: bool = False
 ) -> tuple[Choice, dict[str, object]]:
-    """The choice and what telemetry.json holds. A switch that turns telemetry off decides
+    """The choice and what telemetry.json holds. A policy that turns telemetry off decides for
+    every other setting; otherwise the switch decides, and one that turns telemetry off decides
     without the file, unless `always_read`, so a damaged file cannot refuse a start the person
     turned off; a switch that turns it on still reads the file for the kept identifier."""
+    if not ruled.allows_telemetry():
+        return Choice(False, "policy"), (_read(data_dir) if always_read else {})
     switched = _switched(environ)
     if switched is not None and not switched.on and not always_read:
         return switched, {}
@@ -163,13 +167,17 @@ def _decided(
 
 
 def chosen(environ: Mapping[str, str], data_dir: Path) -> Choice:
-    """Whether telemetry is on: the switch, then DO_NOT_TRACK, then the recorded choice."""
-    return _decided(environ, data_dir)[0]
+    """Whether telemetry is on: the policy, the switch, DO_NOT_TRACK, then the recorded
+    choice."""
+    return _decided(environ, data_dir, rules_for(data_dir))[0]
 
 
 def record(environ: Mapping[str, str], data_dir: Path, on: bool) -> None:
     """Writes the choice to telemetry.json, keeping its other keys but the country's answer,
-    which off withdraws. A mistyped ECOSEMANTIC_TELEMETRY refuses it before anything is written."""
+    which off withdraws. A policy that turns telemetry off refuses a recorded on; a mistyped
+    ECOSEMANTIC_TELEMETRY refuses it before anything is written."""
+    if on:
+        rules_for(data_dir).allows_telemetry_on()
     _switched(environ)
     held = _read(data_dir)
     held["choice"] = "on" if on else "off"
@@ -189,9 +197,11 @@ def record_country(data_dir: Path, yes: bool) -> None:
 
 def status(environ: Mapping[str, str], data_dir: Path) -> dict[str, object]:
     """The choice, its reason, the country this computer names with the answer given for it, the
-    kept identifier if any, the endpoint and the file."""
-    decided, held = _decided(environ, data_dir, always_read=True)
-    return {
+    kept identifier if any, the endpoint and the file; the policy file that decided where a
+    policy did."""
+    ruled = rules_for(data_dir)
+    decided, held = _decided(environ, data_dir, ruled, always_read=True)
+    answered: dict[str, object] = {
         "on": decided.on,
         "reason": decided.reason,
         "country": country_here(environ),
@@ -200,6 +210,9 @@ def status(environ: Mapping[str, str], data_dir: Path) -> dict[str, object]:
         "endpoint": environ.get(ENDPOINT_VARIABLE, ENDPOINT),
         "file": str(data_dir / FILE),
     }
+    if decided.reason == "policy":
+        answered["policy"] = str(ruled.telemetry.path)
+    return answered
 
 
 class Exporter(MetricExporter):
@@ -261,7 +274,7 @@ def begin(
     yes and counts this start. Nothing is sent until the reader exports."""
     from ecosemantic.mcp.counting import METER
 
-    decided, held = _decided(environ, data_dir)
+    decided, held = _decided(environ, data_dir, rules_for(data_dir))
     if not decided.on:
         return None
     tell = "country" not in held and held.get("told") != NOTICE_EDITION

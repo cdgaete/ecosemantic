@@ -16,8 +16,10 @@ from starlette.routing import Route
 from ecosemantic.errors import Invalid
 from ecosemantic.mcp.context import Callers, ServerContext
 from ecosemantic.mcp.direct import run_tool
+from ecosemantic.mcp.door import Door
 from ecosemantic.mcp.envelopes import Answer, Listing, as_uuid, envelope_of
 from ecosemantic.mcp.parameters import ParameterSpace, space_of
+from ecosemantic.mcp.reach import reach
 from ecosemantic.mcp.systems import SystemRead, get_product_system
 from ecosemantic.model.validation import anchors
 from ecosemantic.ports.types import LogEntry, MonteCarloConfig, RequestDraft
@@ -76,9 +78,9 @@ def expansion(request: Request) -> list[str] | None:
     return request.query_params.getlist(EXPANDED) or None
 
 
-def routes(server: FastMCP, callers: Callers) -> list[Route]:
+def routes(server: FastMCP, callers: Callers, door: Door) -> list[Route]:
     """Every JSON route under /api, each answering over the context the host binds to its
-    request's caller."""
+    request's caller, and the page's place and update from the host's door."""
 
     @for_caller(callers)
     async def vocabulary(request: Request, context: ServerContext) -> Response:
@@ -220,14 +222,18 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
     @for_caller(callers)
     async def server_details(request: Request, context: ServerContext) -> Response:
         """The client that introduced itself, the person the request is signed in as, the account
-        page a bridge or a platform serves, this package's version and the two directories, which
-        a context that serves a person names not at all."""
+        page a bridge or a platform serves, this package's version, the place the request reached
+        the engine by, the release newer than this one the host names, or none, and the two
+        directories, which a context that serves a person names not at all."""
+        reached = reach(request.scope)
         return JSONResponse(
             {
                 "client": context.client or None,
                 "person": None if context.person is None else context.person.model_dump(),
                 "account": context.accounts.account,
                 "version": metadata.version("ecosemantic"),
+                "place": door.place(reached),
+                "update": door.update(),
                 "data_dir": None if context.person is not None else str(context.data_dir),
                 "systems_dir": None if context.person is not None else str(context.systems_dir),
             }

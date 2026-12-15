@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import pytest
 
+from ecosemantic.policy import Source
 from ecosemantic.tray.engine import EngineState
 from ecosemantic.tray.menu import (
     MenuItem,
     StartAtLogin,
     checked_of,
     clickable,
+    first_line,
     menu_for,
     title,
 )
@@ -15,6 +17,7 @@ from tests.tray.fakes import SCREEN
 
 PAGE = "https://ana.bridge.example"
 CONNECTOR = "https://bridge.example/mcp"
+UPDATE = "0.5.0"
 
 
 def state(
@@ -22,25 +25,30 @@ def state(
     bridge: str,
     *,
     bridge_on: bool = True,
+    bridge_off_by: Source = "none",
     signed_in: bool = False,
     handle: str | None = None,
     addresses: bool = True,
     pending: bool = False,
     accounts: str | None = SCREEN,
+    update: str | None = None,
 ) -> EngineState:
     """An engine state of this kind and bridge, with the person's setting, whether this folder holds
     a credential, whether a bridge command runs, the addresses a bridged health carries when the
-    test wants them, and the accounts screen its health names."""
+    test wants them, the accounts screen its health names, and the release it names as newer than
+    this engine."""
     return EngineState(
         kind=kind,
         bridge=bridge,
         bridge_on=bridge_on,
+        bridge_off_by=bridge_off_by,
         signed_in=signed_in,
         pending=pending,
         handle=handle,
         page=PAGE if addresses else None,
         connector=CONNECTOR if addresses else None,
         accounts=accounts,
+        update=update,
     )
 
 
@@ -50,7 +58,7 @@ CASES = {
         [
             MenuItem("Starting…"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts", enabled=False),
             MenuItem("Disconnect from the bridge", "disconnect"),
             MenuItem("Sign out", "sign-out"),
@@ -64,7 +72,7 @@ CASES = {
         [
             MenuItem("Starting…"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts", enabled=False),
             MenuItem("Connect to the bridge", "connect"),
             MenuItem("Sign in…", "sign-in"),
@@ -76,9 +84,9 @@ CASES = {
     "connected": (
         state("running", "connected", handle="ana"),
         [
-            MenuItem("Connected as ana"),
+            MenuItem("This computer, through the bridge — connected as ana"),
             MenuItem("Open my page", "open-page"),
-            MenuItem("Copy the connector address", "copy-connector"),
+            MenuItem("Copy this computer's connector address", "copy-connector"),
             MenuItem("Database accounts…", "accounts"),
             MenuItem("Disconnect from the bridge", "disconnect"),
             MenuItem("Sign out", "sign-out"),
@@ -90,9 +98,9 @@ CASES = {
     "offline": (
         state("running", "offline"),
         [
-            MenuItem("Offline — reconnecting"),
+            MenuItem("This computer, through the bridge — offline, reconnecting"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector"),
+            MenuItem("Copy this computer's connector address", "copy-connector"),
             MenuItem("Database accounts…", "accounts"),
             MenuItem("Disconnect from the bridge", "disconnect"),
             MenuItem("Sign out", "sign-out"),
@@ -104,9 +112,9 @@ CASES = {
     "connecting": (
         state("running", "connecting"),
         [
-            MenuItem("Offline — reconnecting"),
+            MenuItem("This computer, through the bridge — offline, reconnecting"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector"),
+            MenuItem("Copy this computer's connector address", "copy-connector"),
             MenuItem("Database accounts…", "accounts"),
             MenuItem("Disconnect from the bridge", "disconnect"),
             MenuItem("Sign out", "sign-out"),
@@ -118,9 +126,9 @@ CASES = {
     "signed out": (
         state("running", "signed-out"),
         [
-            MenuItem("Signed out"),
+            MenuItem("This computer — signed out of the bridge"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector"),
+            MenuItem("Copy this computer's connector address", "copy-connector"),
             MenuItem("Database accounts…", "accounts"),
             MenuItem("Disconnect from the bridge", "disconnect"),
             MenuItem("Sign in…", "sign-in"),
@@ -132,9 +140,9 @@ CASES = {
     "relay stopped": (
         state("running", "stopped"),
         [
-            MenuItem("Signed out"),
+            MenuItem("This computer — signed out of the bridge"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector"),
+            MenuItem("Copy this computer's connector address", "copy-connector"),
             MenuItem("Database accounts…", "accounts"),
             MenuItem("Disconnect from the bridge", "disconnect"),
             MenuItem("Sign in…", "sign-in"),
@@ -146,9 +154,9 @@ CASES = {
     "bridge off": (
         state("running", "off", bridge_on=False, addresses=False),
         [
-            MenuItem("The bridge is off"),
+            MenuItem("This computer — the bridge is off"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts"),
             MenuItem("Connect to the bridge", "connect"),
             MenuItem("Sign in…", "sign-in"),
@@ -160,9 +168,9 @@ CASES = {
     "bridge off with a credential": (
         state("running", "off", bridge_on=False, signed_in=True, addresses=False),
         [
-            MenuItem("The bridge is off"),
+            MenuItem("This computer — the bridge is off"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts"),
             MenuItem("Connect to the bridge", "connect"),
             MenuItem("Sign out", "sign-out"),
@@ -176,7 +184,7 @@ CASES = {
         [
             MenuItem("Stopped"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts", enabled=False),
             MenuItem("Connect to the bridge", "connect"),
             MenuItem("Sign in…", "sign-in"),
@@ -191,7 +199,7 @@ CASES = {
         [
             MenuItem("Stopped"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts", enabled=False),
             MenuItem("Disconnect from the bridge", "disconnect"),
             MenuItem("Sign out", "sign-out"),
@@ -206,7 +214,7 @@ CASES = {
         [
             MenuItem("Failed — see the logs"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts", enabled=False),
             MenuItem("Connect to the bridge", "connect"),
             MenuItem("Sign in…", "sign-in"),
@@ -216,12 +224,56 @@ CASES = {
             MenuItem("Quit", "quit"),
         ],
     ),
+    "the bridge turned off by a company": (
+        state(
+            "running",
+            "off",
+            bridge_on=False,
+            bridge_off_by="company",
+            addresses=False,
+        ),
+        [
+            MenuItem("This computer — the bridge is off, set by your company"),
+            MenuItem("Open my page", "open-page", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
+            MenuItem("Database accounts…", "accounts"),
+            MenuItem(
+                "Connect to the bridge (turned off by your company)", "connect", enabled=False
+            ),
+            MenuItem("Sign in…", "sign-in"),
+            MenuItem("Start at login", "start-at-login", checked=False),
+            MenuItem("Open the logs", "open-logs"),
+            MenuItem("Quit", "quit"),
+        ],
+    ),
+    "the bridge turned off in the person's own setting": (
+        state(
+            "running",
+            "off",
+            bridge_on=False,
+            bridge_off_by="person",
+            addresses=False,
+        ),
+        [
+            MenuItem("This computer — the bridge is off, set by you"),
+            MenuItem("Open my page", "open-page", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
+            MenuItem("Database accounts…", "accounts"),
+            MenuItem(
+                "Connect to the bridge (turned off in your own setting)", "connect", enabled=False
+            ),
+            MenuItem("Sign in…", "sign-in"),
+            MenuItem("Start at login", "start-at-login", checked=False),
+            MenuItem("Open the logs", "open-logs"),
+            MenuItem("Quit", "quit"),
+        ],
+    ),
     "a bridge command runs": (
         state("running", "off", bridge_on=False, addresses=False, pending=True),
         [
-            MenuItem("The bridge is off"),
+            MenuItem("This computer — the bridge is off"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts"),
             MenuItem("Start at login", "start-at-login", checked=False),
             MenuItem("Open the logs", "open-logs"),
@@ -233,7 +285,7 @@ CASES = {
         [
             MenuItem("Stopped"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts", enabled=False),
             MenuItem("Start at login", "start-at-login", checked=False),
             MenuItem("Open the logs", "open-logs"),
@@ -245,7 +297,7 @@ CASES = {
         [
             MenuItem("Failed — see the logs"),
             MenuItem("Open my page", "open-page", enabled=False),
-            MenuItem("Copy the connector address", "copy-connector", enabled=False),
+            MenuItem("Copy this computer's connector address", "copy-connector", enabled=False),
             MenuItem("Database accounts…", "accounts", enabled=False),
             MenuItem("Disconnect from the bridge", "disconnect"),
             MenuItem("Sign out", "sign-out"),
@@ -294,6 +346,26 @@ def test_a_bridge_that_is_off_offers_what_the_credential_store_holds(
         for item in menu_for(running, StartAtLogin(enabled=False))
         if item.action in ("sign-in", "sign-out")
     ] == [offered]
+
+
+@pytest.mark.parametrize(
+    ("off_by", "text"),
+    [
+        ("company", "Connect to the bridge (turned off by your company)"),
+        ("person", "Connect to the bridge (turned off in your own setting)"),
+    ],
+)
+def test_a_bridge_a_policy_file_turns_off_offers_connecting_disabled(
+    off_by: Source, text: str
+) -> None:
+    ruled_off = state("running", "off", bridge_on=False, bridge_off_by=off_by, addresses=False)
+    connect = [
+        item
+        for item in menu_for(ruled_off, StartAtLogin(enabled=False))
+        if item.action == "connect"
+    ]
+    assert connect == [MenuItem(text, "connect", enabled=False)]
+    assert not clickable(connect[0])
 
 
 @pytest.mark.parametrize(
@@ -367,6 +439,75 @@ def test_every_line_of_every_state_is_what_pystray_accepts() -> None:
 
 def test_the_title_names_the_product_and_the_first_line() -> None:
     connected, _ = CASES["connected"]
-    assert title(connected) == "EcoSemantic Engine — Connected as ana"
+    assert title(connected) == (
+        "EcoSemantic Engine — This computer, through the bridge — connected as ana"
+    )
     stopped, _ = CASES["stopped"]
     assert title(stopped) == "EcoSemantic Engine — Stopped"
+
+
+@pytest.mark.parametrize(
+    ("given", "opening"),
+    [
+        (state("starting", "connecting"), "Starting…"),
+        (
+            state("running", "connected", handle="ana"),
+            "This computer, through the bridge — connected as ana",
+        ),
+        (
+            state("running", "offline"),
+            "This computer, through the bridge — offline, reconnecting",
+        ),
+        (
+            state("running", "connecting"),
+            "This computer, through the bridge — offline, reconnecting",
+        ),
+        (state("running", "signed-out"), "This computer — signed out of the bridge"),
+        (state("running", "stopped"), "This computer — signed out of the bridge"),
+        (state("running", "off", bridge_on=False), "This computer — the bridge is off"),
+        (
+            state("running", "off", bridge_on=False, bridge_off_by="company"),
+            "This computer — the bridge is off, set by your company",
+        ),
+        (
+            state("running", "off", bridge_on=False, bridge_off_by="person"),
+            "This computer — the bridge is off, set by you",
+        ),
+        (state("stopped", "off", bridge_on=False), "Stopped"),
+        (state("failed", "off", bridge_on=False), "Failed — see the logs"),
+    ],
+)
+def test_the_first_line_names_this_computer_and_how_its_bridge_stands(
+    given: EngineState, opening: str
+) -> None:
+    assert first_line(given) == opening
+
+
+def test_the_copy_item_names_this_computer_s_connector_address() -> None:
+    given, _ = CASES["connected"]
+    copy = [
+        item
+        for item in menu_for(given, StartAtLogin(enabled=False))
+        if item.action == "copy-connector"
+    ]
+    assert copy == [
+        MenuItem("Copy this computer's connector address", "copy-connector", enabled=True)
+    ]
+
+
+def test_a_named_release_is_one_line_after_the_first_and_cannot_be_chosen() -> None:
+    given = state("running", "connected", handle="ana", update=UPDATE)
+    items = menu_for(given, StartAtLogin(enabled=False))
+    assert items[0] == MenuItem("This computer, through the bridge — connected as ana")
+    assert items[1] == MenuItem(f"Update available: {UPDATE}", enabled=False)
+    assert items[2] == MenuItem("Open my page", "open-page")
+    assert clickable(items[1]) is False
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_a_state_that_names_no_release_shows_no_update_line(name: str) -> None:
+    given, _ = CASES[name]
+    items = menu_for(given, StartAtLogin(enabled=False))
+    assert not [
+        item for item in items if item.action is None and item.text.startswith("Update available: ")
+    ]

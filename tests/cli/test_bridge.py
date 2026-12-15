@@ -161,6 +161,40 @@ def test_bridge_sign_in_on_a_machine_without_a_store_names_both_other_ways(
     assert "ECOSEMANTIC_BRIDGE_TOKEN_FILE" in error
 
 
+def test_bridge_sign_in_refuses_the_bridge_a_company_turns_off_before_any_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    company = tmp_path / "company.json"
+    company.write_text(json.dumps({"bridge": False}), encoding="utf-8")
+    monkeypatch.setattr("ecosemantic.policy.company_path", lambda: company)
+    reached: list[str] = []
+
+    def a_client() -> object:
+        reached.append("client")
+        return None
+
+    async def a_discovery(*args: object, **named: object) -> object:
+        reached.append("discover")
+        return None
+
+    monkeypatch.setattr("ecosemantic.cli.client", a_client)
+    monkeypatch.setattr("ecosemantic.cli.discover", a_discovery)
+    argv = [
+        "bridge",
+        "sign-in",
+        "--device",
+        "--bridge-url",
+        BRIDGE,
+        "--data-dir",
+        str(tmp_path / "data"),
+        "--systems-dir",
+        str(tmp_path),
+    ]
+    assert main(argv) == 1
+    assert f"{company} sets bridge: false" in capsys.readouterr().err
+    assert reached == []
+
+
 def test_serve_with_the_bridge_and_no_credential_off_a_terminal_exits_naming_sign_in(
     bundle_dir: Path,
     tmp_path: Path,

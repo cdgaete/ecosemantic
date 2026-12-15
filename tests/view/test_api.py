@@ -17,6 +17,7 @@ from starlette.testclient import TestClient
 from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, GWP
 from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.mcp.context import AccountStart, ServerContext
+from ecosemantic.mcp.door import Door, engine_opening, engine_place
 from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import (
     Case,
@@ -34,9 +35,11 @@ from ecosemantic.ports.types import InventoryRow, Layout, MonteCarloConfig, Spot
 from ecosemantic.view.api import call_tool
 from ecosemantic.view.app import build_view
 from tests.layout_fixtures import staged_nine
+from tests.mcp.test_bridge_paths import across, bridged
 
 GWP_ID = method_id(" > ".join(GWP))
 NOWHERE = Path("/nonexistent-static")
+LOOPBACK = ("127.0.0.1", 50000)
 
 
 @pytest.fixture(scope="module")
@@ -606,7 +609,8 @@ async def test_the_server_route_names_the_client_and_the_directories(
     context: ServerContext,
 ) -> None:
     introduced = dataclasses.replace(context, client={"name": "Claude Desktop", "version": "0.9"})
-    with TestClient(build_view(introduced, build_server(introduced), static=NOWHERE)) as client:
+    local = build_view(introduced, build_server(introduced), static=NOWHERE)
+    with TestClient(local, client=LOOPBACK) as client:
         answered = client.get("/api/server")
     assert answered.status_code == 200, answered.text
     assert answered.json() == {
@@ -616,13 +620,44 @@ async def test_the_server_route_names_the_client_and_the_directories(
         "version": version("ecosemantic"),
         "data_dir": str(context.data_dir),
         "systems_dir": str(context.systems_dir),
+        "place": "This computer",
+        "update": None,
     }
-    with TestClient(build_view(context, build_server(context), static=NOWHERE)) as client:
+    plain = build_view(context, build_server(context), static=NOWHERE)
+    with TestClient(plain, client=LOOPBACK) as client:
         assert client.get("/api/server").json()["client"] is None
     signed_in = context.for_person(Person(id="ana", name="Ana"))
-    with TestClient(build_view(signed_in, build_server(signed_in), static=NOWHERE)) as client:
+    under = build_view(signed_in, build_server(signed_in), static=NOWHERE)
+    with TestClient(under, client=LOOPBACK) as client:
         under_person = client.get("/api/server").json()
     assert under_person["data_dir"] is None and under_person["systems_dir"] is None
+
+
+async def test_the_server_route_names_the_place_the_request_reached_the_engine_by(
+    context: ServerContext,
+) -> None:
+    view = build_view(context, build_server(context), static=NOWHERE)
+    with TestClient(view, client=LOOPBACK) as loopback:
+        assert loopback.get("/api/server").json()["place"] == "This computer"
+    with TestClient(bridged(view), client=LOOPBACK) as relayed:
+        assert relayed.get("/api/server").json()["place"] == "Your computer, through the bridge"
+    with TestClient(across(view), client=LOOPBACK) as elsewhere:
+        assert elsewhere.get("/api/server").json()["place"] == "This engine, on your network"
+
+
+async def test_the_server_route_names_the_release_the_host_s_door_names(
+    context: ServerContext,
+) -> None:
+    named = Door(opening=engine_opening, update=lambda: "9.9.9", place=engine_place)
+    built = build_server(context, door=named)
+    view = build_view(context, built, static=NOWHERE, door=named)
+    with TestClient(view, client=LOOPBACK) as client:
+        answered = client.get("/api/server").json()
+    assert answered["update"] == "9.9.9"
+    assert answered["place"] == "This computer"
+    plain = build_view(context, build_server(context), static=NOWHERE)
+    with TestClient(plain, client=LOOPBACK) as client:
+        assert client.get("/api/server").json()["update"] is None
 
 
 async def test_the_server_route_names_the_person_the_request_is_signed_in_as(

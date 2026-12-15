@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from ecosemantic.errors import Conflict, Unavailable
+from ecosemantic.policy import Ruling, Source, rules_for
 from ecosemantic.settings import derived_port, workspace_digest
 from ecosemantic.settings.handover import LOOPBACK_ADDRESS, BridgeState, Health
 from ecosemantic.tray.home import Home, TraySettings
@@ -45,17 +46,20 @@ class Launcher(Protocol):
 @dataclass(frozen=True, kw_only=True)
 class EngineState:
     """What the tray shows: whether the engine runs, how its tunnel stands, whether the person keeps
-    the bridge on, whether this folder holds a credential, and the addresses its health names."""
+    the bridge on, the side that ruled it off, whether this folder holds a credential, the
+    addresses its health names, and the release the bridge named newer than this engine's."""
 
     kind: EngineKind
     bridge: BridgeState
     bridge_on: bool
+    bridge_off_by: Source = "none"
     signed_in: bool = False
     pending: bool = False
     handle: str | None = None
     page: str | None = None
     connector: str | None = None
     accounts: str | None = None
+    update: str | None = None
 
 
 def asked(settings: TraySettings, stopper: Callable[[str, int, Path], bool]) -> bool:
@@ -70,10 +74,22 @@ def core_command(python: Path, *arguments: str) -> list[str]:
     return [str(python), "-X", "utf8", "-m", "ecosemantic", *arguments]
 
 
-def engine_command(python: Path, settings: TraySettings) -> list[str]:
+def bridged(settings: TraySettings, ruling: Ruling) -> bool:
+    """Whether the engine serves the bridge: the person keeps it on and no policy file rules it
+    off."""
+    return settings.bridge and ruling.bridge.value
+
+
+def off_by(ruling: Ruling) -> Source:
+    """The side that ruled the bridge off, none where no policy file does."""
+    return "none" if ruling.bridge.value else ruling.bridge.source
+
+
+def engine_command(python: Path, settings: TraySettings, ruling: Ruling) -> list[str]:
     """The command the tray runs the engine with: the page over HTTP on the address and port the
-    tray polls with no token, the tray named as its starter, the bridge unless the person turned it
-    off, the two folders it was given, and the solver the payload carries."""
+    tray polls with no token, the tray named as its starter, the bridge while the person keeps it on
+    and no policy file rules it off, the two folders it was given, and the solver the payload
+    carries."""
     command = core_command(
         python,
         "serve",
@@ -86,7 +102,7 @@ def engine_command(python: Path, settings: TraySettings) -> list[str]:
         str(derived_port(settings.models)),
         "--no-token",
     )
-    if settings.bridge:
+    if bridged(settings, ruling):
         command.append("--bridge")
     return [
         *command,
@@ -154,6 +170,12 @@ class Engine:
         return self.home.logs / LOG_FILE
 
     @property
+    def ruling(self) -> Ruling:
+        """What a company's policy file and the setting beside this folder's databases rule; a file
+        that cannot be read raises the Invalid naming it."""
+        return rules_for(self.settings.databases)
+
+    @property
     def running(self) -> bool:
         """Whether a process the tray started is alive."""
         return self._process is not None and self._process.poll() is None
@@ -172,7 +194,7 @@ class Engine:
         self.home.logs.mkdir(parents=True, exist_ok=True)
         rotate(self.log)
         self._process = self.launcher.start(
-            engine_command(self.python, self.settings), self.log, contained=True
+            engine_command(self.python, self.settings, self.ruling), self.log, contained=True
         )
         self._started_at = self.clock()
         self._restart_at = None
@@ -249,20 +271,24 @@ class Engine:
         return self._stopped()
 
     def _starting(self) -> EngineState:
-        """Starting, with the bridge connecting when the person keeps it on and off when they do
-        not."""
+        """Starting, with the bridge connecting while the person keeps it on and no policy file
+        rules it off, and off otherwise."""
+        held = self.ruling
         return EngineState(
             kind="starting",
-            bridge="connecting" if self.settings.bridge else "off",
-            bridge_on=self.settings.bridge,
+            bridge="connecting" if bridged(self.settings, held) else "off",
+            bridge_on=bridged(self.settings, held),
+            bridge_off_by=off_by(held),
         )
 
     def _stopped(self, kind: EngineKind = "stopped") -> EngineState:
-        """Stopped, or failed, with the bridge the person's setting names."""
+        """Stopped, or failed, with the bridge the person's setting and the ruling name."""
+        held = self.ruling
         return EngineState(
             kind=kind,
             bridge="off",
-            bridge_on=self.settings.bridge,
+            bridge_on=bridged(self.settings, held),
+            bridge_off_by=off_by(held),
         )
 
     def _serving(self) -> EngineState:
@@ -273,12 +299,15 @@ class Engine:
             return self._starting()
         if health.workspace != workspace_digest(self.settings.models):
             raise Unavailable(f"port {self.port} serves another models folder")
+        held = self.ruling
         return EngineState(
             kind="running",
             bridge=health.bridge.state,
-            bridge_on=self.settings.bridge,
+            bridge_on=bridged(self.settings, held),
+            bridge_off_by=off_by(held),
             handle=health.bridge.handle,
             page=health.bridge.page,
             connector=health.bridge.connector,
             accounts=health.accounts,
+            update=health.bridge.update,
         )

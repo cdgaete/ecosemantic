@@ -92,6 +92,7 @@ class FakeBridge:
         account: str = ACCOUNT,
         handle: str = HANDLE,
         protocol: int = PROTOCOL,
+        release: str | None = None,
         now: Callable[[], datetime] | None = None,
         accepted: Iterable[str] = (BEARER,),
         denial: int = 401,
@@ -100,6 +101,7 @@ class FakeBridge:
         self.account = account
         self.handle = handle
         self.protocol = protocol
+        self.release = release
         self.now = now or (lambda: datetime.now(UTC))
         self.accepted = set(accepted)
         self.denial = denial
@@ -121,6 +123,7 @@ class FakeBridge:
             handle=self.handle,
             now=self.now(),
             keys=[public_jwk(self.key.public_key(), self.kid)],
+            release=self.release,
         )
 
     def proof(

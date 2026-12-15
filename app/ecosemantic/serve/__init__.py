@@ -32,6 +32,7 @@ from ecosemantic.events import EventBus
 from ecosemantic.files import create_whole
 from ecosemantic.mcp.accounts import ACCOUNTS_PATH
 from ecosemantic.mcp.context import AccountStart, ServerContext, Start
+from ecosemantic.mcp.door import ENGINE_DOOR, Door, engine_opening, engine_place
 from ecosemantic.mcp.reach import BRIDGE_EXTENSION
 from ecosemantic.mcp.server import build_server
 from ecosemantic.settings import (
@@ -320,12 +321,14 @@ def listener_for(
     bridge: Callable[[], BridgeHealth] | None = None,
     on_stop: Callable[[], None] | None = None,
     account: str | None = None,
+    door: Door = ENGINE_DOOR,
 ) -> Listener:
     """Bind, mint the token, announce, and build the server, counting on the meter provider
     handed, and the view on that URL, with the handover routes and, over HTTP, the MCP endpoint
     mounted beside the view's routes. A bridge names the announced address, reports its tunnel at
     the page's health and verifies the proof a bridged request carries, and its own address is the
-    account page the page links to; a stop callback mounts the route that ends the server."""
+    account page the page links to; a stop callback mounts the route that ends the server. The
+    door opens the server's instructions and names the release to update to."""
     sock = bind_or_yield(settings, systems_dir)
     token = token_for(systems_dir, settings.token)
     url = announce(settings, sock.getsockname()[1], token, os.environ, bridged=bridged_url)
@@ -333,7 +336,7 @@ def listener_for(
         settings, sock.getsockname()[1], token, bridged_url, os.environ, sys.platform, account
     )
     bound = dataclasses.replace(context, view_url=url, accounts=start)
-    server = build_server(bound, meter_provider=meter_provider)
+    server = build_server(bound, meter_provider=meter_provider, door=door)
     routes: list[BaseRoute] = [
         health_route(
             workspace_digest(systems_dir),
@@ -347,7 +350,7 @@ def listener_for(
     if on_stop is not None:
         routes.append(stop_route(systems_dir, on_stop))
     if settings.transport != "http":
-        app = build_view(bound, server, token=token, routes=routes, bridged=bridged)
+        app = build_view(bound, server, token=token, routes=routes, bridged=bridged, door=door)
         return Listener(socket=sock, url=url, token=token, server=server, app=app)
     mounted = server.http_app(path=MCP_PATH)
     app = build_view(
@@ -358,6 +361,7 @@ def listener_for(
         gated=(MCP_PATH,),
         inner=mounted.lifespan,
         bridged=bridged,
+        door=door,
     )
     return Listener(socket=sock, url=url, token=token, server=server, app=app)
 
@@ -436,7 +440,8 @@ async def run(
 ) -> None:
     """Serve stdio alone, stdio beside the view, or the view with the MCP endpoint mounted,
     counting tool calls on the meter provider handed. A bridge announces the page address it
-    answers at, admits the requests its proofs name, and serves its tunnel beside the listener."""
+    answers at, admits the requests its proofs name, and serves its tunnel beside the listener,
+    whose door names the release the bridge's welcome carries."""
     if not settings.enabled:
         await build_server(context, meter_provider=meter_provider).run_stdio_async(
             show_banner=False
@@ -451,6 +456,12 @@ async def run(
         web.should_exit = True
 
     bridge_report: Callable[[], BridgeHealth] | None = None
+    tunnels: list[Relay] = []
+
+    def named_release() -> str | None:
+        """The release the bridge named in its last welcome, and none before a welcome arrives."""
+        return tunnels[0].update() if tunnels else None
+
     if bridge is not None:
         start = bridge
 
@@ -460,8 +471,12 @@ async def run(
                 handle=relay.handle(),
                 page=start.page_url,
                 connector=start.config.connector_url,
+                update=relay.update(),
             )
 
+        door = Door(opening=engine_opening, update=named_release, place=engine_place)
+    else:
+        door = ENGINE_DOOR
     listener = listener_for(
         context,
         settings,
@@ -473,6 +488,7 @@ async def run(
         bridge=bridge_report,
         on_stop=on_stop if settings.transport == "http" else None,
         account=None if bridge is None else bridge.bridge_url,
+        door=door,
     )
     print(f"view: {listener.url}", file=sys.stderr, flush=True)
     web = uvicorn.Server(
@@ -498,6 +514,7 @@ async def run(
             extension=BRIDGE_EXTENSION,
             report=_reported,
         )
+        tunnels.append(relay)
         await _bridged(listener, web, relay)
         return
     if settings.transport == "http":

@@ -41,6 +41,33 @@ function BuildButton({ back, entries }: { back: SheetReturn; entries: number }) 
   )
 }
 
+const STORED_ON: Record<string, string> = {
+  'This computer': 'Models are stored on this computer',
+  'Your computer, through the bridge': 'Models are stored on your computer',
+}
+
+/** The place the request reached the engine by, titled with where the models are stored. */
+export function PlaceLabel() {
+  const place = useServer().data?.place
+  if (place === undefined) return null
+  return (
+    <span className="min-w-0 truncate" title={STORED_ON[place] ?? place}>
+      {place}
+    </span>
+  )
+}
+
+/** The newer release the host names, and the version this engine runs. */
+export function UpdateNotice() {
+  const details = useServer().data
+  if (details === undefined || details.update === null) return null
+  return (
+    <p className="text-xs text-warning">
+      {`Update available: ${details.update} · this engine runs ${details.version}`}
+    </p>
+  )
+}
+
 const DETAILS = 'Product system details'
 
 function SystemName({ name, systemId }: { name: string; systemId: string }) {
@@ -116,6 +143,7 @@ export function NameIsland({ menus, systemId }: { menus: ReactNode; systemId: st
               <ValidationBadge id={systemId} />
               <RequestsBadge id={systemId} />
               <LiveStatus short={!labelled} />
+              <PlaceLabel />
               {client === null ? null : (
                 <span className="min-w-0 truncate" title={`Connected: ${client.name}`}>
                   Connected: {client.name}
@@ -124,6 +152,7 @@ export function NameIsland({ menus, systemId }: { menus: ReactNode; systemId: st
               {back?.docked === true ? <BuildButton back={back} entries={entries} /> : null}
             </div>
           )}
+          <UpdateNotice />
           {narrow ? null : <PinChips />}
         </>
       )}

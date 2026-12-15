@@ -64,7 +64,7 @@ The collector holds no key, so anyone can post made-up install identifiers. The 
 
 ## Turning it off
 
-Telemetry is on unless one of these says off. They are checked in this order when a server starts.
+Telemetry is on unless a `policy.json` turns it off or one of these says off. A company's policy file and the person's own are read first, and telemetry they turn off stays off whatever the three below say, `ecosemantic telemetry` naming `policy` and that file as the reason; `ecosemantic telemetry on` is refused naming the file, while `off` is recorded. The three below are checked in this order when a server starts.
 
 The two switches decide before the file is read, so a damaged `telemetry.json` does not refuse a start they turned off.
 

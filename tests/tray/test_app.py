@@ -16,13 +16,14 @@ from keyring.backends.fail import Keyring as FailKeyring
 
 from ecosemantic.bridge.credentials import Credential, store_for
 from ecosemantic.errors import Conflict, Invalid, Unavailable
+from ecosemantic.policy import FILE
 from ecosemantic.settings import DEFAULT_BRIDGE_URL
 from ecosemantic.settings.handover import BridgeHealth, Health
 from ecosemantic.tray.__main__ import quit_tray
 from ecosemantic.tray.app import SIGNED_OUT_NOTICE, Tray, dispatched
 from ecosemantic.tray.engine import RESTART_SECONDS, RESTARTS, Engine, engine_command
 from ecosemantic.tray.home import APP, Home, TraySettings, home_for
-from ecosemantic.tray.menu import StartAtLogin, menu_for
+from ecosemantic.tray.menu import MenuItem, StartAtLogin, first_line, menu_for
 from tests.tray.fakes import (
     SCREEN,
     FakeLauncher,
@@ -30,6 +31,7 @@ from tests.tray.fakes import (
     HealthReader,
     Time,
     health_of,
+    unruled,
 )
 
 PAGE = "https://ana.bridge.example"
@@ -172,7 +174,9 @@ def test_sign_in_runs_the_command_turns_the_bridge_on_and_restarts(tmp_path: Pat
     tray.state()
     assert TraySettings.read(home.settings).bridge is True
     assert platform.launcher.processes[-1].command == engine_command(
-        tray.python, TraySettings(databases=tmp_path / "databases", models=tmp_path / "models")
+        tray.python,
+        TraySettings(databases=tmp_path / "databases", models=tmp_path / "models"),
+        unruled(tmp_path),
     )
 
 
@@ -191,6 +195,7 @@ def test_sign_out_turns_the_bridge_off_and_restarts(tmp_path: Path) -> None:
     assert platform.launcher.processes[-1].command == engine_command(
         tray.python,
         TraySettings(databases=tmp_path / "databases", models=tmp_path / "models", bridge=False),
+        unruled(tmp_path),
     )
 
 
@@ -279,6 +284,7 @@ def test_a_start_with_the_bridge_on_and_no_credential_serves_this_machine_while_
     assert platform.launcher.processes[0].command == engine_command(
         tray.python,
         TraySettings(databases=tmp_path / "databases", models=tmp_path / "models", bridge=False),
+        unruled(tmp_path),
     )
     assert platform.launcher.processes[1].command == sign_in_command(
         tray.python, tmp_path / "models"
@@ -286,7 +292,9 @@ def test_a_start_with_the_bridge_on_and_no_credential_serves_this_machine_while_
     assert engine.running is True
     state = tray.state()
     assert state.kind == "running"
-    assert menu_for(state, StartAtLogin(enabled=False))[0].text == "The bridge is off"
+    assert (
+        menu_for(state, StartAtLogin(enabled=False))[0].text == "This computer — the bridge is off"
+    )
     platform.launcher.processes[1].ended(0)
     tray.state()
     assert TraySettings.read(home.settings).bridge is True
@@ -338,7 +346,9 @@ def test_a_sign_in_that_finishes_while_the_bridge_is_on_restarts_the_engine(
     assert len(platform.launcher.processes) == 3
     assert "--bridge" in platform.launcher.processes[-1].command
     assert platform.launcher.processes[-1].command == engine_command(
-        tray.python, TraySettings(databases=tmp_path / "databases", models=tmp_path / "models")
+        tray.python,
+        TraySettings(databases=tmp_path / "databases", models=tmp_path / "models"),
+        unruled(tmp_path),
     )
 
 
@@ -358,7 +368,9 @@ def test_a_sign_in_that_finishes_while_the_relay_is_stopped_restarts_the_engine(
     assert len(platform.launcher.processes) == 3
     assert "--bridge" in platform.launcher.processes[-1].command
     assert platform.launcher.processes[-1].command == engine_command(
-        tray.python, TraySettings(databases=tmp_path / "databases", models=tmp_path / "models")
+        tray.python,
+        TraySettings(databases=tmp_path / "databases", models=tmp_path / "models"),
+        unruled(tmp_path),
     )
 
 
@@ -430,7 +442,9 @@ def test_a_start_with_the_bridge_on_and_no_credential_serves_then_signs_in(
         databases=tmp_path / "databases", models=tmp_path / "models", bridge=False
     )
     tray.start()
-    assert platform.launcher.processes[0].command == engine_command(tray.python, unbridged)
+    assert platform.launcher.processes[0].command == engine_command(
+        tray.python, unbridged, unruled(tmp_path)
+    )
     assert platform.launcher.processes[1].command == sign_in_command(
         tray.python, tmp_path / "models"
     )
@@ -440,7 +454,9 @@ def test_a_start_with_the_bridge_on_and_no_credential_serves_then_signs_in(
     assert TraySettings.read(home.settings).bridge is True
     assert engine.running
     assert platform.launcher.processes[-1].command == engine_command(
-        tray.python, TraySettings(databases=tmp_path / "databases", models=tmp_path / "models")
+        tray.python,
+        TraySettings(databases=tmp_path / "databases", models=tmp_path / "models"),
+        unruled(tmp_path),
     )
     tray, platform, engine, home, health, time = a_tray(tmp_path / "second", signed_in=True)
     tray.start()
@@ -459,7 +475,7 @@ def test_a_start_whose_engine_the_launcher_refuses_starts_no_sign_in(tmp_path: P
     with pytest.raises(Unavailable) as refused:
         tray.start()
     assert refused.value is refusal
-    assert platform.launcher.commands == [engine_command(tray.python, unbridged)]
+    assert platform.launcher.commands == [engine_command(tray.python, unbridged, unruled(tmp_path))]
     assert not [command for command in platform.launcher.commands if "sign-in" in command]
     assert engine.running is False
 
@@ -620,6 +636,55 @@ def one_race(root: Path) -> list[object]:
 def test_a_menu_action_and_a_poll_at_once_launch_one_engine(tmp_path: Path) -> None:
     for round_ in range(5):
         one_race(tmp_path / str(round_))
+
+
+def test_a_company_that_turns_the_bridge_off_starts_no_bridged_engine_and_no_sign_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    company = tmp_path / "company.json"
+    company.write_text('{"bridge": false}', encoding="utf-8")
+    monkeypatch.setattr("ecosemantic.policy.company_path", lambda: company)
+    tray, platform, engine, home, health, time = a_tray(
+        tmp_path, health_document=BridgeHealth(state="off")
+    )
+    started = tray.start()
+    assert [process.command[5] for process in platform.launcher.processes] == ["serve"]
+    assert "--bridge" not in platform.launcher.processes[0].command
+    assert engine.running is True
+    assert started.bridge_on is False
+    assert started.bridge_off_by == "company"
+    assert TraySettings.read(home.settings).bridge is True
+    shown = tray.state()
+    assert first_line(shown) == "This computer — the bridge is off, set by your company"
+    assert [
+        item
+        for item in menu_for(shown, StartAtLogin(enabled=False))
+        if item.action in ("connect", "disconnect")
+    ] == [MenuItem("Connect to the bridge (turned off by your company)", "connect", enabled=False)]
+
+
+def test_a_policy_file_the_tray_cannot_read_shows_failed_and_is_written_to_its_log(
+    tmp_path: Path,
+) -> None:
+    databases = tmp_path / "databases"
+    databases.mkdir()
+    policy = databases / FILE
+    policy.write_text('{"bridge": "sometimes"}', encoding="utf-8")
+    tray, platform, engine, home, health, time = a_tray(tmp_path)
+    started = tray.start()
+    assert started.kind == "failed"
+    assert first_line(started) == "Failed — see the logs"
+    assert platform.launcher.processes == []
+    assert engine.running is False
+    shown = tray.state()
+    assert shown.kind == "failed"
+    assert first_line(shown) == "Failed — see the logs"
+    written = (home.logs / "tray.log").read_text(encoding="utf-8").splitlines()
+    assert len(written) == 1
+    assert str(policy) in written[0] and "cannot be read" in written[0]
+    assert platform.notices == [(APP, f"The engine failed; see {ENGINE_LOG}")]
+    tray.state()
+    assert len(platform.notices) == 1
 
 
 def test_the_failure_notice_names_the_engine_s_log(tmp_path: Path) -> None:

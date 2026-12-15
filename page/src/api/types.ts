@@ -337,6 +337,8 @@ export interface ServerInfo {
   person: Person | null
   account: string | null
   version: string
+  place: string
+  update: string | null
   data_dir: string | null
   systems_dir: string | null
 }

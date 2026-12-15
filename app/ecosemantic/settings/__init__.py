@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Literal, cast, get_args
 
 from ecosemantic.errors import Invalid
+from ecosemantic.policy import Ruling
 
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 DEFAULT_BRIDGE_URL = "https://bridge.ecosemantic.com"
@@ -88,12 +89,17 @@ def settings_from(
     bridge_url: str | None = None,
     credential_path: Path | None = None,
     tray: bool = False,
+    *,
+    ruling: Ruling,
 ) -> ViewSettings:
     """The settings: a flag wins over its variable, and a variable over the default. A bridge
     serves over HTTP and announces the address it is reached by, so --view-url is not named, and a
-    bridge address or a credential file names nothing a server without the bridge reads."""
+    bridge address or a credential file names nothing a server without the bridge reads. A bridge
+    the ruling forbids is refused before any of its own settings is read."""
     named_bridge = bridge if bridge is not None else _named_switch(environ, "ECOSEMANTIC_BRIDGE")
     resolved_bridge = bool(named_bridge)
+    if resolved_bridge:
+        ruling.allows_bridge()
     named_url = named_bridge_url(bridge_url, environ)
     named_credential = credential_file(credential_path, environ)
     if not resolved_bridge:

@@ -34,7 +34,8 @@ class Hello(_Message):
 
 class Welcome(_Message):
     """The bridge answers: the protocol, the engine and its account, the handle it answers to, the
-    moment of the exchange and the keys a bridged request's proof is checked against."""
+    moment of the exchange, the keys a bridged request's proof is checked against, and the release
+    of the core EcoSemantic Cloud runs, or none when the bridge knows of none."""
 
     type: Literal["welcome"] = "welcome"
     protocol: int
@@ -43,6 +44,7 @@ class Welcome(_Message):
     handle: str
     now: datetime
     keys: list[dict[str, str]]
+    release: str | None = None
 
 
 class RequestStart(_Message):

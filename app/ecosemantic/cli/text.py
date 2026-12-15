@@ -20,6 +20,7 @@ NOTHING_REVOKED = "this systems directory is not signed in to the bridge; nothin
 BRIDGE_RENEWAL = (
     "a server serving this systems directory stops its bridge at its next token renewal"
 )
+POLICY_FIELDS = ("bridge", "cloud", "organisations", "telemetry")
 
 
 def _map(value: object) -> Mapping[str, object]:
@@ -246,6 +247,37 @@ def _telemetry_rows(held: Mapping[str, object]) -> list[str]:
     if held["on"]:
         rows.append(f"  {NOTICE}")
     return rows
+
+
+def _policy_value(value: object) -> str:
+    """One rule's value as a person reads it: a switch as on or off, a list as its items, and a
+    field no file sets as none."""
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    if value is None:
+        return "none"
+    if isinstance(value, list | tuple):
+        return ", ".join(str(item) for item in value) or "none"
+    return str(value)
+
+
+def _policy_row(name: str, rule: Mapping[str, object]) -> str:
+    """One field of a ruling: its value, the side that set it and the file it was read from."""
+    side = "not ruled" if rule["set_by"] == "none" else f"set by {rule['set_by']}"
+    where = "" if rule["file"] is None else f" in {rule['file']}"
+    return f"  {name:<13} {_policy_value(rule['value'])} — {side}{where}"
+
+
+def policy_text(answer: Mapping[str, object]) -> str:
+    """What an engine may reach, each of the four fields by its value, the side that set it — the
+    company, the person, or no file at all — and the file it was read from, and the data directory
+    whose own policy.json sits under the company's."""
+    return "\n".join(
+        [
+            *[_policy_row(name, _map(answer[name])) for name in POLICY_FIELDS],
+            f"Your own policy.json in {answer['data_dir']} can only be stricter.",
+        ]
+    )
 
 
 def telemetry_text(answer: Mapping[str, object]) -> str:

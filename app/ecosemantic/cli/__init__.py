@@ -60,6 +60,7 @@ from ecosemantic.cli.text import (
     database_text,
     doctor_text,
     init_text,
+    policy_text,
     refusal_text,
     setup_text,
     telemetry_text,
@@ -94,6 +95,7 @@ from ecosemantic.package.working import (
     restore_systems,
     write_base_part,
 )
+from ecosemantic.policy import Rule, rules_for
 from ecosemantic.ports.types import (
     UNIT_PROCESS,
     InstallDraft,
@@ -288,6 +290,7 @@ def _parser() -> argparse.ArgumentParser:
         )
 
     signing = verbs.add_parser("sign-in", help="Sign this engine in to the bridge.")
+    data(signing)
     bridged(signing)
     signing.add_argument(
         "--device", action="store_true", help="Sign in with the device flow, without a browser."
@@ -322,6 +325,11 @@ def _parser() -> argparse.ArgumentParser:
     telemetry.add_argument("choice", nargs="?", choices=CHOICES)
     telemetry.add_argument("--data-dir", dest="data", type=Path)
     answered(telemetry)
+    policy = subcommands.add_parser(
+        "policy", help="Show what a company's policy file and your own setting rule."
+    )
+    data(policy)
+    answered(policy)
     initializing = subcommands.add_parser(
         "init", help="Connect the chatbots found and say what comes next."
     )
@@ -372,6 +380,7 @@ def _status(args: argparse.Namespace) -> dict[str, object]:
 def _signed_in(args: argparse.Namespace) -> dict[str, object]:
     """Sign this systems directory's engine in to the bridge, through the browser or the device
     flow, and answer the connector address, the page address and where the credential is kept."""
+    rules_for(args.data_dir).allows_bridge()
     return asyncio.run(_signing_in(args))
 
 
@@ -822,6 +831,28 @@ def _database(args: argparse.Namespace, progress: Reporter) -> dict[str, object]
     return _build(args)
 
 
+def _policy(data_dir: Path) -> dict[str, object]:
+    """Each field a ruling holds — its value, the side that set it and the file it was read from —
+    and the data directory whose own setting sits under a company's."""
+    held = rules_for(data_dir)
+    return {
+        "data_dir": str(data_dir),
+        "bridge": _rule(held.bridge),
+        "cloud": _rule(held.cloud),
+        "organisations": _rule(held.organisations),
+        "telemetry": _rule(held.telemetry),
+    }
+
+
+def _rule[T](rule: Rule[T]) -> dict[str, object]:
+    """One field of a ruling as the command answers it."""
+    return {
+        "value": rule.value,
+        "set_by": rule.source,
+        "file": None if rule.path is None else str(rule.path),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one command; 0 on success, 1 on a typed error, 2 on a usage error or a source whose
     terms are not accepted."""
@@ -830,7 +861,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_usage(sys.stderr)
         print(
             "a subcommand is required: serve, export, import, compute, setup, database, bridge, "
-            "connect, doctor, init, telemetry",
+            "connect, doctor, init, telemetry, policy",
             file=sys.stderr,
         )
         return 2
@@ -841,7 +872,7 @@ def main(argv: list[str] | None = None) -> int:
         _defaulted(args)
     except EcoSemanticError as exc:
         return _refused(exc, as_json)
-    if args.command in ("bridge", "connect", "doctor", "init", "telemetry"):
+    if args.command in ("bridge", "connect", "doctor", "init", "telemetry", "policy"):
         try:
             if args.command == "connect":
                 answered = connect(args.client, args.workspace, args.command_path)
@@ -852,6 +883,8 @@ def main(argv: list[str] | None = None) -> int:
             elif args.command == "init":
                 answered = _init(args)
                 _answered(answered, as_json, init_text)
+            elif args.command == "policy":
+                _answered(_policy(args.data_dir), as_json, policy_text)
             elif args.command == "telemetry":
                 data = directories(args.data, None)[0]
                 if args.choice is not None:
@@ -894,6 +927,7 @@ def main(argv: list[str] | None = None) -> int:
             return _refused(exc, as_json)
         return 0
     try:
+        rules = rules_for(args.data_dir)
         with contextlib.redirect_stdout(sys.stderr):
             context = _context(args)
     except EcoSemanticError as exc:
@@ -918,6 +952,7 @@ def main(argv: list[str] | None = None) -> int:
                 bridge_url=args.bridge_url,
                 credential_path=args.credential_file,
                 tray=args.tray,
+                ruling=rules,
             )
             provider = begin(os.environ, args.data_dir, settings.transport, sys.stderr)
             with serving(provider):

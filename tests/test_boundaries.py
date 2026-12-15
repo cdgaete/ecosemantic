@@ -40,7 +40,7 @@ OLCA_ENCODINGS = (
 )
 LAYERS = (
     ("errors", "relay"),
-    ("model", "files", "access"),
+    ("model", "files", "access", "policy"),
     ("engine", "ports", "quantity"),
     ("geometry", "compute", "events"),
     ("routes", "scaling", "package", "tables"),
@@ -92,6 +92,7 @@ CALLABLE_BELOW_MCP: dict[str, frozenset[str]] = {
             "ecosemantic.package.working.foreground_processes",
             "ecosemantic.package.working.restore_systems",
             "ecosemantic.package.working.write_base_part",
+            "ecosemantic.policy.rules_for",
             "ecosemantic.ports.types.source_credential",
             "ecosemantic.tables.reader.assemble",
             "ecosemantic.tables.results.write_contribution",

@@ -13,6 +13,7 @@ from typing import Protocol, assert_never
 
 from ecosemantic.bridge.credentials import status
 from ecosemantic.errors import Conflict, Invalid, Unavailable
+from ecosemantic.policy import Ruling
 from ecosemantic.settings import bridge_address, credential_file
 from ecosemantic.settings.handover import SIGNED_OUT_STATES
 from ecosemantic.tray.engine import (
@@ -21,6 +22,7 @@ from ecosemantic.tray.engine import (
     EngineState,
     Launcher,
     Process,
+    bridged,
     core_command,
 )
 from ecosemantic.tray.home import APP, BRIDGE_LOG, TRAY_LOG, Home, TraySettings
@@ -149,9 +151,13 @@ class Tray:
         """Start the engine, signing this folder in after it when the person keeps the bridge on and
         nothing gives it a sign-in: the engine serves this machine without the bridge until that
         sign-in ends 0, which turns the bridge on and starts the engine under it. A start that does
-        not finish leaves the person's bridge setting as it was."""
+        not finish leaves the person's bridge setting as it was; a policy file that cannot be read
+        starts nothing and reads as failed."""
+        ruling = self._ruling()
+        if ruling is None:
+            return self._failed()
         stored = self._stored()
-        if self.engine.settings.bridge and not stored:
+        if bridged(self.engine.settings, ruling) and not stored:
             kept = self.engine.settings
             try:
                 state = self._unbridged()
@@ -173,15 +179,19 @@ class Tray:
         """The engine's state, with a finished bridge command acted on and the person told once
         about a bridge that signed out or an engine that failed. A health the tray refuses is
         written to its log once for each reason, and the engine reads as starting while the process
-        still lives: it has not answered as our engine yet. Nothing is polled after quit."""
+        still lives: it has not answered as our engine yet. A policy file that cannot be read reads
+        as failed, its message written to the log once. Nothing is polled after quit."""
         if self.quit_requested:
             return self._last if self._last is not None else self._quiet()
-        self._finished()
-        try:
-            state = self.engine.poll()
-        except Unavailable as refusal:
-            self._refused(str(refusal))
-            state = self.engine.starting() if self.engine.running else self.engine.poll()
+        if self._ruling() is None:
+            state = self._failed()
+        else:
+            self._finished()
+            try:
+                state = self.engine.poll()
+            except Unavailable as refusal:
+                self._refused(str(refusal))
+                state = self.engine.starting() if self.engine.running else self.engine.poll()
         state = dataclasses.replace(
             state, pending=self._pending is not None, signed_in=self._stored()
         )
@@ -191,6 +201,26 @@ class Tray:
         self._notified = noticed
         self._last = state
         return state
+
+    def _ruling(self) -> Ruling | None:
+        """What a company's policy file and the setting beside this folder's databases rule, or none
+        when one of them cannot be read, whose message is written to the tray's log once."""
+        try:
+            return self.engine.ruling
+        except Invalid as refusal:
+            self._refused(str(refusal))
+            return None
+
+    def _failed(self) -> EngineState:
+        """A state for a policy file the tray cannot read: nothing shows as running while the rule
+        the engine must hold to is unknown."""
+        return EngineState(
+            kind="failed",
+            bridge="off",
+            bridge_on=False,
+            signed_in=self._stored(),
+            pending=self._pending is not None,
+        )
 
     def _quiet(self) -> EngineState:
         """A state for an action before any poll has run: the engine as this run leaves it."""

@@ -33,6 +33,7 @@ from ecosemantic.relay.messages import (
     encode,
 )
 from ecosemantic.relay.messages import Message as TunnelMessage
+from ecosemantic.relay.versions import newer
 from ecosemantic.settings.handover import BridgeState
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,6 +77,27 @@ def _protocol(spoken: int) -> str:
     )
 
 
+def _no_release(release: str) -> str:
+    """The line a welcome naming a release of another shape is reported with."""
+    return (
+        f"bridge: the welcome names the release {release!r}, which is no MAJOR.MINOR.PATCH "
+        "release; no update is shown"
+    )
+
+
+def _update_named(release: str | None, running: str, report: Callable[[str], None]) -> str | None:
+    """The release to update to that this welcome answers: it when it is later than the running
+    version, and none when the welcome names none, an older or equal one, or a release of another
+    shape, which is reported."""
+    if release is None:
+        return None
+    try:
+        return release if newer(release, running) else None
+    except RelayError:
+        report(_no_release(release))
+        return None
+
+
 def _closed(code: int | None) -> str:
     """What a tunnel that closed with this code, or with none, is reported as."""
     return f"the tunnel closed with code {NO_CLOSE_CODE if code is None else code}"
@@ -108,7 +130,9 @@ class Relay:
     the tunnel is opened again, waiting longer after each attempt that fails before a welcome
     arrives. An answer the tunnel cannot carry ends its own stream alone. An application that fails
     while its answer is open ends its stream as failed and is logged with its traceback; the tunnel
-    serves on."""
+    serves on. A welcome's release is decided as it arrives, as the release the host names to update
+    to while it is later than this engine's, and none is named when the bridge names none or one
+    that is no release, which is reported."""
 
     def __init__(
         self,
@@ -133,6 +157,7 @@ class Relay:
         self._account = account
         self._handle = handle
         self._version = version
+        self._update: str | None = None
         self._check = check
         self._report = report
         self._connect = connect
@@ -152,6 +177,11 @@ class Relay:
         """The handle the bridge last named: the one this relay was built with until a welcome
         carries another, which the page reports beside the tunnel's state."""
         return self._handle
+
+    def update(self) -> str | None:
+        """The release the last welcome named when it is later than this engine's, and none while
+        the bridge names none, an older one, this engine's own or one that is no release."""
+        return self._update
 
     async def run(self) -> None:
         """Serve the bridge's requests until the engine is signed out or the bridge answers for
@@ -285,6 +315,7 @@ class Relay:
             self._report(OTHER_ACCOUNT)
             return False
         self._check.welcome(message)
+        self._update = _update_named(message.release, self._version, self._report)
         self._state = "connected"
         self._report(_connected(message.handle))
         if message.handle != self._handle:

@@ -1074,6 +1074,44 @@ async def test_a_welcome_that_names_another_handle_is_reported_and_the_engine_se
     ]
 
 
+async def test_a_welcome_naming_a_newer_release_is_kept_as_the_update(
+    context: ServerContext, systems_dir: Path
+) -> None:
+    async with relaying(
+        context, systems_dir, bridge=FakeBridge(ENGINE, release="9.9.9")
+    ) as running:
+        assert running.relay.update() is None
+        await running.bridge.welcomed()
+        await reported(running.lines, f"bridge: connected as {HANDLE}")
+        assert running.relay.update() == "9.9.9"
+
+
+@pytest.mark.parametrize("release", [None, VERSION, "0.1.11"])
+async def test_a_welcome_naming_no_release_or_no_newer_one_names_no_update(
+    context: ServerContext, systems_dir: Path, release: str | None
+) -> None:
+    async with relaying(
+        context, systems_dir, bridge=FakeBridge(ENGINE, release=release)
+    ) as running:
+        await running.bridge.welcomed()
+        await reported(running.lines, f"bridge: connected as {HANDLE}")
+        assert running.relay.update() is None
+
+
+async def test_a_welcome_naming_a_release_that_is_no_release_is_reported_and_names_no_update(
+    context: ServerContext, systems_dir: Path
+) -> None:
+    async with relaying(context, systems_dir, bridge=FakeBridge(ENGINE, release="0.3")) as running:
+        await running.bridge.welcomed()
+        await reported(
+            running.lines,
+            "bridge: the welcome names the release '0.3', which is no MAJOR.MINOR.PATCH release; "
+            "no update is shown",
+        )
+        assert running.relay.state() == "connected"
+        assert running.relay.update() is None
+
+
 async def test_a_handle_that_changed_is_reported_once_and_not_at_every_reconnect(
     context: ServerContext, systems_dir: Path
 ) -> None:

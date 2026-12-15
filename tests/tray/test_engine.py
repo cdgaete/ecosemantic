@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from ecosemantic.errors import Conflict, Unavailable
+from ecosemantic.errors import Conflict, Invalid, Unavailable
+from ecosemantic.policy import FILE, ruling
 from ecosemantic.settings import derived_port
 from ecosemantic.settings.handover import BridgeHealth
 from ecosemantic.tray.engine import (
@@ -16,7 +17,7 @@ from ecosemantic.tray.engine import (
     engine_command,
 )
 from ecosemantic.tray.home import Home, TraySettings
-from tests.tray.fakes import SCREEN, FakeLauncher, HealthReader, Time, health_of
+from tests.tray.fakes import SCREEN, FakeLauncher, HealthReader, Time, health_of, unruled
 
 
 def running_engine(
@@ -45,7 +46,7 @@ def test_the_engine_command_is_exact_with_and_without_the_bridge(tmp_path: Path)
     python = Path("/payload/python/python.exe")
     served = TraySettings(databases=tmp_path / "data", models=tmp_path / "models")
     listener = ["--view-host", "127.0.0.1", "--view-port", str(derived_port(tmp_path / "models"))]
-    assert engine_command(python, served) == [
+    assert engine_command(python, served, unruled(tmp_path)) == [
         str(python),
         "-X",
         "utf8",
@@ -66,7 +67,7 @@ def test_the_engine_command_is_exact_with_and_without_the_bridge(tmp_path: Path)
         "pardiso",
     ]
     unbridged = TraySettings(databases=tmp_path / "data", models=tmp_path / "models", bridge=False)
-    assert engine_command(python, unbridged) == [
+    assert engine_command(python, unbridged, unruled(tmp_path)) == [
         str(python),
         "-X",
         "utf8",
@@ -92,7 +93,9 @@ def test_the_engine_command_names_its_listener(tmp_path: Path) -> None:
     models = tmp_path / "models"
     for bridge in (True, False):
         command = engine_command(
-            python, TraySettings(databases=tmp_path / "data", models=models, bridge=bridge)
+            python,
+            TraySettings(databases=tmp_path / "data", models=models, bridge=bridge),
+            unruled(tmp_path),
         )
         assert command[command.index("--view-host") + 1] == "127.0.0.1"
         assert command[command.index("--view-port") + 1] == str(derived_port(models))
@@ -104,7 +107,9 @@ def test_the_engine_command_names_the_tray_as_its_starter(tmp_path: Path) -> Non
     models = tmp_path / "models"
     for bridge in (True, False):
         command = engine_command(
-            python, TraySettings(databases=tmp_path / "data", models=models, bridge=bridge)
+            python,
+            TraySettings(databases=tmp_path / "data", models=models, bridge=bridge),
+            unruled(tmp_path),
         )
         assert command[command.index("--transport") + 1 : command.index("--view-host")] == [
             "http",
@@ -115,6 +120,31 @@ def test_the_engine_command_names_the_tray_as_its_starter(tmp_path: Path) -> Non
         assert "--no-token" in command
 
 
+def test_the_engine_command_carries_no_bridge_where_a_company_turns_it_off(
+    tmp_path: Path,
+) -> None:
+    python = Path("/payload/python/python.exe")
+    company = tmp_path / "company.json"
+    company.write_text('{"bridge": false}', encoding="utf-8")
+    served = TraySettings(databases=tmp_path / "data", models=tmp_path / "models", bridge=True)
+    rules = ruling(company, tmp_path / "data" / FILE)
+    assert rules.bridge.source == "company"
+    assert "--bridge" not in engine_command(python, served, rules)
+
+
+def test_the_engine_command_carries_no_bridge_where_the_person_turns_it_off(
+    tmp_path: Path,
+) -> None:
+    python = Path("/payload/python/python.exe")
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / FILE).write_text('{"bridge": false}', encoding="utf-8")
+    served = TraySettings(databases=data, models=tmp_path / "models", bridge=True)
+    command = engine_command(python, served, ruling(tmp_path / "no-company.json", data / FILE))
+    assert "--bridge" not in command
+    assert command[command.index("--no-token") + 1] == "--data-dir"
+
+
 def test_the_state_carries_the_accounts_screen_the_health_names(tmp_path: Path) -> None:
     engine, launcher, health, time = running_engine(tmp_path)
     models = tmp_path / "models"
@@ -123,6 +153,53 @@ def test_the_state_carries_the_accounts_screen_the_health_names(tmp_path: Path) 
     assert engine.poll().accounts == SCREEN
     health.document = health_of(models, BridgeHealth(state="off"), accounts=None)
     assert engine.poll().accounts is None
+
+
+def test_the_state_carries_the_release_the_health_names(tmp_path: Path) -> None:
+    engine, launcher, health, time = running_engine(tmp_path)
+    models = tmp_path / "models"
+    engine.start()
+    health.document = health_of(models, BridgeHealth(state="off", update="0.5.0"))
+    assert engine.poll().update == "0.5.0"
+    health.document = health_of(models, BridgeHealth(state="off"))
+    assert engine.poll().update is None
+
+
+def test_the_state_names_the_person_s_setting_that_turns_the_bridge_off(
+    tmp_path: Path,
+) -> None:
+    databases = tmp_path / "databases"
+    databases.mkdir()
+    (databases / FILE).write_text('{"bridge": false}', encoding="utf-8")
+    engine, launcher, health, time = running_engine(tmp_path)
+    assert engine.start() == EngineState(
+        kind="starting", bridge="off", bridge_on=False, bridge_off_by="person"
+    )
+    assert "--bridge" not in launcher.commands[0]
+
+
+def test_the_state_names_the_company_that_turns_the_bridge_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    company = tmp_path / "company.json"
+    company.write_text('{"bridge": false}', encoding="utf-8")
+    monkeypatch.setattr("ecosemantic.policy.company_path", lambda: company)
+    engine, launcher, health, time = running_engine(tmp_path)
+    assert engine.start() == EngineState(
+        kind="starting", bridge="off", bridge_on=False, bridge_off_by="company"
+    )
+    assert "--bridge" not in launcher.commands[0]
+
+
+def test_polling_a_policy_file_that_cannot_be_read_raises_invalid(tmp_path: Path) -> None:
+    databases = tmp_path / "databases"
+    databases.mkdir()
+    (databases / FILE).write_text("{}", encoding="utf-8")
+    engine, launcher, health, time = running_engine(tmp_path)
+    assert engine.poll() == EngineState(kind="stopped", bridge="off", bridge_on=True)
+    (databases / FILE).write_text('{"bridge": "sometimes"}', encoding="utf-8")
+    with pytest.raises(Invalid, match="policy.json"):
+        engine.poll()
 
 
 def test_the_state_follows_health(tmp_path: Path) -> None:
@@ -137,6 +214,7 @@ def test_the_state_follows_health(tmp_path: Path) -> None:
             state="connected",
             handle="ana",
             page="https://ana.bridge.example",
+            update="0.5.0",
             connector="https://bridge.example/mcp",
         ),
     )
@@ -148,6 +226,7 @@ def test_the_state_follows_health(tmp_path: Path) -> None:
         page="https://ana.bridge.example",
         connector="https://bridge.example/mcp",
         accounts=SCREEN,
+        update="0.5.0",
     )
     health.document = health_of(models, BridgeHealth(state="off"))
     assert engine.poll() == EngineState(

@@ -179,6 +179,8 @@ def test_a_lone_surrogate_counts_as_the_one_unit_it_is() -> None:
 
 
 def test_the_tooltip_is_clipped_to_pystray_s_field() -> None:
-    long_title = "Connected as " + "a" * 200
+    long_title = "This computer, through the bridge — connected as " + "a" * 200
     assert units(clipped(long_title, TOOLTIP_UNITS)) == TOOLTIP_UNITS
-    assert clipped(long_title, TOOLTIP_UNITS).startswith("Connected as a")
+    assert clipped(long_title, TOOLTIP_UNITS).startswith(
+        "This computer, through the bridge — connected as a"
+    )

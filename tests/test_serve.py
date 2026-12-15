@@ -31,11 +31,12 @@ from starlette.testclient import TestClient
 from ecosemantic import serve
 from ecosemantic.bridge.proofs import ProofCheck
 from ecosemantic.bridge.start import BridgeStart
-from ecosemantic.errors import Invalid, Unavailable
+from ecosemantic.errors import Invalid, NotSupported, Unavailable
 from ecosemantic.events import EventBus
 from ecosemantic.mcp.context import AccountStart, ServerContext
 from ecosemantic.mcp.server import ROSTER, build_server
 from ecosemantic.model.entities import ProductSystem
+from ecosemantic.policy import Ruling, ruling
 from ecosemantic.serve import (
     OPEN_WAIT_SECONDS,
     STOP_NONCE_FILE,
@@ -107,15 +108,22 @@ ENV = {
 }
 
 
+def unruled(tmp_path: Path) -> Ruling:
+    """The ruling of two policy files placed nowhere."""
+    return ruling(tmp_path / "none.json", tmp_path / "none2.json")
+
+
 def test_defaults_are_loopback_the_derived_port_and_stdio(tmp_path: Path) -> None:
-    assert settings_from({}, tmp_path) == ViewSettings(port=derived_port(tmp_path))
+    assert settings_from({}, tmp_path, ruling=unruled(tmp_path)) == ViewSettings(
+        port=derived_port(tmp_path)
+    )
     assert ViewSettings() == ViewSettings(
         enabled=True, host="127.0.0.1", port=0, url=None, transport="stdio", token=False
     )
 
 
 def test_variables_are_read_and_flags_win(tmp_path: Path) -> None:
-    from_env = settings_from(ENV, tmp_path)
+    from_env = settings_from(ENV, tmp_path, ruling=unruled(tmp_path))
     assert from_env == ViewSettings(
         enabled=False,
         host="0.0.0.0",
@@ -125,7 +133,14 @@ def test_variables_are_read_and_flags_win(tmp_path: Path) -> None:
         token=True,
     )
     from_flags = settings_from(
-        ENV, tmp_path, enabled=True, host="127.0.0.1", port=0, transport="http", token=False
+        ENV,
+        tmp_path,
+        enabled=True,
+        host="127.0.0.1",
+        port=0,
+        transport="http",
+        token=False,
+        ruling=unruled(tmp_path),
     )
     assert from_flags == ViewSettings(
         enabled=True,
@@ -139,73 +154,143 @@ def test_variables_are_read_and_flags_win(tmp_path: Path) -> None:
 
 def test_a_transport_that_is_neither_is_invalid(tmp_path: Path) -> None:
     with pytest.raises(Invalid, match="transport"):
-        settings_from({"ECOSEMANTIC_TRANSPORT": "grpc"}, tmp_path)
+        settings_from({"ECOSEMANTIC_TRANSPORT": "grpc"}, tmp_path, ruling=unruled(tmp_path))
 
 
 def test_http_transport_without_the_view_is_invalid(tmp_path: Path) -> None:
     with pytest.raises(Invalid, match="view"):
-        settings_from({"ECOSEMANTIC_TRANSPORT": "http", "ECOSEMANTIC_VIEW": "off"}, tmp_path)
+        settings_from(
+            {"ECOSEMANTIC_TRANSPORT": "http", "ECOSEMANTIC_VIEW": "off"},
+            tmp_path,
+            ruling=unruled(tmp_path),
+        )
 
 
 def test_a_token_variable_that_is_neither_on_nor_off_is_invalid(tmp_path: Path) -> None:
     with pytest.raises(Invalid, match="ECOSEMANTIC_VIEW_TOKEN"):
-        settings_from({"ECOSEMANTIC_VIEW_TOKEN": "yes"}, tmp_path)
+        settings_from({"ECOSEMANTIC_VIEW_TOKEN": "yes"}, tmp_path, ruling=unruled(tmp_path))
 
 
 def test_settings_read_ecosemantic_view_open(tmp_path: Path) -> None:
-    assert settings_from({}, tmp_path).open is True
-    assert settings_from({"ECOSEMANTIC_VIEW_OPEN": "on"}, tmp_path).open is True
-    assert settings_from({"ECOSEMANTIC_VIEW_OPEN": "off"}, tmp_path).open is False
-    assert settings_from({"ECOSEMANTIC_VIEW_OPEN": "off"}, tmp_path, opening=True).open is True
-    assert settings_from({}, tmp_path, opening=False).open is False
+    assert settings_from({}, tmp_path, ruling=unruled(tmp_path)).open is True
+    assert (
+        settings_from({"ECOSEMANTIC_VIEW_OPEN": "on"}, tmp_path, ruling=unruled(tmp_path)).open
+        is True
+    )
+    assert (
+        settings_from({"ECOSEMANTIC_VIEW_OPEN": "off"}, tmp_path, ruling=unruled(tmp_path)).open
+        is False
+    )
+    assert (
+        settings_from(
+            {"ECOSEMANTIC_VIEW_OPEN": "off"}, tmp_path, opening=True, ruling=unruled(tmp_path)
+        ).open
+        is True
+    )
+    assert settings_from({}, tmp_path, opening=False, ruling=unruled(tmp_path)).open is False
     with pytest.raises(Invalid, match="ECOSEMANTIC_VIEW_OPEN"):
-        settings_from({"ECOSEMANTIC_VIEW_OPEN": "yes"}, tmp_path)
+        settings_from({"ECOSEMANTIC_VIEW_OPEN": "yes"}, tmp_path, ruling=unruled(tmp_path))
 
 
 def test_the_bridge_serves_over_http_when_no_transport_is_named(tmp_path: Path) -> None:
-    assert settings_from({}, tmp_path).bridge is False
-    assert settings_from({"ECOSEMANTIC_BRIDGE": "on"}, tmp_path).bridge is True
-    assert settings_from({"ECOSEMANTIC_BRIDGE": "on"}, tmp_path).transport == "http"
-    assert settings_from({"ECOSEMANTIC_BRIDGE": "off"}, tmp_path, bridge=True).bridge is True
-    assert settings_from({}, tmp_path, bridge=True).transport == "http"
-    assert settings_from({"ECOSEMANTIC_TRANSPORT": "http"}, tmp_path).bridge is False
+    assert settings_from({}, tmp_path, ruling=unruled(tmp_path)).bridge is False
+    assert (
+        settings_from({"ECOSEMANTIC_BRIDGE": "on"}, tmp_path, ruling=unruled(tmp_path)).bridge
+        is True
+    )
+    assert (
+        settings_from({"ECOSEMANTIC_BRIDGE": "on"}, tmp_path, ruling=unruled(tmp_path)).transport
+        == "http"
+    )
+    assert (
+        settings_from(
+            {"ECOSEMANTIC_BRIDGE": "off"}, tmp_path, bridge=True, ruling=unruled(tmp_path)
+        ).bridge
+        is True
+    )
+    assert settings_from({}, tmp_path, bridge=True, ruling=unruled(tmp_path)).transport == "http"
+    assert (
+        settings_from({"ECOSEMANTIC_TRANSPORT": "http"}, tmp_path, ruling=unruled(tmp_path)).bridge
+        is False
+    )
     with pytest.raises(Invalid, match="ECOSEMANTIC_BRIDGE"):
-        settings_from({"ECOSEMANTIC_BRIDGE": "yes"}, tmp_path)
+        settings_from({"ECOSEMANTIC_BRIDGE": "yes"}, tmp_path, ruling=unruled(tmp_path))
 
 
 def test_the_bridge_refuses_the_stdio_transport_by_flag_or_variable(tmp_path: Path) -> None:
     with pytest.raises(Invalid, match="the bridge serves over HTTP"):
-        settings_from({}, tmp_path, bridge=True, transport="stdio")
+        settings_from({}, tmp_path, bridge=True, transport="stdio", ruling=unruled(tmp_path))
     with pytest.raises(Invalid, match="the bridge serves over HTTP"):
-        settings_from({"ECOSEMANTIC_BRIDGE": "on", "ECOSEMANTIC_TRANSPORT": "stdio"}, tmp_path)
-    assert settings_from({}, tmp_path, bridge=False, transport="stdio").transport == "stdio"
+        settings_from(
+            {"ECOSEMANTIC_BRIDGE": "on", "ECOSEMANTIC_TRANSPORT": "stdio"},
+            tmp_path,
+            ruling=unruled(tmp_path),
+        )
+    assert (
+        settings_from(
+            {}, tmp_path, bridge=False, transport="stdio", ruling=unruled(tmp_path)
+        ).transport
+        == "stdio"
+    )
+
+
+def test_the_bridge_a_company_turns_off_is_refused_by_flag_or_variable(tmp_path: Path) -> None:
+    company = tmp_path / "company.json"
+    company.write_text(json.dumps({"bridge": False}), encoding="utf-8")
+    rules = ruling(company, tmp_path / "none.json")
+    with pytest.raises(NotSupported, match=f"{company} sets bridge: false"):
+        settings_from({}, tmp_path, bridge=True, ruling=rules)
+    with pytest.raises(NotSupported, match="bridge"):
+        settings_from({"ECOSEMANTIC_BRIDGE": "on"}, tmp_path, ruling=rules)
+    assert settings_from({}, tmp_path, ruling=rules).bridge is False
 
 
 def test_the_bridge_refuses_a_view_url_override(tmp_path: Path) -> None:
     with pytest.raises(Invalid, match="--view-url and --bridge"):
-        settings_from({}, tmp_path, bridge=True, url="http://lab.example:8765")
+        settings_from(
+            {}, tmp_path, bridge=True, url="http://lab.example:8765", ruling=unruled(tmp_path)
+        )
     with pytest.raises(Invalid, match="--view-url and --bridge"):
         settings_from(
             {"ECOSEMANTIC_BRIDGE": "on", "ECOSEMANTIC_VIEW_URL": "http://lab.example:8765"},
             tmp_path,
+            ruling=unruled(tmp_path),
         )
-    assert settings_from({}, tmp_path, bridge=True).url is None
+    assert settings_from({}, tmp_path, bridge=True, ruling=unruled(tmp_path)).url is None
 
 
 def test_a_bridge_address_without_the_bridge_is_refused(tmp_path: Path) -> None:
     with pytest.raises(Invalid, match="--bridge-url names the bridge"):
-        settings_from({}, tmp_path, bridge_url="https://bridge.test")
+        settings_from({}, tmp_path, bridge_url="https://bridge.test", ruling=unruled(tmp_path))
     with pytest.raises(Invalid, match="--bridge-url names the bridge"):
-        settings_from({"ECOSEMANTIC_BRIDGE_URL": "https://bridge.test"}, tmp_path)
-    assert settings_from({}, tmp_path, bridge=True, bridge_url="https://bridge.test").bridge is True
+        settings_from(
+            {"ECOSEMANTIC_BRIDGE_URL": "https://bridge.test"}, tmp_path, ruling=unruled(tmp_path)
+        )
+    assert (
+        settings_from(
+            {}, tmp_path, bridge=True, bridge_url="https://bridge.test", ruling=unruled(tmp_path)
+        ).bridge
+        is True
+    )
 
 
 def test_a_credential_file_without_the_bridge_is_refused(tmp_path: Path) -> None:
     with pytest.raises(Invalid, match="--credential-file names the credential"):
-        settings_from({}, tmp_path, credential_path=tmp_path / "credential.json")
+        settings_from(
+            {}, tmp_path, credential_path=tmp_path / "credential.json", ruling=unruled(tmp_path)
+        )
     with pytest.raises(Invalid, match="--credential-file names the credential"):
-        settings_from({"ECOSEMANTIC_BRIDGE_CREDENTIAL_FILE": "credential.json"}, tmp_path)
-    assert settings_from({}, tmp_path, bridge=True, credential_path=tmp_path / "c").bridge is True
+        settings_from(
+            {"ECOSEMANTIC_BRIDGE_CREDENTIAL_FILE": "credential.json"},
+            tmp_path,
+            ruling=unruled(tmp_path),
+        )
+    assert (
+        settings_from(
+            {}, tmp_path, bridge=True, credential_path=tmp_path / "c", ruling=unruled(tmp_path)
+        ).bridge
+        is True
+    )
 
 
 def test_the_bridge_address_and_credential_file_resolve_from_their_flags_and_variables(
@@ -592,23 +677,32 @@ def test_the_digest_names_the_workspace_without_naming_the_path(tmp_path: Path) 
 
 
 def test_the_port_is_derived_unless_a_flag_or_a_variable_names_one(tmp_path: Path) -> None:
-    resolved = settings_from({}, tmp_path)
+    resolved = settings_from({}, tmp_path, ruling=unruled(tmp_path))
     assert resolved.port == derived_port(tmp_path)
-    assert settings_from({"ECOSEMANTIC_VIEW_PORT": "8765"}, tmp_path).port == 8765
-    assert settings_from({}, tmp_path, port=8765).port == 8765
-    assert settings_from({}, tmp_path, port=0).port == 0
+    assert (
+        settings_from({"ECOSEMANTIC_VIEW_PORT": "8765"}, tmp_path, ruling=unruled(tmp_path)).port
+        == 8765
+    )
+    assert settings_from({}, tmp_path, port=8765, ruling=unruled(tmp_path)).port == 8765
+    assert settings_from({}, tmp_path, port=0, ruling=unruled(tmp_path)).port == 0
 
 
 def test_the_link_carries_no_token_on_loopback(tmp_path: Path) -> None:
-    assert settings_from({}, tmp_path).token is False
-    assert settings_from({}, tmp_path, token=True).token is True
+    assert settings_from({}, tmp_path, ruling=unruled(tmp_path)).token is False
+    assert settings_from({}, tmp_path, token=True, ruling=unruled(tmp_path)).token is True
 
 
 def test_a_bind_beyond_loopback_needs_the_token_said_either_way(tmp_path: Path) -> None:
     with pytest.raises(Invalid, match="token"):
-        settings_from({}, tmp_path, host="0.0.0.0")
-    assert settings_from({}, tmp_path, host="0.0.0.0", token=False).token is False
-    assert settings_from({}, tmp_path, host="0.0.0.0", token=True).token is True
+        settings_from({}, tmp_path, host="0.0.0.0", ruling=unruled(tmp_path))
+    assert (
+        settings_from({}, tmp_path, host="0.0.0.0", token=False, ruling=unruled(tmp_path)).token
+        is False
+    )
+    assert (
+        settings_from({}, tmp_path, host="0.0.0.0", token=True, ruling=unruled(tmp_path)).token
+        is True
+    )
 
 
 def test_the_token_is_the_workspace_s_and_survives_a_restart(tmp_path: Path) -> None:
@@ -1087,6 +1181,7 @@ async def test_stop_with_the_directory_s_nonce_ends_an_http_server(
                     "handle": "ana",
                     "page": f"https://{HANDLE}.bridge.test",
                     "connector": start.config.connector_url,
+                    "update": None,
                 }
                 assert await asyncio.to_thread(ask_to_stop, "127.0.0.1", port, systems_dir)
                 await asyncio.wait_for(running, 20)
@@ -1141,7 +1236,13 @@ def test_health_names_the_workspace_and_needs_no_token(context: ServerContext) -
             "service": "ecosemantic-view",
             "workspace": "abcd1234abcd1234",
             "yields": True,
-            "bridge": {"state": "off", "handle": None, "page": None, "connector": None},
+            "bridge": {
+                "state": "off",
+                "handle": None,
+                "page": None,
+                "connector": None,
+                "update": None,
+            },
             "accounts": None,
         }
         # the gate still covers the API
@@ -1324,3 +1425,81 @@ async def test_a_bridged_run_writes_its_page_and_connector_addresses_and_relays(
         f"connector: {start.config.connector_url}",
     ]
     assert f"bridge: connected as {HANDLE}" in lines
+
+
+async def test_health_names_the_release_a_welcome_carries_when_it_is_newer(
+    context: ServerContext, systems_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = uuid.uuid4()
+    bridge = FakeBridge(engine, release="9.9.9")
+    started = asyncio.Event()
+    stop = asyncio.Event()
+    listeners: list[Listener] = []
+    built = serve.listener_for
+    serving_task = uvicorn.Server.serve
+
+    def recording(*args: object, **kwargs: object) -> Listener:
+        held = built(*args, **kwargs)
+        listeners.append(held)
+        return held
+
+    async def recorded(self: uvicorn.Server, sockets: list[socket.socket] | None = None) -> None:
+        begun = asyncio.create_task(serving_task(self, sockets))
+        while not self.started:
+            await asyncio.sleep(0.01)
+        started.set()
+        await stop.wait()
+        self.should_exit = True
+        await begun
+
+    handlers = {name: signal.getsignal(name) for name in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        async with serving(bridge) as tunnel_url:
+            monkeypatch.setattr(serve, "listener_for", recording)
+            monkeypatch.setattr(uvicorn.Server, "serve", recorded)
+            start = BridgeStart(
+                bridge_url="https://bridge.test/",
+                config=configuration(tunnel_url),
+                session=Session(BEARER),
+                engine=engine,
+                account=ACCOUNT,
+                handle=HANDLE,
+                page_url=f"https://{HANDLE}.bridge.test",
+                check=ProofCheck(ISSUER, ACCOUNT, engine, lambda: datetime.now(UTC)),
+            )
+            running = asyncio.create_task(
+                run(
+                    dataclasses.replace(context, client={}),
+                    ViewSettings(transport="http", token=True),
+                    systems_dir,
+                    bridge=start,
+                )
+            )
+            try:
+                await asyncio.wait_for(started.wait(), 10)
+                await bridge.welcomed()
+                port = listeners[0].socket.getsockname()[1]
+                health = await _health_reporting(f"http://127.0.0.1:{port}/health", "connected")
+                await bridge.start(
+                    1,
+                    "/mcp",
+                    method="POST",
+                    headers=MCP_HEADERS,
+                    body=json.dumps(INITIALIZE).encode(),
+                )
+                answered = await bridge.finished(1)
+            finally:
+                stop.set()
+                await asyncio.wait_for(running, 20)
+    finally:
+        for name, handler in handlers.items():
+            signal.signal(name, handler)
+    assert health["bridge"] == {
+        "state": "connected",
+        "handle": HANDLE,
+        "page": f"https://{HANDLE}.bridge.test",
+        "connector": start.config.connector_url,
+        "update": "9.9.9",
+    }
+    instructions = payload(answered.body)["result"]["instructions"]
+    assert "older than the 9.9.9 EcoSemantic Cloud runs" in instructions

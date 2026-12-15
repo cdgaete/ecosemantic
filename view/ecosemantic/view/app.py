@@ -19,6 +19,7 @@ from starlette.types import ASGIApp, Lifespan, Receive, Scope, Send
 from ecosemantic.access import secret_matches
 from ecosemantic.errors import NotFound, Unauthorised
 from ecosemantic.mcp.context import Callers
+from ecosemantic.mcp.door import ENGINE_DOOR, Door
 from ecosemantic.mcp.reach import BRIDGE_EXTENSION, reach
 from ecosemantic.view.activity import routes as activity_routes
 from ecosemantic.view.api import GATE_PARAMETER
@@ -148,13 +149,15 @@ def build_view(
     gated: tuple[str, ...] = (),
     inner: Lifespan[Starlette] | None = None,
     bridged: Callable[[str, str], bool] | None = None,
+    door: Door = ENGINE_DOOR,
 ) -> ASGIApp:
     """The page's API and the page. Every route under /api answers over the context the host
     binds to its request's caller. The caller's routes sit ahead of the page and its lifespan
     runs inside the view's; the token gates /api and every prefix in gated, and a request
-    carrying the bridge's proof in its scope is admitted on it."""
+    carrying the bridge's proof in its scope is admitted on it. The door names the place the
+    page says a request reached the engine by, and the release to update to."""
     served: list[BaseRoute] = [
-        *api_routes(server, context),
+        *api_routes(server, context, door),
         *activity_routes(server, context),
         *stream_routes(context),
         *olca_routes(context),

@@ -4,6 +4,7 @@ from fastmcp import Client, FastMCP
 from pydantic import JsonValue
 
 from ecosemantic.mcp.context import ServerContext
+from ecosemantic.mcp.door import engine_opening
 from ecosemantic.mcp.server import INSTRUCTIONS, ROSTER, build_server
 
 CONTRACTS_ORDER = [
@@ -159,7 +160,8 @@ async def test_every_alternative_an_argument_offers_names_its_type(
 async def test_the_server_carries_its_identity(context: ServerContext) -> None:
     server: FastMCP = build_server(context)
     assert server.name == "ecosemantic" and server.version
-    assert "life cycle" in (server.instructions or "").lower()
+    # the static instructions open with the place a request that reached no door serves
+    assert (server.instructions or "").startswith(engine_opening("here"))
 
 
 class _Rows:

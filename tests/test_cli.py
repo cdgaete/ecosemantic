@@ -822,6 +822,80 @@ def test_serve_runs_the_stdio_server_off_the_network(
     assert fastmcp.settings.telemetry_mode == "off"
 
 
+def company_policy(folder: Path, fields: dict[str, object]) -> Path:
+    """A company's policy file under this folder, holding these fields."""
+    path = folder / "company.json"
+    path.write_text(json.dumps(fields), encoding="utf-8")
+    return path
+
+
+def test_serve_refuses_the_bridge_a_company_turns_off(
+    bundle_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    company = company_policy(tmp_path, {"bridge": False})
+    monkeypatch.setattr("ecosemantic.policy.company_path", lambda: company)
+    argv = [
+        "serve",
+        "--bridge",
+        "--data-dir",
+        str(bundle_dir),
+        "--systems-dir",
+        str(tmp_path),
+    ]
+    assert main(argv) == 1
+    assert f"{company} sets bridge: false" in capsys.readouterr().err
+
+
+def test_serve_refuses_a_bridge_the_environment_turns_on_where_the_company_turns_it_off(
+    bundle_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    company = company_policy(tmp_path, {"bridge": False})
+    monkeypatch.setattr("ecosemantic.policy.company_path", lambda: company)
+    monkeypatch.setenv("ECOSEMANTIC_BRIDGE", "on")
+    argv = ["serve", "--data-dir", str(bundle_dir), "--systems-dir", str(tmp_path)]
+    assert main(argv) == 1
+    error = capsys.readouterr().err
+    assert f"{company} sets bridge: false" in error
+    assert "ECOSEMANTIC_BRIDGE" not in error
+
+
+def test_a_person_who_turns_the_bridge_off_is_refused_naming_their_own_setting(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    person = data / "policy.json"
+    person.write_text(json.dumps({"bridge": False}), encoding="utf-8")
+    monkeypatch.setattr("ecosemantic.policy.company_path", lambda: tmp_path / "none.json")
+    argv = ["serve", "--bridge", "--data-dir", str(data), "--systems-dir", str(tmp_path)]
+    assert main(argv) == 1
+    error = capsys.readouterr().err
+    assert f"your own setting in {person} sets bridge: false" in error
+
+
+def test_serve_stops_on_a_company_file_it_cannot_read(
+    bundle_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    company = tmp_path / "company.json"
+    company.write_text('{"bridge": ', encoding="utf-8")
+    monkeypatch.setattr("ecosemantic.policy.company_path", lambda: company)
+    argv = ["serve", "--data-dir", str(bundle_dir), "--systems-dir", str(tmp_path)]
+    assert main(argv) == 1
+    error = capsys.readouterr().err
+    assert f"{company} cannot be read" in error
+
+
 def test_http_transport_without_a_view_is_refused(
     bundle_dir: Path, systems_dir: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

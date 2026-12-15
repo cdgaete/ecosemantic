@@ -34,19 +34,19 @@ from ecosemantic.mcp import (
     view,
 )
 from ecosemantic.mcp import graph as graph_tools
-from ecosemantic.mcp.callers import calling_agent
+from ecosemantic.mcp.accounts import Reach
+from ecosemantic.mcp.callers import calling_agent, request_scope
 from ecosemantic.mcp.context import Callers, ServerContext
 from ecosemantic.mcp.counting import Counting
+from ecosemantic.mcp.door import ENGINE_DOOR, UPDATE, Door
 from ecosemantic.mcp.effects import READ
 from ecosemantic.mcp.envelopes import Answer, ArgumentRefusal, boundary
+from ecosemantic.mcp.reach import reach
 from ecosemantic.mcp.recording import Recorder
 from ecosemantic.ports.graph import GraphQueryPort
 from ecosemantic.ports.types import MAX_DRAWS
 
 INSTRUCTIONS = (
-    "Life cycle assessment over background databases installed on this machine from database "
-    "bundles.\n"
-    "\n"
     "Read. list_databases names the background databases and, for each, the elementary_flows "
     "database its flow refs carry. search_processes, search_elementary_flows and "
     "search_methods take a database and a query of at least one term; every hit carries a ref, "
@@ -133,15 +133,30 @@ REVIEW = (
 )
 
 
-def instructions_for(context: ServerContext | None) -> str:
-    """The instructions, with the page's link when the server serves one."""
-    text = f"{INSTRUCTIONS}\n\n{REVIEW}"
+def instructions_for(
+    context: ServerContext | None,
+    reached: Reach = "here",
+    door: Door = ENGINE_DOOR,
+) -> str:
+    """The door's opening for a request that reached the engine this way, the instructions, the
+    page's link when the server serves one, and the release the door names to update to."""
+    text = f"{door.opening(reached)}\n\n{INSTRUCTIONS}\n\n{REVIEW}"
     if context is not None and context.view_url is not None:
         text += (
             f" The person can watch the model at {context.view_url}; give them that link in "
             "your first reply."
         )
+    release = door.update()
+    if release is not None:
+        text += f" {UPDATE.format(running=version('ecosemantic-mcp'), release=release)}"
     return text
+
+
+def _reached() -> Reach:
+    """How the request being answered reached the engine; a handshake that carries no request is
+    on this computer."""
+    scope = request_scope()
+    return "here" if scope is None else reach(scope)
 
 
 ROSTER = [
@@ -221,8 +236,9 @@ class Introducing(Middleware):
     client that introduced itself on that caller's context; a caller the host does not serve is
     refused the handshake."""
 
-    def __init__(self, callers: Callers) -> None:
+    def __init__(self, callers: Callers, door: Door = ENGINE_DOOR) -> None:
         self.callers = callers
+        self.door = door
 
     async def on_initialize(
         self,
@@ -237,7 +253,11 @@ class Introducing(Middleware):
         return (
             None
             if answered is None
-            else answered.model_copy(update={"instructions": instructions_for(caller)})
+            else answered.model_copy(
+                update={
+                    "instructions": instructions_for(caller, reached=_reached(), door=self.door)
+                }
+            )
         )
 
     async def on_discover(
@@ -247,7 +267,7 @@ class Introducing(Middleware):
     ) -> DiscoverResult | dict[str, JsonValue]:
         caller = await self._caller()
         answered = await call_next(context)
-        written = instructions_for(caller)
+        written = instructions_for(caller, reached=_reached(), door=self.door)
         if isinstance(answered, dict):
             return {**answered, "instructions": written}
         return answered.model_copy(update={"instructions": written})
@@ -265,18 +285,21 @@ def build_server(
     context: Callers | None = None,
     graph: GraphQueryPort | None = None,
     meter_provider: MeterProvider | None = None,
+    door: Door = ENGINE_DOOR,
 ) -> FastMCP:
     """The server with its tools registered in roster order; `context` answers the context of each
     request's caller, and none registers no tools. `graph` is one port for every caller, so a host
-    of several callers passes none."""
+    of several callers passes none. `door` opens each caller's instructions with the place that
+    caller reached and ends them with the release to update to; the instructions the server carries
+    open as a request on this computer."""
     server = FastMCP(
         name="ecosemantic",
         version=version("ecosemantic-mcp"),
-        instructions=instructions_for(None),
+        instructions=instructions_for(None, reached="here", door=door),
         middleware=(
             [
                 Counting(ROSTER, meter_provider or NoOpMeterProvider()),
-                Introducing(context),
+                Introducing(context, door),
                 Recorder(context),
             ]
             if context is not None

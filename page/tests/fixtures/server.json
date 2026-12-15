@@ -1,11 +1,13 @@
 {
+  "account": null,
   "client": {
     "name": "Claude Desktop",
     "version": "fixture"
   },
+  "data_dir": "/tmp/tmpzwjlx4py/data",
   "person": null,
-  "account": null,
-  "data_dir": "/tmp/tmp_qqh14oa/data",
-  "systems_dir": "/tmp/tmp_qqh14oa/systems",
-  "version": "0.1.21"
+  "place": "This computer",
+  "systems_dir": "/tmp/tmpzwjlx4py/systems",
+  "update": null,
+  "version": "0.3.1"
 }

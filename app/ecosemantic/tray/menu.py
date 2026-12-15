@@ -63,9 +63,10 @@ class StartAtLogin:
 
 
 def first_line(state: EngineState) -> str:
-    """What the menu opens with: the engine and its tunnel in one line. A bridge that is connecting
-    cannot be used yet, so it reads as offline; a bridge whose relay stopped was refused its
-    credential, so it reads as signed out."""
+    """What the menu opens with: where this engine is reached and how its tunnel stands in one line.
+    A bridge that is connecting cannot be used yet, so it reads as offline; a bridge whose relay
+    stopped was refused its credential, so it reads as signed out; a bridge a policy file turned off
+    names the side that did."""
     if state.kind == "starting":
         return "Starting…"
     if state.kind == "stopped":
@@ -73,12 +74,16 @@ def first_line(state: EngineState) -> str:
     if state.kind == "failed":
         return "Failed — see the logs"
     if state.bridge == "connected":
-        return f"Connected as {state.handle}"
+        return f"This computer, through the bridge — connected as {state.handle}"
     if state.bridge in ("offline", "connecting"):
-        return "Offline — reconnecting"
+        return "This computer, through the bridge — offline, reconnecting"
     if state.bridge in SIGNED_OUT_STATES:
-        return "Signed out"
-    return "The bridge is off"
+        return "This computer — signed out of the bridge"
+    if state.bridge_off_by == "company":
+        return "This computer — the bridge is off, set by your company"
+    if state.bridge_off_by == "person":
+        return "This computer — the bridge is off, set by you"
+    return "This computer — the bridge is off"
 
 
 def title(state: EngineState) -> str:
@@ -87,12 +92,16 @@ def title(state: EngineState) -> str:
 
 
 def menu_for(state: EngineState, login: StartAtLogin) -> list[MenuItem]:
-    """The menu one state and Windows' switch offer: the state first, then the addresses while
-    there are some, then the bridge's and the engine's actions, then the logs and quitting. The
-    bridge's own actions follow the person's setting, and which way a credential stands when the
-    engine's health reports one; a bridge command that runs is offered none of them."""
+    """The menu one state and Windows' switch offer: the state first, then the release to update to
+    while the bridge named one, then the addresses while there are some, then the bridge's and the
+    engine's actions, then the logs and quitting. The bridge's own actions follow the person's
+    setting and the ruling over it, which turns connecting off and says which side set it, and
+    which way a credential stands when the engine's health reports one; a bridge command that runs
+    is offered none of them."""
     connected = state.kind == "running" and state.bridge == "connected"
     items = [MenuItem(first_line(state))]
+    if state.update is not None:
+        items.append(MenuItem(f"Update available: {state.update}", enabled=False))
     items.append(
         MenuItem(
             "Open my page",
@@ -102,7 +111,7 @@ def menu_for(state: EngineState, login: StartAtLogin) -> list[MenuItem]:
     )
     items.append(
         MenuItem(
-            "Copy the connector address",
+            "Copy this computer's connector address",
             "copy-connector",
             enabled=state.connector is not None,
         )
@@ -117,6 +126,22 @@ def menu_for(state: EngineState, login: StartAtLogin) -> list[MenuItem]:
     if not state.pending:
         if state.bridge_on:
             items.append(MenuItem("Disconnect from the bridge", "disconnect"))
+        elif state.bridge_off_by == "company":
+            items.append(
+                MenuItem(
+                    "Connect to the bridge (turned off by your company)",
+                    "connect",
+                    enabled=False,
+                )
+            )
+        elif state.bridge_off_by == "person":
+            items.append(
+                MenuItem(
+                    "Connect to the bridge (turned off in your own setting)",
+                    "connect",
+                    enabled=False,
+                )
+            )
         else:
             items.append(MenuItem("Connect to the bridge", "connect"))
         if _signed(state):

@@ -67,7 +67,7 @@ The installer carries the engine and a Python of its own, so Windows needs neith
 
 It asks for the two folders the engine uses. Databases holds the background databases, which are large and can be installed again from their sources; Models holds your product systems with their versions and change logs, the runs they produce, the calls the agent records, and the nonces the engine proves a handover with. Both default under `%USERPROFILE%\EcoSemantic`, and each is held to what Windows reads: a databases folder of at most 82 characters and a models folder of at most 131, the longest path the engine writes beneath it included. The installer refuses a folder longer than that, one it cannot write in, and one at or under the program's own folder or the engine's own folder under `%LOCALAPPDATA%\EcoSemantic Engine`, which an uninstall removes. It copies nothing until both pass, and it makes both folders before it writes its settings.
 
-When it finishes it starts the tray, which opens the bridge's sign-in in your browser whenever Windows' credential store holds no sign-in for your models folder: on this first run, at a start with the bridge on, and on `Connect to the bridge`. The tray sits in the notification area and runs the engine with the PARDISO solver the payload carries. Its menu opens with what the engine is doing — `Connected as <handle>`, `Offline — reconnecting`, `Signed out`, `The bridge is off`, `Starting…`, `Stopped` or `Failed — see the logs` — and offers `Open my page`, `Copy the connector address`, `Database accounts…`, which opens a page on this computer to enter an ecoinvent or Nexus account, `Disconnect from the bridge` or `Connect to the bridge`, `Sign out` or `Sign in…`, `Start at login`, `Start the engine` while it is stopped or failed, `Open the logs` and `Quit`. `Start at login` ticks itself from the `EcoSemantic Engine` value Windows runs at every login, and reads `Start at login (turned off in Windows settings)`, unticked and not choosable, when you turned it off in Windows' own settings.
+When it finishes it starts the tray, which opens the bridge's sign-in in your browser whenever Windows' credential store holds no sign-in for your models folder: on this first run, at a start with the bridge on, and on `Connect to the bridge`. The tray sits in the notification area and runs the engine with the PARDISO solver the payload carries. Its menu opens with where the engine is reached and how its bridge stands — `This computer, through the bridge — connected as <handle>`, `This computer, through the bridge — offline, reconnecting`, `This computer — signed out of the bridge`, `This computer — the bridge is off`, which reads `This computer — the bridge is off, set by your company` or `This computer — the bridge is off, set by you` where a policy file turned it off, `Starting…`, `Stopped` or `Failed — see the logs` — and offers `Open my page`, `Copy this computer's connector address`, `Database accounts…`, which opens a page on this computer to enter an ecoinvent or Nexus account, `Disconnect from the bridge` or `Connect to the bridge`, `Sign out` or `Sign in…`, `Start at login`, `Start the engine` while it is stopped or failed, `Open the logs` and `Quit`. `Start at login` ticks itself from the `EcoSemantic Engine` value Windows runs at every login, and reads `Start at login (turned off in Windows settings)`, unticked and not choosable, when you turned it off in Windows' own settings.
 
 While the installer is unsigned, SmartScreen stops it with `Windows protected your PC`: choose More info, then Run anyway. With Smart App Control on, Windows 11 can refuse it outright; the installer runs once Smart App Control is off, or once it is signed.
 
@@ -76,6 +76,32 @@ A later version installs over this one and keeps what you chose: the folder page
 Uninstalling removes the program, its Start menu shortcut, the value that starts it at login and the engine's own folder under `%LOCALAPPDATA%\EcoSemantic Engine` with the settings and logs in it. Your two folders and your bridge sign-in stay, and the uninstaller says so:
 
 > Your two folders and your bridge sign-in are kept. Remove this engine from your account page at https://bridge.ecosemantic.com if you no longer use it.
+
+### A company's policy
+
+An administrator can place a policy file that sets what this engine may reach, whatever you or an agent asks it to do. It sits in one place on each operating system, never a place a setting points at: `%ProgramData%\EcoSemantic\policy.json` on Windows, `/etc/ecosemantic/policy.json` on Linux and `/Library/Application Support/EcoSemantic/policy.json` on macOS.
+
+The file is JSON and names up to four fields; one it leaves out is not ruled by the company:
+
+- `bridge` — `true` or `false`, whether the engine may serve this machine to chats through the bridge.
+- `cloud` — `"none"`, `"bring"` or `"send-and-bring"`, what the engine may reach in EcoSemantic Cloud: nothing, the product systems it brings back, or those and the copies it sends.
+- `organisations` — the handles of the cloud organisations the engine may send copies to.
+- `telemetry` — `true` or `false`, whether servers may count their starts and their calls.
+
+So a company that keeps product systems on its own machines and counts nothing writes:
+
+```json
+{
+  "bridge": false,
+  "cloud": "bring",
+  "organisations": ["acme"],
+  "telemetry": false
+}
+```
+
+A `policy.json` of your own in the databases folder names the same four fields, and can only be stricter than the company's: it can turn the bridge, sending or telemetry off, narrow the cloud's reach and cut the list of organisations down, and it cannot turn back on anything the company's file turned off. A file placed in either place that cannot be read — invalid JSON, an unknown field, a wrong type — stops the engine, naming the file, so nothing runs under a rule nobody wrote.
+
+`ecosemantic policy` prints what holds: each field with its value, the side that set it — `company`, `person`, or `not ruled` — and the file it was read from. `--data-dir` names the databases folder whose own `policy.json` sits under the company's, and `--json` answers one document.
 
 ## From Python
 
