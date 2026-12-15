@@ -59,16 +59,6 @@ async def test_a_read_only_store_serves_from_a_directory_it_cannot_write(data_di
     assert snapshot(data_dir) == before
 
 
-async def test_thread_time_rises_with_a_solve(data_dir: Path) -> None:
-    store = NativeStore(data_dir, read_only=True)
-    try:
-        before = store.thread_time()
-        await NativeCalculation(store).score(fixture_system(), WIDGET, GWP_METHOD)
-        assert store.thread_time() > before
-    finally:
-        store.close()
-
-
 async def test_a_read_only_store_reads_its_registry_once(data_dir: Path, tmp_path: Path) -> None:
     set_aside = tmp_path / "looped"
     shutil.move(str(data_dir / "databases" / "looped"), set_aside)

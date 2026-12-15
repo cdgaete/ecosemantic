@@ -631,7 +631,7 @@ def test_check_from_the_command_line_on_windows_leaves_a_free_folder(tmp_path: P
 
 def test_the_login_command_is_the_windowless_interpreter_quoted(tmp_path: Path) -> None:
     folder = (
-        tmp_path / "José Muñoz" / "AppData" / "Local" / "Programs" / "EcoSemantic Engine" / "python"
+        tmp_path / "Ñandú Café" / "AppData" / "Local" / "Programs" / "EcoSemantic Engine" / "python"
     )
     folder.mkdir(parents=True)
     (folder / "pythonw.exe").write_text("", encoding="utf-8")

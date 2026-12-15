@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from ecosemantic.policy import rules_for
 from ecosemantic.settings import derived_port
 from ecosemantic.settings.handover import LOOPBACK_ADDRESS, ask_to_stop, read_health
 from ecosemantic.tray.engine import LOG_FILE, engine_command
@@ -47,7 +48,7 @@ TASKKILL = r"C:\Windows\System32\taskkill.exe"
 QUIET = {"ECOSEMANTIC_TELEMETRY": "off"}
 SILENT = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 TRAY = tuple(TRAY_ARGUMENTS.split())
-FOLDER = "EcoSemantic José Muñoz"
+FOLDER = "EcoSemantic Ñandú Café"
 LIMIT = 259
 OVERLONG = 200
 INSTALL_SECONDS = 900.0
@@ -423,7 +424,12 @@ def engine_answers(where: Installed, settings: TraySettings, log: Path) -> None:
     within a minute and stops on the nonce its systems folder proves."""
     port = derived_port(settings.models)
     engine = started(
-        engine_command(where.python, settings.model_copy(update={"bridge": False})), log
+        engine_command(
+            where.python,
+            settings.model_copy(update={"bridge": False}),
+            rules_for(settings.databases),
+        ),
+        log,
     )
     try:
         answered = wait_for(

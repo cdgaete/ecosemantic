@@ -40,7 +40,7 @@ import ctypes, sys
 
 print(ctypes.windll.kernel32.GetConsoleWindow())
 print(repr(sys.stdin.read()))
-print('José Muñoz')
+print('Ñandú Café')
 """
 TRAY_SCRIPT = r"""
 import os, sys, time
@@ -150,7 +150,7 @@ def deleted(root: int, path: str, value: str) -> None:
 
 
 def test_the_clipboard_holds_the_connector_address_with_its_non_ascii_letters() -> None:
-    address = "https://carlos.bridge.ecosemantic.com/mcp?handle=José Muñoz"
+    address = "https://carlos.bridge.ecosemantic.com/mcp?handle=Ñandú Café"
     windows.copy_text(address)
     seen = windows.clipboard_text()
     assert seen == address, f"the clipboard held {seen!r}"
@@ -216,7 +216,7 @@ def test_a_run_value_windows_never_approved_counts_as_on() -> None:
 def test_the_launcher_starts_python_without_a_window_and_logs_its_output(
     tmp_path: Path,
 ) -> None:
-    folder = tmp_path / "EcoSemantic José Muñoz"
+    folder = tmp_path / "EcoSemantic Ñandú Café"
     folder.mkdir()
     log = folder / "engine.log"
     process = windows.WindowsLauncher().start(
@@ -225,7 +225,7 @@ def test_the_launcher_starts_python_without_a_window_and_logs_its_output(
     code = process.wait(timeout=120)
     written = log.read_text(encoding="utf-8").splitlines()
     assert code == 0, (code, written)
-    assert written == ["0", "''", "José Muñoz"], written
+    assert written == ["0", "''", "Ñandú Café"], written
 
 
 def test_a_child_ends_when_the_tray_that_started_it_is_ended(tmp_path: Path) -> None:

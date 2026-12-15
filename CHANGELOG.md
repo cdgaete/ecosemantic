@@ -2,6 +2,10 @@
 
 Each release names what it adds, changes and removes, newest first.
 
+## 0.3.4
+
+- `scripts/installer_check.py` starts the engine with the ruling the tray reads (`rules_for(settings.databases)`), as `engine_command` takes it, and `tests/test_serve.py` matches a policy file's path literally, so the Windows installer check and tests pass with *The boundary*; `test_thread_time_rises_with_a_solve` leaves, since one fixture solve finishes inside a tick of the thread clock Windows keeps, and the Windows path checks name their folder `Ñandú Café`, a made-up name of the same length that keeps the accents, the `ñ` and the space they test.
+
 ## 0.3.3
 
 - `ecosemantic.policy` reads a company's policy file from one machine-wide location per operating system, reads the person's own `policy.json` under it, and answers one `Ruling` holding the stricter of the two for `bridge`, `cloud`, `organisations` and `telemetry`, each with the side that set it and that side's file; `allows_bridge`, `allows_bring`, `allows_send` and `allows_telemetry` refuse with a `NotSupported` naming the file and the field, a file placed but unreadable raises `Invalid` naming the path and the fault.

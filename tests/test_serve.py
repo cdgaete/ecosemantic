@@ -6,6 +6,7 @@ import dataclasses
 import ipaddress
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -238,7 +239,7 @@ def test_the_bridge_a_company_turns_off_is_refused_by_flag_or_variable(tmp_path:
     company = tmp_path / "company.json"
     company.write_text(json.dumps({"bridge": False}), encoding="utf-8")
     rules = ruling(company, tmp_path / "none.json")
-    with pytest.raises(NotSupported, match=f"{company} sets bridge: false"):
+    with pytest.raises(NotSupported, match=re.escape(f"{company} sets bridge: false")):
         settings_from({}, tmp_path, bridge=True, ruling=rules)
     with pytest.raises(NotSupported, match="bridge"):
         settings_from({"ECOSEMANTIC_BRIDGE": "on"}, tmp_path, ruling=rules)

@@ -15,7 +15,7 @@ WINDOWS = ROOT / "installer" / "windows"
 SETUP = WINDOWS / "EcoSemanticEngine.iss"
 FOLDERS = WINDOWS / "folders.iss"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-INSTALL = r"C:\Users\José Muñoz Fernández-Larraín\AppData\Local\Programs\EcoSemantic Engine"
+INSTALL = r"C:\Users\Ñandú Café Pingüino-Árboleña\AppData\Local\Programs\EcoSemantic Engine"
 TRAY = '"%s\\python\\pythonw.exe" -X utf8 -m ecosemantic.tray'
 
 
@@ -573,8 +573,8 @@ def test_the_settings_file_escapes_backslashes_and_quotes(tmp_path: Path) -> Non
     def escaped(value: str) -> str:
         return "".join(table.get(letter, letter) for letter in value)
 
-    databases = 'C:\\Users\\José "Pepe" Muñoz\\EcoSemantic\\databases'
-    models = 'C:\\Users\\José "Pepe" Muñoz\\EcoSemantic\\models'
+    databases = 'C:\\Users\\Ñandú "Aves" Café\\EcoSemantic\\databases'
+    models = 'C:\\Users\\Ñandú "Aves" Café\\EcoSemantic\\models'
     written = tmp_path / "settings.json"
     saved = "\ufeff" + document % (escaped(databases), escaped(models)) + "\r\n"
     written.write_bytes(saved.encode("utf-8"))
