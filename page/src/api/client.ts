@@ -64,6 +64,7 @@ import type {
   ValidationReport,
   Value,
   VocabularyKind,
+  WaitingCopy,
 } from './types'
 
 export class ApiError extends Error {
@@ -335,7 +336,7 @@ export const api = {
   requests: (id: string) => call<Answer<Request[]>>(`${systems}/${id}/requests`),
   postRequest: (id: string, draft: RequestDraft) => call<Request>(`${systems}/${id}/requests`, { method: 'POST', body: JSON.stringify(draft) }),
   packageUrl: (id: string) => withToken(`${systems}/${id}/package.zip`),
-  pendingCopy: (pending: string) => call<PendingCopy>(`${pendingCopies}/${pending}`),
+  pendingCopy: (pending: string) => call<WaitingCopy>(`${pendingCopies}/${pending}`),
   confirmCopy: (pending: string) => call<CloudCopy>(`${pendingCopies}/${pending}/confirm`, { method: 'POST' }),
   cancelCopy: (pending: string) => call<PendingCopy>(`${pendingCopies}/${pending}/cancel`, { method: 'POST' }),
   tablesUrl: (id: string) => withToken(`${systems}/${id}/tables.zip`),

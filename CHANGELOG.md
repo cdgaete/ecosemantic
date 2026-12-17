@@ -4,6 +4,15 @@ Each release names what it adds, changes and removes, newest first.
 
 ## Unreleased
 
+## 0.4.3
+
+- A person confirms and cancels a copy on their page through the bridge as well as on the engine's own computer (`ecosemantic.mcp.copies.CONFIRMING`): the bridge forwards a page request only for a browser signed in as the engine's account, and the engine refuses a chat's proof at the page's routes. A request across the network confirms and cancels nothing, since the token its link carries is one an agent may hold.
+- A confirmation reads the policy ruling again, so a copy that waited while sending was closed, or its organisation left the ruling's list, is refused and stays waiting.
+- A copy says where it is confirmed. `GET /api/pending-copies/{pending}` adds `reach`, `confirms`, `why` and `steps` to the pending copy, and the page shows the last two in place of *Send the copy* and *Cancel the copy* where a request confirms nothing. `send_to_cloud` answered with a link that confirms nothing names in its hint where the copy is confirmed: the page through the bridge on a bridged engine, and otherwise the engine's loopback address, where its token is when it asks for one, and the `ssh -L` that brings the address to another computer when the engine's shows no browser.
+- `AccountStart.local` is the loopback address the engine's page answers at, with `<token>` in the token's place on an engine that asks for one, and `None` for a bind that is neither loopback nor every address.
+- A calculation supplies nothing outside the demand's supply chain (`ecosemantic.engine.chain.supply_chain`): the activities the demand asks for and those an activity of the chain uses, at any depth, read from the technosphere's entries. The float64 residue a solve leaves on other activities, different ones under another solver, thread count or processor, is zero in `Solution.activity_supply`, in the foreground's levels and in every contribution read from them. No score moves.
+- A Monte Carlo's `drawn.background` counts the rows of the activities on the supply chain (`Solution.reached`), so two machines that hold one build answer the same counts for one product system. On a USLCI system of three processes it counts 313,562 rows, 43,792 of them carrying a distribution, where the supplies other than zero gave 313,972 and 43,837 under PARDISO at 8 threads, and 313,572 and 43,792 at one.
+
 ## 0.4.2
 
 - The page builds with vite 7.3.8, outside the versions GHSA-p4f5-76q4-ffq7 covers (vite 7.0.0 to below 7.3.8, its development server), and `pnpm audit --audit-level=high` in `pnpm check` passes.

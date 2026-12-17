@@ -53,13 +53,15 @@ def _person_actor(person: Person) -> Actor:
 @dataclass(frozen=True)
 class AccountStart:
     """How the engine was started, the loopback address of the accounts screen it serves, the
-    bridge page's address when it is bridged, and the account page's address a bridge or a platform
-    serves, which the page links to while someone is signed in."""
+    bridge page's address when it is bridged, the account page's address a bridge or a platform
+    serves, which the page links to while someone is signed in, and the loopback address its page
+    answers at, with `<token>` where an engine that asks for its token reads it."""
 
     start: Start = "headless"
     screen: str | None = None
     page: str | None = None
     account: str | None = None
+    local: str | None = None
 
 
 class Callers(Protocol):

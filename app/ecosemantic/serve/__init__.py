@@ -30,7 +30,7 @@ from ecosemantic.bridge.start import BridgeStart, engine_version
 from ecosemantic.errors import Invalid, Unauthorised, Unavailable
 from ecosemantic.events import EventBus
 from ecosemantic.files import create_whole
-from ecosemantic.mcp.accounts import ACCOUNTS_PATH
+from ecosemantic.mcp.accounts import ACCOUNTS_PATH, PLACEHOLDER
 from ecosemantic.mcp.context import AccountStart, ServerContext, Start
 from ecosemantic.mcp.door import ENGINE_DOOR, Door, engine_opening, engine_place
 from ecosemantic.mcp.reach import BRIDGE_EXTENSION
@@ -279,11 +279,12 @@ def account_start(
     account: str | None = None,
 ) -> AccountStart:
     """How this engine was started, the accounts screen its listener serves at the port bound, the
-    bridge page's address where it is bridged, and the account page's address the bridge or the
-    platform serving the page names, without a trailing slash. An engine carrying a token names no
-    screen, since the page's calls need the token no advice carries, and neither does one bound to
-    an address that is neither loopback nor every address, which a browser on its computer reaches
-    from no loopback peer."""
+    bridge page's address where it is bridged, the account page's address the bridge or the
+    platform serving the page names, without a trailing slash, and the loopback address the page
+    answers at. An engine carrying a token names no screen, since the page's calls need the token
+    no advice carries, and its loopback address holds the token's place. One bound to an address
+    that is neither loopback nor every address names neither, since a browser on its computer
+    reaches it from no loopback peer."""
     start: Start
     if settings.tray:
         start = "tray"
@@ -291,17 +292,19 @@ def account_start(
         start = "terminal"
     else:
         start = "headless"
-    looped = settings.host in LOOPBACK or settings.host in UNSPECIFIED
-    screen = (
-        f"http://{_url_host(reachable(settings.host))}:{port}{ACCOUNTS_PATH}"
-        if token is None and looped
-        else None
-    )
+    screen = local = None
+    if settings.host in LOOPBACK or settings.host in UNSPECIFIED:
+        local = f"http://{_url_host(reachable(settings.host))}:{port}"
+        if token is None:
+            screen = f"{local}{ACCOUNTS_PATH}"
+        else:
+            local = f"{local}?{GATE_PARAMETER}={PLACEHOLDER}"
     return AccountStart(
         start=start,
         screen=screen,
         page=bridged_url,
         account=None if account is None else account.rstrip("/"),
+        local=local,
     )
 
 

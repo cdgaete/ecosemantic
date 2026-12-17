@@ -15,6 +15,7 @@ from ecosemantic.ports.types import DatabaseSource
 Reach = Literal["here", "bridge", "network"]
 
 ACCOUNTS_PATH = "/accounts"
+PLACEHOLDER = "<token>"
 
 _WHY = (
     "Database accounts are entered on the computer where EcoSemantic runs, so the password "
@@ -59,7 +60,8 @@ def _steps(entry: AccountStart, needed: Sequence[DatabaseSource]) -> str:
 
 
 class Advice(BaseModel):
-    """What a person reads: why an account is entered where it is, and the steps that enter it."""
+    """What a person reads: why a thing is done on the engine's own computer, and the steps that do
+    it there."""
 
     why: str
     steps: str

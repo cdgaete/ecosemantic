@@ -314,9 +314,7 @@ class MonteCarlo:
         )
         self.foreground_counted = self._counted_foreground()
         solution = calculation.solve(foreground, demand)
-        self.background_counted = self._counted_background(
-            np.asarray(solution.activity_supply.data)
-        )
+        self.background_counted = self._counted_background(solution.reached)
         n_activity = len(background.coords["activity"])
         self._shapes = {
             "technosphere": (n_activity, n_activity),
@@ -362,13 +360,13 @@ class MonteCarlo:
             ),
         )
 
-    def _counted_background(self, supply: np.ndarray) -> Counts:
-        """The background rows whose column the deterministic supply reaches, those that carry a
+    def _counted_background(self, reached: np.ndarray) -> Counts:
+        """The background rows whose column is on the demand's supply chain, those that carry a
         distribution, and those the scope draws and holds."""
         parts = [
             _counted(
                 rows=rows,
-                reached=supply[np.asarray(rows.column)] != 0,
+                reached=reached[np.asarray(rows.column)],
                 held=self._held[matrix],
                 sampled=matrix in self._sampled_matrices,
             )

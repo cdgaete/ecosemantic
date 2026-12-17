@@ -13,6 +13,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 from ecosemantic.engine.background import Background
+from ecosemantic.engine.chain import supply_chain
 from ecosemantic.engine.refine import refined
 from ecosemantic.errors import Invalid, NotFound
 from ecosemantic.model.entities import Exchange, Process, ProductSystem, Uncertainty, state_of
@@ -300,8 +301,10 @@ class Foreground:
             ) from error
 
     def solve(self, demand: np.ndarray) -> np.ndarray:
-        """The level of each process that meets a demand on the foreground's products."""
-        return refined(self._factorised().solve, self.technosphere, demand)
+        """The level of each process that meets a demand on the foreground's products, zero for a
+        process outside the demand's supply chain."""
+        levels = refined(self._factorised().solve, self.technosphere, demand)
+        return np.where(supply_chain(self.technosphere, demand), levels, 0.0)
 
     def solve_over(self, technosphere: sp.csc_matrix, demand: np.ndarray) -> np.ndarray:
         """The level of each process that meets a demand over another technosphere of this

@@ -760,7 +760,7 @@ wheels = [
 
 [[package]]
 name = "ecosemantic"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "app" }
 dependencies = [
     { name = "ecosemantic-core" },
@@ -830,7 +830,7 @@ provides-extras = ["conformance", "mkl", "tray"]
 
 [[package]]
 name = "ecosemantic-core"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "core" }
 dependencies = [
     { name = "asteval" },
@@ -863,7 +863,7 @@ requires-dist = [
 
 [[package]]
 name = "ecosemantic-databases"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "databases" }
 dependencies = [
     { name = "ecosemantic-core" },
@@ -899,7 +899,7 @@ provides-extras = ["ecoinvent"]
 
 [[package]]
 name = "ecosemantic-engine"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "engine" }
 dependencies = [
     { name = "nimblend" },
@@ -925,7 +925,7 @@ provides-extras = ["mkl"]
 
 [[package]]
 name = "ecosemantic-mcp"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "mcp" }
 dependencies = [
     { name = "ecosemantic-core" },
@@ -950,7 +950,7 @@ requires-dist = [
 
 [[package]]
 name = "ecosemantic-relay"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "relay" }
 dependencies = [
     { name = "cryptography" },
@@ -967,7 +967,7 @@ requires-dist = [
 
 [[package]]
 name = "ecosemantic-view"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "view" }
 dependencies = [
     { name = "ecosemantic-core" },

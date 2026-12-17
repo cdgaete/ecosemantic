@@ -12,6 +12,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from ecosemantic.engine.background import Background
+from ecosemantic.engine.chain import supply_chain
 from ecosemantic.engine.foreground import Foreground
 from ecosemantic.engine.loops import Loops, loops_of
 from ecosemantic.engine.paths import PathTree, Walked, walk
@@ -37,12 +38,14 @@ def _over(dim: str, coord: nb.StoredCoord, values: np.ndarray) -> nb.SparseArray
 @dataclass(frozen=True)
 class Solution:
     """One solve: the foreground it solved, the supply of each foreground process over
-    "process" and of each background activity over "activity", the inventory over "flow", the
-    demand placed on background activities, and the solver that ran."""
+    "process" and of each background activity over "activity", which background activities are on
+    the demand's supply chain, the inventory over "flow", the demand placed on background
+    activities, and the solver that ran."""
 
     foreground: Foreground | None
     process_supply: nb.SparseArray
     activity_supply: nb.SparseArray
+    reached: np.ndarray
     inventory: nb.SparseArray
     background_demand: np.ndarray
     solver: SolverName
@@ -122,6 +125,7 @@ class Calculation:
         self.biosphere = _csr(background.biosphere)
         self.characterization = _csr(background.characterization)
         self.solver = Solver(solver, self.technosphere)
+        self._uses = self.technosphere.tocsc()
         self._direct: dict[int, np.ndarray] = {}
         self._intensities: dict[int, np.ndarray] = {}
         self._loops: Loops | None = None
@@ -190,7 +194,8 @@ class Calculation:
 
     def solve(self, foreground: Foreground | None, demand: Sequence[DemandItem]) -> Solution:
         """The supply and the inventory that meet a demand: the foreground first, then the
-        background with the foreground's uses added to its demand."""
+        background with the foreground's uses added to its demand, each supplying nothing outside
+        the supply chain of what it is asked for."""
         background = self.background
         d_fg, d_bg = self.placed(foreground, demand)
         rhs = d_bg.copy()
@@ -198,7 +203,8 @@ class Calculation:
         if foreground is not None:
             s_fg = foreground.solve(d_fg)
             rhs = rhs + foreground.uses @ s_fg
-        s_bg = self.solver.forward(rhs) if rhs.any() else np.zeros_like(rhs)
+        reached = supply_chain(self._uses, rhs)
+        s_bg = np.where(reached, self.solver.forward(rhs), 0.0) if rhs.any() else np.zeros_like(rhs)
         g = np.asarray(self.biosphere @ s_bg).ravel()
         if foreground is not None:
             g = g + np.asarray(foreground.direct @ s_fg).ravel()
@@ -206,6 +212,7 @@ class Calculation:
             foreground=foreground,
             process_supply=_over("process", self._process_coord(foreground), s_fg),
             activity_supply=_over("activity", background.coords["activity"], s_bg),
+            reached=reached,
             inventory=_over("flow", background.coords["flow"], g),
             background_demand=d_bg,
             solver=self.solver.name,

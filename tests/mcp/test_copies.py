@@ -26,10 +26,11 @@ from ecosemantic.bridge.start import BridgeStart, engine_version
 from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.errors import Conflict, Invalid, NotFound, NotSupported, Unavailable
-from ecosemantic.mcp.context import AGENT, ServerContext
+from ecosemantic.mcp.context import AGENT, AccountStart, ServerContext
 from ecosemantic.mcp.copies import (
     bring_from_cloud,
     cancelled,
+    confirmation_advice,
     confirmed,
     list_cloud_product_systems,
     pending_copy,
@@ -269,6 +270,107 @@ async def test_a_send_writes_a_pending_copy_and_posts_nothing(
     ]
     held = pending_copy(linked, pending)
     assert held == answer.value
+
+
+LOCAL = "http://127.0.0.1:12266"
+GATED = f"{LOCAL}?token=<token>"
+PENDING_ID = "e0dc1af7e8c844809513a129471f3eef"
+
+
+BRIDGED = AccountStart(start="headless", local=GATED, page=PAGE_URL)
+
+
+async def test_a_send_confirms_at_the_bridge_s_page_and_at_this_computer_s(
+    linked: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    for view_url, started in (
+        (PAGE_URL, BRIDGED),
+        (f"{LOCAL}?token=the-token", AccountStart(local=GATED)),
+    ):
+        over = dataclasses.replace(linked, view_url=view_url, accounts=started)
+        answer = await send_to_cloud(over, str(fixture_system_stored.id), ACME)
+        assert f"/copies/{answer.value.id}" in (answer.view_url or "")
+        assert answer.hint is not None
+        assert "until the person confirms the copy at the link" in answer.hint
+        assert "an agent does not confirm it" in answer.hint
+        assert "<token>" not in answer.hint and "ssh" not in answer.hint
+
+
+async def test_a_send_answered_with_a_network_link_says_where_the_copy_is_confirmed(
+    linked: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    over = dataclasses.replace(
+        linked,
+        view_url="http://192.0.2.10:12266?token=the-token",
+        accounts=AccountStart(start="tray", local=GATED),
+    )
+    answer = await send_to_cloud(over, str(fixture_system_stored.id), ACME)
+    assert answer.hint is not None
+    assert "at the link" not in answer.hint
+    assert "The link shows the copy and sends nothing" in answer.hint
+    assert f"{LOCAL}/copies/{answer.value.id}" in answer.hint
+    assert "the-token" not in answer.hint
+
+
+async def test_a_send_from_an_engine_that_serves_no_page_names_no_link(
+    linked: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    over = dataclasses.replace(linked, view_url=None, accounts=AccountStart())
+    answer = await send_to_cloud(over, str(fixture_system_stored.id), ACME)
+    assert answer.view_url is None
+    assert answer.hint is not None
+    assert "The link" not in answer.hint
+    assert "start `ecosemantic serve` on 127.0.0.1" in answer.hint
+
+
+def test_the_steps_open_the_copy_at_the_engine_s_own_address() -> None:
+    for start in ("tray", "terminal"):
+        steps = confirmation_advice(AccountStart(start=start, local=LOCAL), PENDING_ID).steps
+        assert f"open {LOCAL}/copies/{PENDING_ID} in a browser" in steps
+        assert "token" not in steps and "ssh" not in steps
+
+
+def test_the_steps_of_an_engine_with_a_token_say_where_the_token_is() -> None:
+    steps = confirmation_advice(AccountStart(start="terminal", local=GATED), PENDING_ID).steps
+    assert f"{LOCAL}/copies/{PENDING_ID}?token=<token>" in steps
+    assert "the file `token` in its systems directory" in steps
+
+
+def test_the_steps_of_an_engine_with_no_screen_bring_its_address_to_another_computer() -> None:
+    steps = confirmation_advice(AccountStart(start="headless", local=GATED), PENDING_ID).steps
+    assert "`ssh -L 12266:127.0.0.1:12266 <that computer>`" in steps
+    looped = AccountStart(start="headless", local="http://[::1]:12266")
+    assert "`ssh -L 12266:[::1]:12266 <that computer>`" in (
+        confirmation_advice(looped, PENDING_ID).steps
+    )
+
+
+def test_an_engine_with_no_address_on_its_own_computer_names_the_start_that_gives_one() -> None:
+    steps = confirmation_advice(AccountStart(), PENDING_ID).steps
+    assert "127.0.0.1" in steps and PENDING_ID not in steps
+
+
+def test_the_steps_of_a_bridged_engine_open_its_page_through_the_bridge() -> None:
+    advice = confirmation_advice(BRIDGED, PENDING_ID)
+    assert advice.steps == f"Open {PAGE_URL}/copies/{PENDING_ID} in a browser and sign in."
+    assert "across the network" in advice.why
+
+
+async def test_a_ruling_tightened_while_a_copy_waits_refuses_its_confirmation(
+    linked: ServerContext, tmp_path: Path, cloud: FakeCloud, fixture_system_stored: ProductSystem
+) -> None:
+    pending = waiting(await send_to_cloud(linked, str(fixture_system_stored.id), ACME))
+    for fields, named in (
+        ({"cloud": "bring"}, "sets cloud"),
+        ({"cloud": "send-and-bring", "organisations": [PERSONAL]}, "sets organisations"),
+    ):
+        held = relink(linked, ruled_by(tmp_path, fields))
+        with pytest.raises(NotSupported, match=named):
+            await confirmed(held, pending)
+    assert cloud.accepted == []
+    assert pending_copy(linked, pending).organisation == ACME
+    await cancelled(held, pending)
+    assert list((linked.data_dir / "copies").glob("*")) == []
 
 
 async def test_a_confirmation_posts_the_package_and_logs_the_copy(

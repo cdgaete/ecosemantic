@@ -81,6 +81,12 @@ export interface PendingCopy {
   hash: string
   created: string
 }
+export interface WaitingCopy extends PendingCopy {
+  reach: Reach
+  confirms: boolean
+  why: string | null
+  steps: string | null
+}
 export interface CloudCopy { id: string; hash: string }
 export interface ProductSystem {
   id: string

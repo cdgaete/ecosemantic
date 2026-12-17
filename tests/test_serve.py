@@ -342,7 +342,7 @@ def test_nothing_opens_over_http_with_no_open_with_the_page_off_or_without_a_dis
 
 def test_the_tray_start_has_the_tray_and_the_screen() -> None:
     assert account_start(ViewSettings(tray=True), 12266, None, None, {}, "linux") == AccountStart(
-        start="tray", screen=SCREEN
+        start="tray", screen=SCREEN, local="http://127.0.0.1:12266"
     )
 
 
@@ -358,6 +358,7 @@ def test_a_terminal_start_reads_whether_the_computer_shows_a_browser() -> None:
 def test_an_engine_with_a_token_has_no_screen() -> None:
     entry = account_start(ViewSettings(), 12266, "t0k3n", None, {}, "win32")
     assert entry.screen is None
+    assert entry.local == "http://127.0.0.1:12266?token=<token>"
     assert all("t0k3n" not in str(value) for value in dataclasses.astuple(entry))
 
 
@@ -376,7 +377,9 @@ def test_the_screen_is_the_address_a_loopback_browser_reaches(
     host: str, screen: str | None
 ) -> None:
     settings = ViewSettings(host=host, token=False)
-    assert account_start(settings, 12266, None, None, {}, "win32").screen == screen
+    entry = account_start(settings, 12266, None, None, {}, "win32")
+    assert entry.screen == screen
+    assert entry.local == (None if screen is None else screen.removesuffix("/accounts"))
 
 
 def test_a_bridged_start_names_its_page_and_the_account_page_the_bridge_serves() -> None:

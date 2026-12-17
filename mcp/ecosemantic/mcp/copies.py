@@ -1,6 +1,6 @@
 """The copy tools: what the person's cloud organisations hold, a product system sent to one and one
-brought down from it, and the pending copy the person confirms on the engine's own page before
-anything leaves this computer."""
+brought down from it, and the pending copy the person confirms on the engine's page, at its computer
+or signed in through the bridge, before anything leaves this computer."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from fastmcp import FastMCP
 from pydantic import BaseModel
@@ -19,7 +20,8 @@ from pydantic import BaseModel
 from ecosemantic.compute.links import pinned_documents
 from ecosemantic.errors import Invalid, NotFound, NotSupported
 from ecosemantic.files import read_bytes, write_whole
-from ecosemantic.mcp.context import ServerContext
+from ecosemantic.mcp.accounts import ARRIVAL, PLACEHOLDER, Advice, Reach
+from ecosemantic.mcp.context import AccountStart, ServerContext, page_under
 from ecosemantic.mcp.effects import READ, WRITE
 from ecosemantic.mcp.envelopes import Answer, Written, as_uuid, bound, boundary
 from ecosemantic.mcp.requests import answer_write
@@ -38,6 +40,16 @@ PENDING = re.compile(r"^[0-9a-f]{32}$")
 NO_CLOUD = (
     "this server holds no cloud link: an engine sends and brings copies over the cloud resource "
     "its bridge's sign-in grants, so it runs on an engine started with the bridge"
+)
+CONFIRMING: frozenset[Reach] = frozenset({"here", "bridge"})
+_WHY = (
+    f"This page reaches EcoSemantic {ARRIVAL['network']}, which does not say who is at it. A copy "
+    "is confirmed on the computer where EcoSemantic runs, or on your page through the bridge, "
+    "which you sign in to."
+)
+_NO_LOCAL_PAGE = (
+    "This engine serves no page at a loopback address of its computer: start `ecosemantic serve` "
+    "on 127.0.0.1 or on every address, and open the copy there."
 )
 
 
@@ -73,6 +85,17 @@ class PendingCopy(BaseModel):
     organisation_name: str
     hash: str
     created: datetime
+
+
+class WaitingCopy(PendingCopy):
+    """A pending copy as its page reads it: how the request reached the engine, whether that reach
+    sends and cancels the copy, and where it does neither the reason and the steps that open the
+    copy where one does."""
+
+    reach: Reach
+    confirms: bool
+    why: str | None
+    steps: str | None
 
 
 class Boundary(Protocol):
@@ -167,6 +190,79 @@ def pending_copy(context: ServerContext, pending: str) -> PendingCopy:
     return PendingCopy.model_validate_json(read_bytes(document))
 
 
+def copy_path(pending: str) -> str:
+    """The path of the page a pending copy is read at."""
+    return f"/{COPIES}/{pending}"
+
+
+def _steps(started: AccountStart, pending: str) -> str:
+    """What a person does to open a pending copy where it is confirmed: their page through the
+    bridge on a bridged engine, and otherwise the loopback address the engine's page answers at,
+    where its token is when it asks for one, and the forward that brings the address to another
+    computer when the engine's shows no browser."""
+    path = copy_path(pending)
+    if started.page is not None:
+        return f"Open {page_under(started.page, path)} in a browser and sign in."
+    if started.local is None:
+        return _NO_LOCAL_PAGE
+    steps = (
+        "On the computer where EcoSemantic runs, open "
+        f"{page_under(started.local, path)} in a browser"
+    )
+    if PLACEHOLDER in started.local:
+        steps = (
+            f"{steps}, with the token from the file `token` in its systems directory in place of "
+            f"{PLACEHOLDER}"
+        )
+    if started.start != "headless":
+        return f"{steps}."
+    at = urlsplit(started.local)
+    return (
+        f"{steps}. From another computer, `ssh -L {at.port}:{at.netloc} <that computer>` answers "
+        "that address in your browser while it runs."
+    )
+
+
+def confirmation_advice(started: AccountStart, pending: str) -> Advice:
+    """Why a request across the network confirms no pending copy, and the steps that open the copy
+    where one does, for an engine started as the start says."""
+    return Advice(why=_WHY, steps=_steps(started, pending))
+
+
+def waiting_copy(context: ServerContext, pending: str, reach: Reach) -> WaitingCopy:
+    """The pending copy an id names, as a request that reached the engine over the reach given
+    reads it."""
+    held = pending_copy(context, pending).model_dump()
+    if reach in CONFIRMING:
+        return WaitingCopy(**held, reach=reach, confirms=True, why=None, steps=None)
+    advice = confirmation_advice(context.accounts, pending)
+    return WaitingCopy(**held, reach=reach, confirms=False, why=advice.why, steps=advice.steps)
+
+
+def _confirms_at(started: AccountStart, page: str) -> bool:
+    """Whether a page's address confirms a copy: one on the engine's loopback address, or on the
+    person's page through the bridge."""
+    at = urlsplit(page).netloc
+    return any(
+        urlsplit(address).netloc == at
+        for address in (started.page, started.local)
+        if address is not None
+    )
+
+
+def _sent_hint(started: AccountStart, page: str | None, pending: str) -> str:
+    """What the agent tells the person once a copy waits: to confirm it at the page answered where
+    that page confirms one, and otherwise the steps that open it where one does."""
+    waits = (
+        "the package waits on the computer where EcoSemantic runs: nothing reaches the cloud until "
+        "the person confirms the copy"
+    )
+    if page is not None and _confirms_at(started, page):
+        return f"{waits} at the link, and an agent does not confirm it for them"
+    shown = "" if page is None else " The link shows the copy and sends nothing."
+    return f"{waits}, and an agent does not confirm it for them.{shown} {_steps(started, pending)}"
+
+
 def forget(context: ServerContext, pending: str) -> None:
     """Delete a pending copy's document and package once it is answered."""
     for suffix in (".json", ".zip"):
@@ -186,9 +282,9 @@ async def list_cloud_product_systems(
 async def send_to_cloud(
     context: ServerContext, product_system_id: str, organisation: str
 ) -> Answer[PendingCopy]:
-    """Write a product system as a model package and hold it as a pending copy, answering the page
-    the person confirms it at: nothing reaches the cloud until they do. Refused where the ruling
-    closes sending, where the cloud names no such organisation for this account, where the
+    """Write a product system as a model package and hold it as a pending copy, answering its page
+    and where the person confirms it: nothing reaches the cloud until they do. Refused where the
+    ruling closes sending, where the cloud names no such organisation for this account, where the
     organisation takes no copies from engines, and naming every database it does not serve."""
     link = cloud_of(context)
     link.ruling.allows_send(organisation)
@@ -235,13 +331,9 @@ async def send_to_cloud(
         pending_file(context, pending, ".json"),
         document.model_dump_json().encode("utf-8"),
     )
+    page = context.page_at(copy_path(pending))
     return Answer[PendingCopy](
-        value=document,
-        hint=(
-            "the package waits on this computer: nothing reaches the cloud until the person "
-            "confirms the copy at the link, and an agent cannot confirm it"
-        ),
-        view_url=context.page_at(f"/copies/{pending}"),
+        value=document, hint=_sent_hint(context.accounts, page, pending), view_url=page
     )
 
 
@@ -280,9 +372,12 @@ async def bring_from_cloud(
 async def confirmed(context: ServerContext, pending: str) -> CloudCopy:
     """Send the pending copy's package to its organisation, append the engine's log entry naming
     the person who confirmed, the organisation and the state the copy left at, and forget the
-    pending. A cloud that refuses leaves the pending waiting for another confirmation."""
+    pending. A ruling that closes sending to that organisation, read again here since a copy waits
+    across a restart under another policy, and a cloud that refuses each leave the pending waiting
+    for another confirmation."""
     link = cloud_of(context)
     document = pending_copy(context, pending)
+    link.ruling.allows_send(document.organisation)
     answer = await link.send(document.organisation, pending_file(context, pending, ".zip"))
     async with context.lock(document.product_system_id):
         system = await context.storage.get_product_system(document.product_system_id)
