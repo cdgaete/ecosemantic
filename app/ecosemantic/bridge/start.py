@@ -25,9 +25,9 @@ from ecosemantic.settings import browser_reachable
 
 @dataclass(frozen=True)
 class BridgeStart:
-    """What a start learned: the bridge's own address, whose account page the page links to, its
-    document, the session the tunnel opens with, and the engine, account, handle and page address
-    the server announces and admits proofs for."""
+    """What a start learned: the bridge's own address, its document, the session the tunnel opens
+    with, and the engine, account, handle and page address the server announces and admits proofs
+    for."""
 
     bridge_url: str
     config: BridgeConfiguration

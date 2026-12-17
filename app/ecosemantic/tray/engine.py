@@ -47,7 +47,8 @@ class Launcher(Protocol):
 class EngineState:
     """What the tray shows: whether the engine runs, how its tunnel stands, whether the person keeps
     the bridge on, the side that ruled it off, whether this folder holds a credential, the
-    addresses its health names, and the release the bridge named newer than this engine's."""
+    addresses its health names, the account page it links to, and the release the bridge named
+    newer than this engine's."""
 
     kind: EngineKind
     bridge: BridgeState
@@ -57,6 +58,7 @@ class EngineState:
     pending: bool = False
     handle: str | None = None
     page: str | None = None
+    account: str | None = None
     connector: str | None = None
     accounts: str | None = None
     update: str | None = None
@@ -307,6 +309,7 @@ class Engine:
             bridge_off_by=off_by(held),
             handle=health.bridge.handle,
             page=health.bridge.page,
+            account=health.bridge.account,
             connector=health.bridge.connector,
             accounts=health.accounts,
             update=health.bridge.update,

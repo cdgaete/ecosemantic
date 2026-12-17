@@ -10,10 +10,10 @@ import uuid
 from collections.abc import Mapping
 from pathlib import Path
 
-from ecosemantic.compute.links import pinned, pins
+from ecosemantic.compute.links import pinned, pinned_documents, pins
 from ecosemantic.errors import Conflict, Invalid
 from ecosemantic.model.canonical import content_hash
-from ecosemantic.model.entities import Actor, ProductSystem
+from ecosemantic.model.entities import Actor, CopiedFrom, ProductSystem
 from ecosemantic.package.jsonld import DESCRIPTOR, Stated, read_jsonld
 from ecosemantic.package.package import read_package, unzip_package, write_package, zip_package
 from ecosemantic.package.sidecar import SIDECAR_DIR, read_sidecar
@@ -88,7 +88,30 @@ def export_model_package(
     return entry
 
 
-def _read_model_package(source: Path) -> tuple[ProductSystem, list[ProductSystem]]:
+async def export_stored_model(
+    storage: StoragePort,
+    product_system_id: uuid.UUID,
+    destination: Path,
+    actor: Actor,
+    resolver: Resolver,
+) -> tuple[ProductSystem, LogEntry]:
+    """Write the stored product system as a model package zipped at the destination, with every
+    system it links as the store holds it at its pin; the system as the store read it and the
+    entry the export records."""
+    system = await storage.get_product_system(product_system_id)
+    linked = await pinned_documents(system, storage.get_version)
+    at = stated_at(system, await storage.log(system.id))
+    entry = await asyncio.to_thread(
+        export_model_package, system, destination, actor, resolver, linked=linked, at=at
+    )
+    return system, entry
+
+
+def read_model_package(source: Path) -> tuple[ProductSystem, list[ProductSystem]]:
+    """The root product system a model package holds and every system it links, each at its
+    content hash; Invalid for a path that is not a file."""
+    if not source.is_file():
+        raise Invalid(f"{str(source)!r} is not a file")
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         unzip_package(source, root)
@@ -98,7 +121,7 @@ def _read_model_package(source: Path) -> tuple[ProductSystem, list[ProductSystem
         for path in sorted(folder.iterdir()) if folder.is_dir() else []:
             document = read_jsonld(root, read_sidecar(path))
             linked.append(document.model_copy(update={"hash": content_hash(document)}))
-    return system.model_copy(update={"hash": None}), linked
+    return system.model_copy(update={"hash": content_hash(system)}), linked
 
 
 def _in_link_order(linked: list[ProductSystem]) -> list[ProductSystem]:
@@ -149,15 +172,25 @@ async def _store_linked(
 
 
 async def import_model_package(
-    source: Path, storage: StoragePort, actor: Actor
+    source: Path,
+    storage: StoragePort,
+    actor: Actor,
+    *,
+    copied_from: CopiedFrom | None = None,
 ) -> tuple[ProductSystem, LogEntry]:
     """Store the product system a model package carries as a new one, logged as an import,
-    after each system it links that the store lacks."""
-    if not source.is_file():
-        raise Invalid(f"{str(source)!r} is not a file")
-    system, linked = await asyncio.to_thread(_read_model_package, source)
+    after each system it links that the store lacks. The root takes the copy origin a caller
+    gives it, or else the one the package records; each linked system keeps its own. An import a
+    caller gives an origin logs where the copy came from."""
+    system, linked = await asyncio.to_thread(read_model_package, source)
+    system = system.model_copy(update={"hash": None})
+    if copied_from is None:
+        message = f"imported product system {system.name}"
+    else:
+        system = system.model_copy(update={"copied_from": copied_from})
+        message = (
+            f"imported product system {system.name} from {copied_from.place} {copied_from.source}"
+        )
     await _store_linked(system, linked, storage, actor)
-    entry = await storage.put_product_system(
-        system, actor, f"imported product system {system.name}", source="import"
-    )
+    entry = await storage.put_product_system(system, actor, message, source="import")
     return system, entry

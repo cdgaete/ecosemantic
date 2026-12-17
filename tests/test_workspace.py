@@ -20,6 +20,7 @@ from ecosemantic.errors import Invalid, NotFound, NotSupported
 from ecosemantic.local import build_context
 from ecosemantic.mcp import (
     calculation,
+    copies,
     discovery,
     graph,
     installs,
@@ -46,6 +47,7 @@ MODULES = [
     systems,
     graph,
     installs,
+    copies,
     tables,
     requests,
     modelling,

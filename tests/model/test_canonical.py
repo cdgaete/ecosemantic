@@ -9,11 +9,30 @@ from ecosemantic.model.canonical import (
     content_hash,
     significant,
 )
-from ecosemantic.model.entities import Case, Parameter, ProductSystem, Uncertainty
+from ecosemantic.model.entities import Case, CopiedFrom, Parameter, ProductSystem, Uncertainty
 
 
 def test_hash_is_sha256_hex(product_system: ProductSystem) -> None:
     assert len(content_hash(product_system)) == 64
+
+
+def test_copied_from_is_outside_the_content_hash(product_system: ProductSystem) -> None:
+    assert "copied_from" in ProductSystem.model_fields
+    plain = content_hash(product_system)
+    pin = base_pin(product_system)
+    copied = product_system.model_copy(
+        update={
+            "copied_from": CopiedFrom(
+                place="engine",
+                source="a4f1c0de",
+                id=product_system.id,
+                hash="0" * 64,
+            )
+        }
+    )
+    assert canonical(copied) == canonical(product_system)
+    assert content_hash(copied) == plain
+    assert base_pin(copied) == pin
 
 
 def test_comments_ids_and_metadata_do_not_change_the_hash(product_system: ProductSystem) -> None:

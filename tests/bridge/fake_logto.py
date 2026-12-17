@@ -36,6 +36,9 @@ JWKS_PATH = f"{ISSUER_PATH}/jwks"
 REGISTER_PATH = "/register"
 TUNNEL_RESOURCE = f"{BRIDGE}/tunnel"
 TUNNEL_SCOPE = "tunnel"
+CLOUD_ORIGIN = "https://cloud.test"
+CLOUD_RESOURCE = f"{CLOUD_ORIGIN}/mcp"
+COPIES_SCOPE = "copies"
 TUNNEL_URL = "wss://bridge.test/tunnel"
 CONNECTOR_URL = f"{BRIDGE}/mcp"
 BROWSER_CLIENT_ID = "the-engine-browser"
@@ -105,6 +108,13 @@ def form_of(request: httpx2.Request) -> dict[str, str]:
     return {name: values[-1] for name, values in decoded.items()}
 
 
+def resources_of(request: httpx2.Request) -> list[str]:
+    """The resources a form names, one per repeated `resource` parameter."""
+    if not request.content:
+        return []
+    return parse_qs(request.content.decode("ascii")).get("resource", [])
+
+
 def refused(error: str, description: str, status: int = 400) -> httpx2.Response:
     """An answer that names a refusal, as Logto's do."""
     return httpx2.Response(status, json={"error": error, "error_description": description})
@@ -117,6 +127,7 @@ class FakeLogto:
     def __init__(self, trace: list[str] | None = None) -> None:
         self.account = ACCOUNT
         self.expires_in = 3600
+        self.expires_in_by_resource: dict[str, int] = {}
         self.interval: int | None = 5
         self.signing_key: SigningKey = KEY
         self.algorithm = ALGORITHM
@@ -131,8 +142,13 @@ class FakeLogto:
         self.requests: list[httpx2.Request] = []
         self.forms: dict[str, list[dict[str, str]]] = {}
         self.authorized: dict[str, str] = {}
+        self.authorized_resources: list[str] = []
+        self.device_resources: list[str] = []
+        self.grant_resources: set[str] = {TUNNEL_RESOURCE, CLOUD_RESOURCE}
         self.registrations: list[dict[str, Any]] = []
         self.access_tokens: dict[str, str] = {}
+        self.token_resources: dict[str, str] = {}
+        self.answers: list[dict[str, str]] = []
         self.live_refresh: set[str] = set()
         self.revoked: list[str] = []
         self.minted = 0
@@ -178,7 +194,7 @@ class FakeLogto:
         if path == TOKEN_PATH:
             return self._token(form)
         if path == DEVICE_PATH:
-            return self._device()
+            return self._device(resources_of(request))
         if path == REVOKE_PATH:
             return self._revoke(form)
         if path == REGISTER_PATH:
@@ -187,9 +203,10 @@ class FakeLogto:
 
     def visited(self, authorization_url: str) -> None:
         """What a browser carried to the authorization endpoint, which is where the challenge the
-        engine's token exchange answers comes from."""
+        engine's token exchange answers comes from, and the resources one grant then carries."""
         query = parse_qs(urlsplit(authorization_url).query)
         self.authorized = {name: values[-1] for name, values in query.items()}
+        self.authorized_resources = query.get("resource", [])
 
     def configuration(self) -> dict[str, str]:
         """The bridge's discovery document."""
@@ -199,6 +216,8 @@ class FakeLogto:
             "device_client_id": DEVICE_CLIENT_ID,
             "tunnel_resource": TUNNEL_RESOURCE,
             "tunnel_scope": TUNNEL_SCOPE,
+            "cloud_origin": CLOUD_ORIGIN,
+            "cloud_resource": CLOUD_RESOURCE,
             "tunnel_url": TUNNEL_URL,
             "connector_url": CONNECTOR_URL,
             "registration_url": f"{BRIDGE}{REGISTER_PATH}",
@@ -250,55 +269,72 @@ class FakeLogto:
         )
 
     def _token(self, form: Mapping[str, str]) -> httpx2.Response:
+        """The tokens one token request buys, for the resource it names: Logto answers one access
+        token per request, for a resource the grant holds, and none for another."""
         grant = form.get("grant_type")
+        resource = form.get("resource", "")
         if grant == "authorization_code":
             if form.get("code") != CODE:
                 return refused("invalid_grant", "the code is not one this server issued")
             verifier = form.get("code_verifier", "")
             if self.authorized.get("code_challenge") != pkce_challenge(verifier):
                 return refused("invalid_grant", "the verifier does not answer the challenge")
+            if resource not in self.authorized_resources:
+                return refused("invalid_target", f"the grant holds no {resource}")
             consent = "consent" in self.authorized.get("prompt", "").split()
             asked = "offline_access" in self.authorized.get("scope", "").split()
+            self.grant_resources = set(self.authorized_resources)
             return self._granted(
-                form.get("client_id", BROWSER_CLIENT_ID), offline=consent and asked
+                form.get("client_id", BROWSER_CLIENT_ID), resource, offline=consent and asked
             )
         if grant == "refresh_token":
             presented = form.get("refresh_token", "")
             if presented not in self.live_refresh:
                 return refused("invalid_grant", "the refresh token is dead")
+            if resource not in self.grant_resources:
+                return refused("invalid_target", f"the grant holds no {resource}")
             self.live_refresh.discard(presented)
-            self.trace.append("refreshed")
-            return self._granted(form.get("client_id", BROWSER_CLIENT_ID))
+            self.trace.append(f"refreshed for {resource}")
+            return self._granted(form.get("client_id", BROWSER_CLIENT_ID), resource)
         if grant == "urn:ietf:params:oauth:grant-type:device_code":
             if form.get("device_code") != DEVICE_CODE:
                 return refused("invalid_grant", "the device code is not one this server issued")
             state = self.device_states.popleft() if self.device_states else "granted"
             if state != "granted":
                 return refused(state, "the device sign-in is not finished")
-            return self._granted(DEVICE_CLIENT_ID)
+            if resource not in self.device_resources:
+                return refused("invalid_target", f"the grant holds no {resource}")
+            self.grant_resources = set(self.device_resources)
+            return self._granted(DEVICE_CLIENT_ID, resource)
         return refused("unsupported_grant_type", f"{grant} is no grant this server runs")
 
-    def _granted(self, client_id: str, offline: bool = True) -> httpx2.Response:
-        """The tokens of one grant, a refresh token beside them only while the grant keeps
-        `offline_access`, as Logto issues one."""
+    def _granted(self, client_id: str, resource: str, offline: bool = True) -> httpx2.Response:
+        """The tokens of one grant for the resource it names, a refresh token beside them only while
+        the grant keeps `offline_access`, as Logto issues one."""
         self.minted += 1
         access = f"at-{self.minted}"
         refresh = f"rt-{self.minted}"
         self.access_tokens[access] = self.account
+        self.token_resources[access] = resource
         scope = f"openid offline_access {TUNNEL_SCOPE}" if offline else f"openid {TUNNEL_SCOPE}"
         body: dict[str, Any] = {
             "access_token": access,
             "token_type": "Bearer",
-            "expires_in": self.expires_in,
+            "expires_in": self.expires_in_by_resource.get(resource, self.expires_in),
             "scope": scope,
             "id_token": self.mint(client_id),
         }
         if offline:
             self.live_refresh.add(refresh)
             body["refresh_token"] = refresh
+            self.answers.append(
+                {"access_token": access, "refresh_token": refresh, "resource": resource}
+            )
         return httpx2.Response(200, json=body)
 
-    def _device(self) -> httpx2.Response:
+    def _device(self, resources: list[str]) -> httpx2.Response:
+        """The device authorization answer, recording the resources the grant will carry."""
+        self.device_resources = resources
         body: dict[str, Any] = {
             "device_code": DEVICE_CODE,
             "user_code": USER_CODE,

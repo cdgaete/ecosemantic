@@ -2,6 +2,7 @@
   "hint": null,
   "value": [
     {
+      "copied_from": null,
       "database": "fixture",
       "description": "",
       "hash": "a15e917754d84a373d3576e6cd5da2c1559930e73f87bdaf236049959c1d47a8",
@@ -11,6 +12,7 @@
       "view_url": null
     },
     {
+      "copied_from": null,
       "database": "fixture",
       "description": "",
       "hash": "f91e47f3ae08c28e8c522a058e430636b15174362a6981b055c38026a107c05d",
@@ -20,6 +22,7 @@
       "view_url": null
     },
     {
+      "copied_from": null,
       "database": "fixture",
       "description": "",
       "hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",

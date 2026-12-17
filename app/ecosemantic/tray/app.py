@@ -117,6 +117,8 @@ class Tray:
             state = self._last if self._last is not None else self._quiet()
             if action == "open-page":
                 self.platform.open_url(_known(state.page, what="page"))
+            elif action == "open-account":
+                self.platform.open_url(_known(state.account, what="account page"))
             elif action == "copy-connector":
                 self.platform.copy(_known(state.connector, what="connector address"))
             elif action == "accounts":

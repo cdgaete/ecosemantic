@@ -38,7 +38,7 @@ SIGN_IN = "ecosemantic bridge sign-in"
 SIGN_OUT = "ecosemantic bridge sign-out"
 NOTHING_REVOKED = "this systems directory is not signed in to the bridge; nothing was revoked"
 RENEWAL = "a server serving this systems directory stops its bridge at its next token renewal"
-ACCOUNT_PAGE = "on the bridge's account page"
+ACCOUNT_PAGE = "on your account page"
 
 
 def test_every_bridge_verb_binds_the_handler_and_the_renderer_that_answer_it() -> None:

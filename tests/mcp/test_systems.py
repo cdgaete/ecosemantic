@@ -26,10 +26,11 @@ from ecosemantic.local import build_context
 from ecosemantic.mcp import systems
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
-from ecosemantic.mcp.system_replies import PARAMETERS_PAGE, PROCESSES_PAGE
+from ecosemantic.mcp.system_replies import PARAMETERS_PAGE, PROCESSES_PAGE, compact_system
 from ecosemantic.model.canonical import base_pin
 from ecosemantic.model.entities import (
     Case,
+    CopiedFrom,
     Exchange,
     ExchangeOverride,
     Parameter,
@@ -42,7 +43,7 @@ from ecosemantic.model.entities import (
 from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef
 from ecosemantic.model.stages import stage_of
 from ecosemantic.package.background import read_background
-from ecosemantic.ports.types import MonteCarloConfig, RunDraft, RunPatch
+from ecosemantic.ports.types import MonteCarloConfig, ProductSystemSummary, RunDraft, RunPatch
 from tests.registered import registered
 
 
@@ -1039,3 +1040,13 @@ async def test_a_variant_reads_through_the_overview_the_process_and_the_whole(
     assert one["variant"] == "lean" and reading["amount"] == 1.0
     resolved = next(p for p in whole["value"]["parameters"] if p["name"] == "mass")
     assert resolved["value"] == 1.0
+
+
+def test_a_compact_overview_and_its_summary_carry_the_copy_origin(
+    product_system: ProductSystem,
+) -> None:
+    origin = CopiedFrom(place="cloud", source="kimel-tech", id=product_system.id, hash="d" * 64)
+    assert compact_system(product_system, open_requests=0).copied_from is None
+    copied = product_system.model_copy(update={"copied_from": origin})
+    assert compact_system(copied, open_requests=0).copied_from == origin
+    assert ProductSystemSummary.of(copied).copied_from == origin

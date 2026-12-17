@@ -326,3 +326,9 @@ def test_a_command_reads_the_companys_file_and_the_one_in_its_data_directory(tmp
     assert held.telemetry.source == "company"
     assert held.telemetry.path == company
     assert held.bridge.value is True and held.bridge.path is None
+
+
+def test_the_company_file_follows_the_platform_when_it_is_asked(monkeypatch):
+    # a test that sets another platform sees that platform's file, as a process on it would
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert company_path() == Path("/Library/Application Support/EcoSemantic/policy.json")

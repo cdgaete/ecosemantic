@@ -1,6 +1,6 @@
 """Signing this systems directory's engine in to the bridge through Logto: the browser with a
 loopback redirect or the device flow, the registration that names the engine, and the renewal of its
-tunnel access token with a rotating refresh token."""
+tunnel and cloud access tokens with a rotating refresh token."""
 
 from __future__ import annotations
 
@@ -53,16 +53,22 @@ CALLBACK_METHOD = "GET"
 NOT_FOUND = b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
 SIGNED_IN_PAGE = "Signed in to the EcoSemantic bridge. You can close this tab."
 ENGINE_SIGNED_OUT = "the bridge signed this engine out; run ecosemantic bridge sign-in"
+CLOUD_SIGNED_OUT = (
+    "this engine's sign-in carries no cloud access; run ecosemantic bridge sign-in to reach the "
+    "cloud"
+)
 SIGN_IN_REFUSED = "the sign-in was not finished within 5 minutes"
 CREDENTIAL_KEPT = (
     "the credential is kept: run ecosemantic bridge sign-out again once the bridge answers, or "
-    "revoke the engine on the bridge's account page"
+    "revoke the engine on your account page"
 )
 TIMEOUT = 30.0
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 DEFAULT_INTERVAL = 5.0
 SLOW_DOWN_STEP = 5.0
 GRANT = "Logto's grant"
+COPIES_SCOPE = "copies"
+NO_RESOURCE_ERRORS = frozenset({"invalid_target"})
 UNAUTHORISED_STATUSES = frozenset({401, 403})
 VERIFIER_BYTES = 48
 
@@ -85,13 +91,25 @@ class OpenIdProvider:
 
 @dataclass(frozen=True)
 class Tokens:
-    """What a sign-in grants: the tunnel's access token, the refresh token that renews it, when it
-    expires and the account it names."""
+    """What a sign-in grants: the tunnel's and the cloud's access tokens, when each expires, the
+    refresh token the last of the two grants rotated and the account it names."""
 
     access_token: str
     refresh_token: str
     expires_at: datetime
     account: str
+    cloud_access_token: str
+    cloud_expires_at: datetime
+
+
+@dataclass(frozen=True)
+class Granted:
+    """One granted answer: the access token for the resource its request named, the refresh token
+    that renews the grant, and when the access token expires."""
+
+    access_token: str
+    refresh_token: str
+    expires_at: datetime
 
 
 @dataclass(frozen=True)
@@ -134,6 +152,8 @@ async def discover(http: httpx2.AsyncClient, bridge_url: str) -> BridgeConfigura
     )
     for address in (
         config.issuer,
+        config.cloud_origin,
+        config.cloud_resource,
         config.tunnel_url,
         config.connector_url,
         config.registration_url,
@@ -221,7 +241,7 @@ async def device_sign_in(
                 data={
                     "client_id": config.device_client_id,
                     "scope": _scope(config),
-                    "resource": config.tunnel_resource,
+                    "resource": _resources(config),
                 },
             ),
             f"Logto at {oidc.device_authorization_endpoint}",
@@ -296,7 +316,9 @@ async def refresh(
     config: BridgeConfiguration,
     credential: Credential,
 ) -> Tokens:
-    """The tokens the credential's refresh token buys, the one that replaces it carried along."""
+    """The two resources' tokens the credential's refresh token buys: the tunnel's from one grant
+    naming its resource, the cloud's from a second on the refresh token the first rotated, which is
+    the one the credential keeps."""
     try:
         body = await _grant_body(
             http,
@@ -312,7 +334,9 @@ async def refresh(
         if refusal.error == "invalid_grant":
             raise SignedOut(ENGINE_SIGNED_OUT) from refusal
         raise Invalid(_refusal_message(refusal, "the renewal")) from refusal
-    return _tokens_granted(body, credential.account)
+    return await _tokens(
+        http, config, oidc, _granted(body), credential.account, credential.client_id
+    )
 
 
 async def revoke(http: httpx2.AsyncClient, oidc: OpenIdProvider, credential: Credential) -> None:
@@ -403,8 +427,16 @@ def _address(url: str) -> str:
 
 
 def _scope(config: BridgeConfiguration) -> str:
-    """The scopes an engine asks for: the account it signs in as, and the tunnel it may open."""
-    return f"openid offline_access {config.tunnel_scope}"
+    """The scopes an engine asks for: the account it signs in as, the tunnel it may open, and copies
+    of product systems to and from the cloud."""
+    return f"openid offline_access {config.tunnel_scope} {COPIES_SCOPE}"
+
+
+def _resources(config: BridgeConfiguration) -> list[str]:
+    """The resources one sign-in asks for, carried as the repeated parameter that names them: the
+    tunnel's and the cloud's. Logto keeps the scopes of the original request for each, and answers
+    one access token per resource per token request."""
+    return [config.tunnel_resource, config.cloud_resource]
 
 
 def _authorization_url(
@@ -415,20 +447,21 @@ def _authorization_url(
     challenge: str,
 ) -> str:
     """The address the browser is opened at: the code flow with PKCE, for the tunnel's resource and
-    the scopes the engine needs. It asks for consent, which Logto requires before it keeps
-    `offline_access` and issues the refresh token."""
+    the cloud's and the scopes the engine needs. It asks for consent, which Logto requires before it
+    keeps `offline_access` and issues the refresh token."""
     query = urlencode(
         {
             "response_type": "code",
             "client_id": config.browser_client_id,
             "redirect_uri": redirect_uri,
             "scope": _scope(config),
-            "resource": config.tunnel_resource,
+            "resource": _resources(config),
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
             "prompt": "consent",
-        }
+        },
+        doseq=True,
     )
     return f"{oidc.authorization_endpoint}?{query}"
 
@@ -486,20 +519,70 @@ async def _signed_in(
 ) -> Tokens:
     """The tokens a granted sign-in answer carries, the account its ID token names among them."""
     account = await _account(http, config, oidc, _named(body, "id_token", GRANT), client_id)
-    return _tokens_granted(body, account)
+    return await _tokens(http, config, oidc, _granted(body), account, client_id)
 
 
-def _tokens_granted(body: Mapping[str, Any], account: str) -> Tokens:
-    """The tokens a granted answer carries, and the lifetime they are given."""
+def _granted(body: Mapping[str, Any]) -> Granted:
+    """The tokens a granted answer carries, and the lifetime the access token is given."""
     lifetime = body.get("expires_in")
     if not isinstance(lifetime, int) or isinstance(lifetime, bool):
         raise Unavailable("Logto granted no lifetime")
-    return Tokens(
+    return Granted(
         access_token=_named(body, "access_token", GRANT),
         refresh_token=_named(body, "refresh_token", GRANT),
         expires_at=datetime.now(UTC) + timedelta(seconds=lifetime),
-        account=account,
     )
+
+
+async def _tokens(
+    http: httpx2.AsyncClient,
+    config: BridgeConfiguration,
+    oidc: OpenIdProvider,
+    tunnel: Granted,
+    account: str,
+    client_id: str,
+) -> Tokens:
+    """Both resources' tokens from the tunnel's grant: its own as it answered them, and the cloud's
+    from a second grant on the refresh token it rotated."""
+    cloud = await _cloud(http, config, oidc, tunnel.refresh_token, client_id)
+    return Tokens(
+        access_token=tunnel.access_token,
+        refresh_token=cloud.refresh_token,
+        expires_at=tunnel.expires_at,
+        account=account,
+        cloud_access_token=cloud.access_token,
+        cloud_expires_at=cloud.expires_at,
+    )
+
+
+async def _cloud(
+    http: httpx2.AsyncClient,
+    config: BridgeConfiguration,
+    oidc: OpenIdProvider,
+    refresh_token: str,
+    client_id: str,
+) -> Granted:
+    """The cloud resource's access token and the refresh token that replaces the one named, from a
+    refresh-token grant naming the cloud's resource, and the scope it carries. A refusal naming the
+    resource, which a grant whose authorization request named no cloud resource answers, raises
+    `SignedOut` naming the sign-in."""
+    try:
+        body = await _grant_body(
+            http,
+            oidc.token_endpoint,
+            {
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
+                "client_id": client_id,
+                "resource": config.cloud_resource,
+                "scope": COPIES_SCOPE,
+            },
+        )
+    except _Refused as refusal:
+        if refusal.error in NO_RESOURCE_ERRORS:
+            raise SignedOut(CLOUD_SIGNED_OUT) from refusal
+        raise Invalid(_refusal_message(refusal, "the cloud's token")) from refusal
+    return _granted(body)
 
 
 async def _account(

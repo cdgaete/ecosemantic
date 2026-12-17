@@ -70,6 +70,18 @@ export interface Scenario {
   overrides: Override[]
   base_hash: string | null
 }
+export type CopiedFromPlace = 'engine' | 'cloud'
+export interface CopiedFrom { place: CopiedFromPlace; source: string; id: string; hash: string }
+export interface PendingCopy {
+  id: string
+  product_system_id: string
+  system_name: string
+  organisation: string
+  organisation_name: string
+  hash: string
+  created: string
+}
+export interface CloudCopy { id: string; hash: string }
 export interface ProductSystem {
   id: string
   name: string
@@ -82,12 +94,13 @@ export interface ProductSystem {
   scenarios: Scenario[]
   reference_process: string | null
   protected: boolean
+  copied_from: CopiedFrom | null
   hash: string | null
 }
 export type ActorKind = 'agent' | 'person' | 'service'
 export interface Person { id: string; name: string | null }
 export interface Actor { kind: ActorKind; id: string | null; name: string | null; on_behalf_of?: Person }
-export type Source = 'mcp' | 'openlca' | 'import' | 'handover' | 'tables'
+export type Source = 'mcp' | 'openlca' | 'import' | 'handover' | 'tables' | 'copy'
 export type Entity = 'product_system' | 'process' | 'exchange' | 'parameter' | 'case' | 'scenario'
 export type ChangeOp = 'add' | 'update' | 'delete'
 export interface Change {
@@ -161,7 +174,7 @@ export interface RequestDraft {
   entity?: Entity
   entity_id?: string
 }
-export interface SystemCard { id: string; name: string; description: string; database: string; hash: string; protected: boolean; view_url: string | null }
+export interface SystemCard { id: string; name: string; description: string; database: string; hash: string; protected: boolean; copied_from: CopiedFrom | null; view_url: string | null }
 export interface SystemRow { system: SystemCard; processes: number; last: LogEntry; validation: ValidationReport | null; unvalidated: ErrorEnvelope | null; open_requests: number }
 export interface Answer<T> { value: T; hint: string | null; view_url: string | null }
 export interface Listing<T> { items: T[]; has_more: boolean; next_cursor: string | null; hint: string | null; view_url: string | null }

@@ -80,15 +80,28 @@ REPORTS_ORDER = [
     "delete_report_block",
     "export_report",
 ]
+COPIES_ORDER = [
+    "list_cloud_product_systems",
+    "send_to_cloud",
+    "bring_from_cloud",
+]
 
 
-async def test_the_roster_is_sixty_eight_tools_in_contracts_order(context: ServerContext) -> None:
+async def test_the_roster_is_seventy_one_tools_in_contracts_order(
+    context: ServerContext,
+) -> None:
     server = build_server(context)
     async with Client(server) as client:
         names = [t.name for t in await client.list_tools()]
     assert names == ROSTER
-    assert ROSTER == [*CONTRACTS_ORDER, *INSTALLS_ORDER, *REPORTS_ORDER, "view_link"]
-    assert len(names) == 68
+    assert ROSTER == [
+        *CONTRACTS_ORDER,
+        *INSTALLS_ORDER,
+        *REPORTS_ORDER,
+        *COPIES_ORDER,
+        "view_link",
+    ]
+    assert len(names) == 71
 
 
 async def test_no_graph_tool_without_a_backend(context: ServerContext) -> None:
@@ -241,6 +254,7 @@ READ_ONLY = {
     "check_report",
     "compare_product_systems",
     "view_link",
+    "list_cloud_product_systems",
 }
 DESTRUCTIVE = {
     "delete_product_system",
@@ -261,7 +275,7 @@ async def test_every_tool_declares_its_effect(context: ServerContext) -> None:
     server = build_server(context, graph=_Rows())
     async with Client(server) as client:
         tools = await client.list_tools()
-    assert len(tools) == 69
+    assert len(tools) == 72
     for tool in tools:
         hints = tool.annotations
         assert hints is not None, tool.name
@@ -277,6 +291,7 @@ def test_every_tool_is_a_module_function_taking_the_context_first() -> None:
 
     from ecosemantic.mcp import (
         calculation,
+        copies,
         discovery,
         graph,
         installs,
@@ -291,7 +306,7 @@ def test_every_tool_is_a_module_function_taking_the_context_first() -> None:
     )
 
     modules = [discovery, systems, graph, tables, requests, modelling, parameters, calculation]
-    modules += [runs, installs, reports, view]
+    modules += [runs, installs, reports, copies, view]
     found = {
         name: getattr(module, name)
         for module in modules

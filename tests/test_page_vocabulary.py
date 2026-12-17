@@ -27,6 +27,7 @@ from ecosemantic.mcp.reports import report_link
 from ecosemantic.mcp.runs import simulation_link
 from ecosemantic.model.entities import (
     ActorKind,
+    CopiedFrom,
     ExchangeType,
     ProductSystem,
     Scope,
@@ -92,6 +93,7 @@ VOCABULARIES: dict[str, object] = {
     "ExchangeType": ExchangeType,
     "UncertaintyType": UncertaintyType,
     "ActorKind": ActorKind,
+    "CopiedFromPlace": CopiedFrom.model_fields["place"].annotation,
     "Source": Source,
     "Entity": Entity,
     "Effect": Effect,

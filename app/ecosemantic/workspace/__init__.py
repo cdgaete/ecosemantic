@@ -29,6 +29,12 @@ from ecosemantic.mcp.calculation import (
     contribution_analysis,
 )
 from ecosemantic.mcp.context import ServerContext
+from ecosemantic.mcp.copies import (
+    PendingCopy,
+    bring_from_cloud,
+    list_cloud_product_systems,
+    send_to_cloud,
+)
 from ecosemantic.mcp.discovery import (
     MethodListing,
     Term,
@@ -155,6 +161,7 @@ from ecosemantic.ports.types import (
     LogEntry,
     MonteCarloConfig,
     ProcessHit,
+    ProductSystemSummary,
     Request,
     Resolution,
     Run,
@@ -317,6 +324,16 @@ class Workspace:
     def list_sources(self) -> Answer[list[DatabaseSource]]:
         """The `list_sources` tool."""
         return self.call(list_sources)
+
+    def list_cloud_product_systems(self, organisation: str) -> Answer[list[ProductSystemSummary]]:
+        """The `list_cloud_product_systems` tool."""
+        return self.call(list_cloud_product_systems, organisation=organisation)
+
+    def bring_from_cloud(self, organisation: str, product_system_id: str) -> Written[SystemCard]:
+        """The `bring_from_cloud` tool."""
+        return self.call(
+            bring_from_cloud, organisation=organisation, product_system_id=product_system_id
+        )
 
     def install_database(
         self,
@@ -968,6 +985,12 @@ class ProductSystem:
     def view_link(self) -> Answer[str]:
         """The `view_link` tool."""
         return self.workspace.call(view_link, product_system_id=str(self.id))
+
+    def send_to_cloud(self, organisation: str) -> Answer[PendingCopy]:
+        """The `send_to_cloud` tool."""
+        return self.workspace.call(
+            send_to_cloud, product_system_id=str(self.id), organisation=organisation
+        )
 
     def rebase_database(self, database: str | Database | None = None) -> Written[SystemCard]:
         """The `rebase_database` tool."""

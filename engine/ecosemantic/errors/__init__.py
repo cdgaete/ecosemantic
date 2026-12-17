@@ -258,3 +258,24 @@ def error_payload(exc: EcoSemanticError, remedies: Remedies | None = None) -> Er
 def failure_payload(message: str) -> ErrorEnvelope:
     """The envelope of a failure that is no typed error: a process that crashed or is gone."""
     return ErrorEnvelope(error="failed", message=message)
+
+
+_BY_NAME: dict[str, type[EcoSemanticError]] = {
+    name: kind for kind, (name, _status) in _KIND.items()
+}
+ARGUMENTED: frozenset[type[EcoSemanticError]] = frozenset(
+    {MethodNotFound, Refused, RunOpen, StaleScenario}
+)
+
+
+def error_from(envelope: ErrorEnvelope) -> EcoSemanticError:
+    """The typed error an envelope names, so a server that reads another's refusal raises the same
+    kind with the message and hint it states; a kind whose class takes more than a message answers
+    as `Invalid` naming the kind the other side sent."""
+    kind = _BY_NAME.get(envelope.error)
+    hint = envelope.details.get("hint")
+    if kind is None or kind in ARGUMENTED:
+        return Invalid(f"{envelope.error}: {envelope.message}")
+    if issubclass(kind, Unavailable | Unauthorised):
+        return kind(envelope.message, hint=hint if isinstance(hint, str) else None)
+    return kind(envelope.message)

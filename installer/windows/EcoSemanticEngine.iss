@@ -131,7 +131,7 @@ begin
   begin
     if not UninstallSilent then
       SuppressibleMsgBox('Your two folders and your bridge sign-in are kept. Remove this engine '
-        + 'from your account page at https://bridge.ecosemantic.com if you no longer use it.',
+        + 'from your account page at https://cloud.ecosemantic.com/account if you no longer use it.',
         mbInformation, MB_OK, IDOK);
   end;
 end;

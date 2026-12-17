@@ -1,5 +1,6 @@
-"""The token a tunnel opens with: the interactive credential renewed with its rotating refresh
-token, saved before it is answered, and the engine token an unattended server carries instead."""
+"""The tokens a tunnel and the cloud open with: the interactive credential renewed with its rotating
+refresh token, saved before it is answered, and the engine token an unattended server carries
+instead."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import httpx2
 import pytest
 
 from ecosemantic.bridge.credentials import Credential
-from ecosemantic.bridge.session import EngineTokenSession, Session, TunnelSession
+from ecosemantic.bridge.session import ENGINE_NO_CLOUD, EngineTokenSession, Session, TunnelSession
 from ecosemantic.bridge.signin import OpenIdProvider, discover, provider
 from ecosemantic.errors import Invalid, Unauthorised
 from ecosemantic.relay.discovery import BridgeConfiguration
@@ -19,9 +20,11 @@ from tests.bridge.fake_logto import (
     ACCOUNT,
     BRIDGE,
     BROWSER_CLIENT_ID,
+    CLOUD_RESOURCE,
     HANDLE,
     PAGE_URL,
     TOKEN_PATH,
+    TUNNEL_RESOURCE,
     FakeLogto,
 )
 
@@ -91,7 +94,13 @@ async def test_a_refreshed_token_is_stored_before_it_is_used() -> None:
         session = TunnelSession(http, config, oidc, store, credential, now)
         token = await session.access_token()
     trace.append("used")
-    assert trace == ["load", "refreshed", "save", "used"]
+    assert trace == [
+        "load",
+        f"refreshed for {TUNNEL_RESOURCE}",
+        f"refreshed for {CLOUD_RESOURCE}",
+        "save",
+        "used",
+    ]
     assert logto.access_tokens[token] == ACCOUNT
     assert store.credential is not None
     assert logto.live_refresh == {store.credential.refresh_token}
@@ -108,9 +117,9 @@ async def test_a_fresh_token_is_answered_without_renewing_it() -> None:
         session = TunnelSession(http, config, oidc, store, credential, now)
         first = await session.access_token()
         assert await session.access_token() == first
-        assert len(logto.forms[TOKEN_PATH]) == 1
-        assert await session.access_token(force=True) != first
         assert len(logto.forms[TOKEN_PATH]) == 2
+        assert await session.access_token(force=True) != first
+        assert len(logto.forms[TOKEN_PATH]) == 4
 
 
 async def test_a_token_expiring_within_a_minute_is_refreshed() -> None:
@@ -125,7 +134,7 @@ async def test_a_token_expiring_within_a_minute_is_refreshed() -> None:
         first = await session.access_token()
         second = await session.access_token()
     assert second != first
-    assert len(logto.forms[TOKEN_PATH]) == 2
+    assert len(logto.forms[TOKEN_PATH]) == 4
 
 
 async def test_a_refused_refresh_forgets_the_credential_and_signs_the_engine_out() -> None:
@@ -171,7 +180,53 @@ async def test_two_callers_share_one_renewal() -> None:
         session = TunnelSession(http, config, oidc, store, credential, now)
         first, second = await asyncio.gather(session.access_token(), session.access_token())
     assert first == second
-    assert len(logto.forms[TOKEN_PATH]) == 1
+    assert len(logto.forms[TOKEN_PATH]) == 2
+
+
+async def test_a_cloud_token_is_answered_from_the_renewal_the_tunnel_s_took() -> None:
+    logto = FakeLogto()
+    credential = a_credential()
+    logto.live_refresh.add(credential.refresh_token)
+    store = TraceStore(credential, [])
+    async with httpx2.AsyncClient(transport=logto.transport) as http:
+        config, oidc = await a_bridge(http)
+        session = TunnelSession(http, config, oidc, store, credential, now)
+        first = await session.cloud_access_token()
+        assert await session.cloud_access_token() == first
+        tunnel, cloud = logto.forms[TOKEN_PATH]
+    assert logto.token_resources[first] == CLOUD_RESOURCE
+    assert (tunnel["resource"], cloud["resource"]) == (TUNNEL_RESOURCE, CLOUD_RESOURCE)
+    assert store.credential is not None
+    assert logto.live_refresh == {store.credential.refresh_token}
+
+
+async def test_one_renewal_serves_a_tunnel_caller_and_a_cloud_caller() -> None:
+    logto = FakeLogto()
+    credential = a_credential()
+    logto.live_refresh.add(credential.refresh_token)
+    store = TraceStore(credential, [])
+    async with httpx2.AsyncClient(transport=logto.transport) as http:
+        config, oidc = await a_bridge(http)
+        session = TunnelSession(http, config, oidc, store, credential, now)
+        tunnel, cloud = await asyncio.gather(session.access_token(), session.cloud_access_token())
+    assert logto.token_resources[tunnel] == TUNNEL_RESOURCE
+    assert logto.token_resources[cloud] == CLOUD_RESOURCE
+    assert len(logto.forms[TOKEN_PATH]) == 2
+
+
+async def test_a_cloud_token_expiring_within_a_minute_renews_both() -> None:
+    logto = FakeLogto()
+    logto.expires_in_by_resource = {CLOUD_RESOURCE: 30}
+    credential = a_credential()
+    logto.live_refresh.add(credential.refresh_token)
+    store = TraceStore(credential, [])
+    async with httpx2.AsyncClient(transport=logto.transport) as http:
+        config, oidc = await a_bridge(http)
+        session = TunnelSession(http, config, oidc, store, credential, now)
+        first = await session.access_token()
+        second = await session.access_token()
+    assert second != first
+    assert len(logto.forms[TOKEN_PATH]) == 4
 
 
 async def test_a_cancelled_caller_leaves_the_rotated_token_in_the_store() -> None:
@@ -265,5 +320,13 @@ async def test_an_engine_token_session_answers_its_token_and_refuses_to_renew_it
     with pytest.raises(Unauthorised) as refused:
         await session.access_token(force=True)
     assert str(refused.value) == (
-        "the bridge refused this engine's engine token; the bridge's account page issues a new one"
+        "the bridge refused this engine's engine token; your account page issues a new one"
     )
+
+
+async def test_an_engine_token_session_refuses_the_cloud_naming_the_sign_in() -> None:
+    session: Session = EngineTokenSession(token="the-engine-token")
+    with pytest.raises(Unauthorised) as refused:
+        await session.cloud_access_token()
+    assert str(refused.value) == ENGINE_NO_CLOUD
+    assert "ecosemantic bridge sign-in" in str(refused.value)

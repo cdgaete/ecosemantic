@@ -20,6 +20,7 @@ from pydantic import JsonValue
 from ecosemantic.errors import EcoSemanticError
 from ecosemantic.mcp import (
     calculation,
+    copies,
     discovery,
     guides,
     installs,
@@ -119,6 +120,13 @@ INSTRUCTIONS = (
     "with seq reads one and restore_report brings one back as the next write; delete_report keeps "
     "a report deleted until restore_report brings it back, and only delete_report with for_good "
     "removes a deleted report for good.\n"
+    "\n"
+    "Copy. list_cloud_product_systems names what one of the person's cloud organisations holds; "
+    "send_to_cloud and bring_from_cloud move one product system between this engine and one, and "
+    "only between two sides that serve every database its systems name. A send writes the model "
+    "package and answers the engine's page where the person confirms it: nothing leaves this "
+    "computer until they do, and an agent does not confirm it. A bring stores the copy at once, "
+    "recording the organisation and the state it left at.\n"
     "\n"
     "Guides. Three resources hold a short checklist and a worked example each; read one before "
     "the task it names: guide://ecosemantic/building-a-model, "
@@ -227,6 +235,9 @@ ROSTER = [
     "move_report_block",
     "delete_report_block",
     "export_report",
+    "list_cloud_product_systems",
+    "send_to_cloud",
+    "bring_from_cloud",
     "view_link",
 ]
 
@@ -320,6 +331,7 @@ def build_server(
     runs.register(server)
     installs.register(server)
     reports.register(server)
+    copies.register(server)
     panels.register(server)
     guides.register(server)
     view.register(server)

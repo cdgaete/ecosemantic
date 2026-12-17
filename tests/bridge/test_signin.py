@@ -11,7 +11,7 @@ import ssl
 import threading
 from collections import deque
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import uuid4
@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives import serialization
 
 from ecosemantic.bridge.credentials import Credential, store_for
 from ecosemantic.bridge.signin import (
+    CLOUD_SIGNED_OUT,
     TIMEOUT,
     SignedOut,
     browser_sign_in,
@@ -43,7 +44,9 @@ from tests.bridge.fake_logto import (
     ALGORITHM,
     BRIDGE,
     BROWSER_CLIENT_ID,
+    CLOUD_RESOURCE,
     CODE,
+    COPIES_SCOPE,
     DEVICE_CLIENT_ID,
     DEVICE_CODE,
     DEVICE_PATH,
@@ -214,7 +217,13 @@ async def a_signing_in_credential(tmp_path: Path, logto: FakeLogto) -> Credentia
         )
 
 
-async def test_a_browser_sign_in_sends_pkce_the_resource_and_the_scopes_and_stores_the_engine(
+def a_grant_holding(logto: FakeLogto, credential: Credential, resources: list[str]) -> None:
+    """A sign-in this fake granted for these resources, whose refresh token still lives."""
+    logto.grant_resources = set(resources)
+    logto.live_refresh.add(credential.refresh_token)
+
+
+async def test_a_browser_sign_in_sends_pkce_the_two_resources_and_the_scopes_and_stores_the_engine(
     tmp_path: Path,
 ) -> None:
     logto = FakeLogto()
@@ -225,11 +234,12 @@ async def test_a_browser_sign_in_sends_pkce_the_resource_and_the_scopes_and_stor
             http, BRIDGE, store, False, "workstation", "0.1.12", browser, Shown()
         )
     browser.finished()
-    exchange = logto.forms[TOKEN_PATH][-1]
+    exchange, cloud = logto.forms[TOKEN_PATH]
+    tunnel_answer, cloud_answer = logto.answers
     assert logto.authorized["client_id"] == BROWSER_CLIENT_ID
     assert logto.authorized["code_challenge_method"] == "S256"
-    assert logto.authorized["resource"] == TUNNEL_RESOURCE
-    assert logto.authorized["scope"] == f"openid offline_access {TUNNEL_SCOPE}"
+    assert logto.authorized_resources == [TUNNEL_RESOURCE, CLOUD_RESOURCE]
+    assert logto.authorized["scope"] == f"openid offline_access {TUNNEL_SCOPE} {COPIES_SCOPE}"
     assert logto.authorized["redirect_uri"].startswith("http://127.0.0.1:")
     assert logto.authorized["redirect_uri"].endswith("/callback")
     assert exchange["grant_type"] == "authorization_code"
@@ -237,6 +247,10 @@ async def test_a_browser_sign_in_sends_pkce_the_resource_and_the_scopes_and_stor
     assert len(exchange["code_verifier"]) == 64
     assert exchange["resource"] == TUNNEL_RESOURCE
     assert exchange["redirect_uri"] == logto.authorized["redirect_uri"]
+    assert cloud["grant_type"] == "refresh_token"
+    assert cloud["resource"] == CLOUD_RESOURCE
+    assert cloud["refresh_token"] == tunnel_answer["refresh_token"]
+    assert cloud["client_id"] == BROWSER_CLIENT_ID
     assert browser.pages == ["Signed in to the EcoSemantic bridge. You can close this tab."]
     assert store.load() == credential
     assert credential.bridge_url == BRIDGE
@@ -244,7 +258,8 @@ async def test_a_browser_sign_in_sends_pkce_the_resource_and_the_scopes_and_stor
     assert credential.account == ACCOUNT
     assert credential.handle == HANDLE
     assert credential.page_url == PAGE_URL
-    assert credential.refresh_token in logto.live_refresh
+    assert credential.refresh_token == cloud_answer["refresh_token"]
+    assert logto.live_refresh == {cloud_answer["refresh_token"]}
     assert logto.registrations == [
         {"engine": str(credential.engine), "name": "workstation", "version": "0.1.12"}
     ]
@@ -359,8 +374,13 @@ async def test_a_device_sign_in_shows_the_code_and_polls_through_pending_and_slo
     assert shown.codes == [(USER_CODE, f"{VERIFICATION_URI}?user_code={USER_CODE}")]
     assert sleeps == [5, 5, 10]
     assert logto.forms[DEVICE_PATH][-1]["client_id"] == DEVICE_CLIENT_ID
-    assert logto.forms[DEVICE_PATH][-1]["resource"] == TUNNEL_RESOURCE
+    assert logto.device_resources == [TUNNEL_RESOURCE, CLOUD_RESOURCE]
+    assert logto.forms[DEVICE_PATH][-1]["scope"] == (
+        f"openid offline_access {TUNNEL_SCOPE} {COPIES_SCOPE}"
+    )
     assert tokens.account == ACCOUNT
+    assert logto.token_resources[tokens.access_token] == TUNNEL_RESOURCE
+    assert logto.token_resources[tokens.cloud_access_token] == CLOUD_RESOURCE
     assert tokens.refresh_token in logto.live_refresh
 
 
@@ -519,6 +539,23 @@ async def test_a_device_sign_in_registers_the_engine_and_stores_it(tmp_path: Pat
     assert store.load() == credential
     assert logto.forms[TOKEN_PATH][-1]["client_id"] == DEVICE_CLIENT_ID
     assert str(credential.engine) == logto.registrations[-1]["engine"]
+
+
+async def test_a_sign_in_grants_the_cloud_its_own_token_beside_the_tunnel_s() -> None:
+    logto = FakeLogto()
+    before = datetime.now(UTC)
+    async with httpx2.AsyncClient(transport=logto.transport) as http:
+        config = await discover(http, BRIDGE)
+        oidc = await provider(http, config.issuer)
+        tokens = await browser_sign_in(http, config, oidc, Browser(logto), wait=5)
+    assert logto.token_resources[tokens.access_token] == TUNNEL_RESOURCE
+    assert logto.token_resources[tokens.cloud_access_token] == CLOUD_RESOURCE
+    assert tokens.cloud_access_token != tokens.access_token
+    assert tokens.expires_at - before >= timedelta(seconds=logto.expires_in)
+    assert tokens.cloud_expires_at - before >= timedelta(seconds=logto.expires_in)
+    assert tokens.refresh_token == logto.answers[1]["refresh_token"]
+    assert logto.live_refresh == {tokens.refresh_token}
+    assert tokens.account == ACCOUNT
 
 
 async def test_an_id_token_signed_by_another_key_is_refused(tmp_path: Path) -> None:
@@ -853,6 +890,45 @@ async def test_a_renewal_refused_for_another_reason_is_invalid(tmp_path: Path) -
     assert "invalid_client" in str(refused.value)
 
 
+async def test_a_renewal_asks_each_resource_in_turn_and_keeps_the_last_rotated_token() -> None:
+    logto = FakeLogto()
+    credential = a_credential(refresh_token="rt-1")
+    a_grant_holding(logto, credential, [TUNNEL_RESOURCE, CLOUD_RESOURCE])
+    async with httpx2.AsyncClient(transport=logto.transport) as http:
+        config = await discover(http, BRIDGE)
+        oidc = await provider(http, config.issuer)
+        tokens = await refresh(http, oidc, config, credential)
+    tunnel, cloud = logto.forms[TOKEN_PATH]
+    assert (tunnel["grant_type"], tunnel["resource"], tunnel["refresh_token"]) == (
+        "refresh_token",
+        TUNNEL_RESOURCE,
+        credential.refresh_token,
+    )
+    assert cloud["grant_type"] == "refresh_token"
+    assert cloud["resource"] == CLOUD_RESOURCE
+    assert cloud["refresh_token"] == logto.answers[0]["refresh_token"]
+    assert cloud["client_id"] == BROWSER_CLIENT_ID
+    assert cloud["scope"] == COPIES_SCOPE
+    assert logto.token_resources[tokens.access_token] == TUNNEL_RESOURCE
+    assert logto.token_resources[tokens.cloud_access_token] == CLOUD_RESOURCE
+    assert tokens.refresh_token == logto.answers[1]["refresh_token"]
+    assert logto.live_refresh == {tokens.refresh_token}
+    assert tokens.account == ACCOUNT
+
+
+async def test_a_renewal_the_grant_holds_no_cloud_resource_for_names_the_sign_in() -> None:
+    logto = FakeLogto()
+    credential = a_credential(refresh_token="rt-1")
+    a_grant_holding(logto, credential, [TUNNEL_RESOURCE])
+    async with httpx2.AsyncClient(transport=logto.transport) as http:
+        config = await discover(http, BRIDGE)
+        oidc = await provider(http, config.issuer)
+        with pytest.raises(SignedOut) as refused:
+            await refresh(http, oidc, config, credential)
+    assert isinstance(refused.value, Unauthorised)
+    assert str(refused.value) == CLOUD_SIGNED_OUT
+
+
 async def test_a_proxy_answering_html_to_the_token_request_is_unavailable(
     tmp_path: Path,
 ) -> None:
@@ -889,6 +965,16 @@ async def test_a_discovery_answer_that_is_no_document_is_unavailable() -> None:
         with pytest.raises(Unavailable) as named:
             await discover(http, BRIDGE)
         assert str(named.value) == "the bridge at https://bridge.test answered 503 (maintenance)"
+
+
+async def test_a_discovery_document_naming_an_unsafe_cloud_address_is_refused() -> None:
+    for field in ("cloud_origin", "cloud_resource"):
+        logto = FakeLogto()
+        logto.overrides[WELL_KNOWN] = {**logto.configuration(), field: "http://cloud.test"}
+        async with httpx2.AsyncClient(transport=logto.transport) as http:
+            with pytest.raises(Invalid) as refused:
+                await discover(http, BRIDGE)
+        assert "http://cloud.test" in str(refused.value)
 
 
 async def test_an_id_token_that_is_no_token_or_names_no_account_is_refused(

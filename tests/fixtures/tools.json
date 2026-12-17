@@ -865,6 +865,395 @@
   {
     "annotations": {
       "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false
+    },
+    "description": "Download a product system's model package from a cloud organisation and store it as a new one, recording the organisation and the state it left at. Refused where this engine's ruling keeps the cloud out, and naming every database the copy needs that this engine does not serve: install_database installs an open one.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "organisation": {
+          "type": "string"
+        },
+        "product_system_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "organisation",
+        "product_system_id"
+      ],
+      "type": "object"
+    },
+    "name": "bring_from_cloud",
+    "output_schema": {
+      "properties": {
+        "consequences": {
+          "description": "What a write left for its author to do: rebase the scenarios it staled, rebase the links\nit left behind, and finish what the issues name; `validate_product_system` carries their\nremedies.",
+          "properties": {
+            "issues": {
+              "items": {
+                "description": "What a validation case found wrong, and the processes it names.",
+                "properties": {
+                  "case": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "process_codes": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "case",
+                  "code",
+                  "message",
+                  "process_codes"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "links_behind": {
+              "items": {
+                "description": "A stored system whose link to the written one no longer buys what the system offers.",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "product_system_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "product_system_id",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "scenarios_staled": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "entry": {
+          "properties": {
+            "actor": {
+              "description": "Who performed a write: an agent, a person, or a service.",
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "kind": {
+                  "enum": [
+                    "agent",
+                    "person",
+                    "service"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "on_behalf_of": {
+                  "anyOf": [
+                    {
+                      "description": "The signed-in person a record belongs to.",
+                      "properties": {
+                        "id": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "name": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            "base_hash": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "changes": {
+              "items": {
+                "properties": {
+                  "after": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "before": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "entity": {
+                    "enum": [
+                      "product_system",
+                      "process",
+                      "exchange",
+                      "parameter",
+                      "case",
+                      "scenario"
+                    ],
+                    "type": "string"
+                  },
+                  "field": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "enum": [
+                      "add",
+                      "update",
+                      "delete"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "op",
+                  "entity",
+                  "id"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "message": {
+              "type": "string"
+            },
+            "result_hash": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "integer"
+            },
+            "source": {
+              "enum": [
+                "mcp",
+                "openlca",
+                "import",
+                "handover",
+                "tables",
+                "copy"
+              ],
+              "type": "string"
+            },
+            "timestamp": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "seq",
+            "timestamp",
+            "actor",
+            "source",
+            "base_hash",
+            "result_hash",
+            "changes",
+            "message"
+          ],
+          "type": "object"
+        },
+        "hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "open_requests": {
+          "default": 0,
+          "type": "integer"
+        },
+        "value": {
+          "description": "A summary with the link to its page, when the server serves one.",
+          "properties": {
+            "copied_from": {
+              "anyOf": [
+                {
+                  "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "place": {
+                      "enum": [
+                        "engine",
+                        "cloud"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "place",
+                    "source",
+                    "id",
+                    "hash"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "database": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "hash": {
+              "type": "string"
+            },
+            "id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "protected": {
+              "default": false,
+              "type": "boolean"
+            },
+            "view_url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "description",
+            "database",
+            "hash"
+          ],
+          "type": "object"
+        },
+        "view_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "value",
+        "entry"
+      ],
+      "type": "object"
+    },
+    "title": "Bring From Cloud"
+  },
+  {
+    "annotations": {
+      "destructive_hint": false,
       "idempotent_hint": true,
       "open_world_hint": false,
       "read_only_hint": true
@@ -7203,7 +7592,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -7767,7 +8157,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -8348,7 +8739,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -8387,6 +8779,43 @@
         "value": {
           "description": "A summary with the link to its page, when the server serves one.",
           "properties": {
+            "copied_from": {
+              "anyOf": [
+                {
+                  "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "place": {
+                      "enum": [
+                        "engine",
+                        "cloud"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "place",
+                    "source",
+                    "id",
+                    "hash"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
             "database": {
               "type": "string"
             },
@@ -12844,7 +13273,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -13318,7 +13748,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -13628,7 +14059,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -13724,6 +14156,43 @@
         "value": {
           "description": "A summary with the link to its page, when the server serves one.",
           "properties": {
+            "copied_from": {
+              "anyOf": [
+                {
+                  "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "place": {
+                      "enum": [
+                        "engine",
+                        "cloud"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "place",
+                    "source",
+                    "id",
+                    "hash"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
             "database": {
               "type": "string"
             },
@@ -16768,7 +17237,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -18190,7 +18660,7 @@
     "output_schema": {
       "oneOf": [
         {
-          "description": "One product system as a compact overview: its metadata, reference process, protection and\nstored hash, the open requests on it, a page of its process summaries with their exchange\ncounts, a page of its parameters with each one's value, formula, unit, description and\nuncertainty, its cases and scenarios, and the cursor of the page that follows.",
+          "description": "One product system as a compact overview: its metadata, reference process, protection, the\ncopy origin it records and its stored hash, the open requests on it, a page of its process\nsummaries with their exchange counts, a page of its parameters with each one's value, formula,\nunit, description and uncertainty, its cases and scenarios, and the cursor of the page that\nfollows.",
           "properties": {
             "cases": {
               "items": {
@@ -18222,6 +18692,48 @@
               },
               "title": "Cases",
               "type": "array"
+            },
+            "copied_from": {
+              "anyOf": [
+                {
+                  "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                  "properties": {
+                    "hash": {
+                      "title": "Hash",
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "title": "Id",
+                      "type": "string"
+                    },
+                    "place": {
+                      "enum": [
+                        "engine",
+                        "cloud"
+                      ],
+                      "title": "Place",
+                      "type": "string"
+                    },
+                    "source": {
+                      "title": "Source",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "place",
+                    "source",
+                    "id",
+                    "hash"
+                  ],
+                  "title": "CopiedFrom",
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             "database": {
               "description": "A background database a product system pins, as the inventory backend reports it.\n`fingerprint` names the build: the SHA-256 of its compiled arrays, which an installed\ndatabase always carries and a product system carries once it is stamped with one. `revision`\nis EcoSemantic's revision of the publisher's release, and none for a release installed as its\npublisher built it.",
@@ -19243,6 +19755,48 @@
                   "title": "Cases",
                   "type": "array"
                 },
+                "copied_from": {
+                  "anyOf": [
+                    {
+                      "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                      "properties": {
+                        "hash": {
+                          "title": "Hash",
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "title": "Id",
+                          "type": "string"
+                        },
+                        "place": {
+                          "enum": [
+                            "engine",
+                            "cloud"
+                          ],
+                          "title": "Place",
+                          "type": "string"
+                        },
+                        "source": {
+                          "title": "Source",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "place",
+                        "source",
+                        "id",
+                        "hash"
+                      ],
+                      "title": "CopiedFrom",
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
                 "database": {
                   "description": "A background database a product system pins, as the inventory backend reports it.\n`fingerprint` names the build: the SHA-256 of its compiled arrays, which an installed\ndatabase always carries and a product system carries once it is stamped with one. `revision`\nis EcoSemantic's revision of the publisher's release, and none for a release installed as its\npublisher built it.",
                   "properties": {
@@ -20200,7 +20754,8 @@
                   "openlca",
                   "import",
                   "handover",
-                  "tables"
+                  "tables",
+                  "copy"
                 ],
                 "type": "string"
               },
@@ -25162,7 +25717,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -25201,6 +25757,43 @@
         "value": {
           "description": "A summary with the link to its page, when the server serves one.",
           "properties": {
+            "copied_from": {
+              "anyOf": [
+                {
+                  "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "place": {
+                      "enum": [
+                        "engine",
+                        "cloud"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "place",
+                    "source",
+                    "id",
+                    "hash"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
             "database": {
               "type": "string"
             },
@@ -25509,7 +26102,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -26178,6 +26772,131 @@
       "open_world_hint": false,
       "read_only_hint": true
     },
+    "description": "The product systems one of the person's cloud organisations holds, each with the hash it stands at and the place it was copied from. bring_from_cloud stores one here; send_to_cloud sends one there.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "organisation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "organisation"
+      ],
+      "type": "object"
+    },
+    "name": "list_cloud_product_systems",
+    "output_schema": {
+      "properties": {
+        "hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "value": {
+          "items": {
+            "properties": {
+              "copied_from": {
+                "anyOf": [
+                  {
+                    "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                    "properties": {
+                      "hash": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "place": {
+                        "enum": [
+                          "engine",
+                          "cloud"
+                        ],
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "place",
+                      "source",
+                      "id",
+                      "hash"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "database": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "hash": {
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "protected": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "database",
+              "hash"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "view_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "title": "List Cloud Product Systems"
+  },
+  {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true
+    },
     "description": "The background databases this server serves: name, scheme, version, system model, and the elementary_flows database that flow refs carry.",
     "input_schema": {
       "additionalProperties": false,
@@ -26671,6 +27390,43 @@
           "items": {
             "description": "A summary with the link to its page, when the server serves one.",
             "properties": {
+              "copied_from": {
+                "anyOf": [
+                  {
+                    "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                    "properties": {
+                      "hash": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "place": {
+                        "enum": [
+                          "engine",
+                          "cloud"
+                        ],
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "place",
+                      "source",
+                      "id",
+                      "hash"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
               "database": {
                 "type": "string"
               },
@@ -29045,7 +29801,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -29084,6 +29841,43 @@
         "value": {
           "description": "A summary with the link to its page, when the server serves one.",
           "properties": {
+            "copied_from": {
+              "anyOf": [
+                {
+                  "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "place": {
+                      "enum": [
+                        "engine",
+                        "cloud"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "place",
+                    "source",
+                    "id",
+                    "hash"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
             "database": {
               "type": "string"
             },
@@ -29403,7 +30197,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -30590,7 +31385,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -32542,6 +33338,101 @@
       "open_world_hint": false,
       "read_only_hint": false
     },
+    "description": "Write a product system as a model package and hold it as a pending copy, answering the engine's page where the person confirms it: nothing reaches the cloud until they do, and an agent cannot confirm it. Refused where this engine's ruling closes sending, where the cloud names no such organisation for the person, and naming every database the organisation does not serve.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "organisation": {
+          "type": "string"
+        },
+        "product_system_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_system_id",
+        "organisation"
+      ],
+      "type": "object"
+    },
+    "name": "send_to_cloud",
+    "output_schema": {
+      "properties": {
+        "hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "value": {
+          "description": "A copy waiting for the person's word on the engine's own page: the product system, its name,\nthe organisation it goes to and the state the package carries.",
+          "properties": {
+            "created": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "hash": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "organisation": {
+              "type": "string"
+            },
+            "organisation_name": {
+              "type": "string"
+            },
+            "product_system_id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "system_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "product_system_id",
+            "system_name",
+            "organisation",
+            "organisation_name",
+            "hash",
+            "created"
+          ],
+          "type": "object"
+        },
+        "view_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "title": "Send To Cloud"
+  },
+  {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false
+    },
     "description": "Write the parameter space in one call: a parameter replaces the one of its name in the fields it gives and keeps what it omits, so {\"name\": \"elec\", \"value\": 0.353} changes the value alone, a new value carries the existing distribution onto it, \"\" clears a text and null clears a distribution; a new parameter states one of value or formula, and both together are refused. Cases are replaced whole by name, each a set of values over literal parameters; and names to delete go in delete_parameters and delete_cases. A literal parameter takes an uncertainty of the kinds an exchange takes, centred on its value within a relative 1e-9; a formula parameter takes none, its spread following from what it reads. Refused: a distribution on an exchange whose formula reads an uncertain parameter, a distribution on a parameter an uncertain exchange reads, and a case value the parameter's distribution cannot follow. A parameter a formula or a case uses cannot be deleted, nor can a case another system's link names. Exchange formulas are re-evaluated after the write.",
     "input_schema": {
       "additionalProperties": false,
@@ -32951,7 +33842,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -34722,7 +35614,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -35325,7 +36218,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -35949,7 +36843,8 @@
                 "openlca",
                 "import",
                 "handover",
-                "tables"
+                "tables",
+                "copy"
               ],
               "type": "string"
             },
@@ -35988,6 +36883,43 @@
         "value": {
           "description": "A summary with the link to its page, when the server serves one.",
           "properties": {
+            "copied_from": {
+              "anyOf": [
+                {
+                  "description": "Where a copy of a product system came from: the place it was copied from, the engine's id\nor the organisation's handle that place names it by, the id the system had there and the\ncontent hash it stood at.",
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "place": {
+                      "enum": [
+                        "engine",
+                        "cloud"
+                      ],
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "place",
+                    "source",
+                    "id",
+                    "hash"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
             "database": {
               "type": "string"
             },

@@ -254,6 +254,13 @@ def test_the_kept_message_waits_for_the_uninstall_to_finish() -> None:
     assert "usDone" in steps[:kept], steps
     assert "usPostUninstall" not in steps, steps
     assert "not UninstallSilent" in steps, steps
+    message = (
+        "Your two folders and your bridge sign-in are kept. Remove this engine from your account "
+        "page at https://cloud.ecosemantic.com/account if you no longer use it."
+    )
+    assert message in steps, steps
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"> {message}" in readme.splitlines(), readme
 
 
 def test_signing_is_on_only_with_a_sign_command() -> None:

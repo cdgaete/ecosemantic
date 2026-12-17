@@ -15,6 +15,7 @@ from starlette.testclient import TestClient
 from ecosemantic.conformance.systems import frame_system
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.entities import ProductSystem
+from ecosemantic.ports import types as port_types
 from ecosemantic.view import handling
 from ecosemantic.view.app import build_view
 
@@ -99,7 +100,7 @@ def test_a_failed_export_leaves_no_temp_directory(
     def _boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("ecosemantic.mcp.systems.export_model_package", _boom)
+    monkeypatch.setattr("ecosemantic.package.model_package.export_model_package", _boom)
     app = build_view(context, full_server, static=Path("/nonexistent-static"))
     with TestClient(app, raise_server_exceptions=False) as c:
         response = c.get(f"/api/product-systems/{fixture_system_stored.id}/package.zip")
@@ -189,6 +190,7 @@ def test_the_limits_are_100_mb_uploaded_1_gb_unpacked_and_100000_entries() -> No
         1_000_000_000,
         100_000,
     )
+    assert handling.UPLOAD_BYTES is port_types.UPLOAD_BYTES
 
 
 async def test_a_return_after_a_later_write_is_refused_until_a_state_is_stated(

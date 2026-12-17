@@ -326,8 +326,8 @@ def listener_for(
     """Bind, mint the token, announce, and build the server, counting on the meter provider
     handed, and the view on that URL, with the handover routes and, over HTTP, the MCP endpoint
     mounted beside the view's routes. A bridge names the announced address, reports its tunnel at
-    the page's health and verifies the proof a bridged request carries, and its own address is the
-    account page the page links to; a stop callback mounts the route that ends the server. The
+    the page's health and verifies the proof a bridged request carries, and the account page's
+    address is the one the page links to; a stop callback mounts the route that ends the server. The
     door opens the server's instructions and names the release to update to."""
     sock = bind_or_yield(settings, systems_dir)
     token = token_for(systems_dir, settings.token)
@@ -464,18 +464,21 @@ async def run(
 
     if bridge is not None:
         start = bridge
+        account = start.bridge_url.rstrip("/") + "/account"
 
         def bridge_report() -> BridgeHealth:
             return BridgeHealth(
                 state=relay.state(),
                 handle=relay.handle(),
                 page=start.page_url,
+                account=account,
                 connector=start.config.connector_url,
                 update=relay.update(),
             )
 
         door = Door(opening=engine_opening, update=named_release, place=engine_place)
     else:
+        account = None
         door = ENGINE_DOOR
     listener = listener_for(
         context,
@@ -487,7 +490,7 @@ async def run(
         bridged=None if bridge is None else bridge.check,
         bridge=bridge_report,
         on_stop=on_stop if settings.transport == "http" else None,
-        account=None if bridge is None else bridge.bridge_url,
+        account=account,
         door=door,
     )
     print(f"view: {listener.url}", file=sys.stderr, flush=True)

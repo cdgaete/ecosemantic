@@ -133,13 +133,15 @@ def program_data() -> Path:
 
 
 def company_path(
-    platform: str = sys.platform, windows_folder: Callable[[], Path] = program_data
+    platform: str | None = None, windows_folder: Callable[[], Path] = program_data
 ) -> Path:
-    """The file a company's administrator places, wherever this operating system keeps it: on
-    Windows under the folder its shell names for machine-wide program data."""
-    if platform == "win32":
+    """The file a company's administrator places, wherever the operating system it is asked on
+    keeps it, read when called: on Windows under the folder its shell names for machine-wide
+    program data."""
+    system = sys.platform if platform is None else platform
+    if system == "win32":
         return windows_folder() / WINDOWS_FOLDER / FILE
-    if platform == "darwin":
+    if system == "darwin":
         return Path(MACOS_FOLDER) / FILE
     return Path(LINUX_FOLDER) / FILE
 

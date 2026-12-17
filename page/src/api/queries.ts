@@ -52,6 +52,7 @@ export const keys = {
   deletedReports: ['reports', 'deleted'] as const,
   report: (id: string) => ['report', id] as const,
   reportVersion: (id: string, seq: number) => ['report-version', id, seq] as const,
+  copy: (pending: string) => ['copy', pending] as const,
 }
 
 export const forever = { staleTime: Infinity, gcTime: 30 * 60 * 1000 }
@@ -176,6 +177,25 @@ export const useDeletedReports = () => useQuery({ queryKey: keys.deletedReports,
 export const useReport = (id: string) => useQuery({ queryKey: keys.report(id), queryFn: () => api.report(id), ...forever })
 export const useReportVersion = (id: string, seq: number) =>
   useQuery({ queryKey: keys.reportVersion(id, seq), queryFn: () => api.report(id, seq), ...forever })
+export const usePendingCopy = (pending: string) => useQuery({ queryKey: keys.copy(pending), queryFn: () => api.pendingCopy(pending) })
+
+/** The confirmation that sends a pending copy's package, re-reading the systems and the home table
+ * the log entry it appends changes. */
+export function useConfirmCopy(pending: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.confirmCopy(pending),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.systems })
+      void client.invalidateQueries({ queryKey: keys.home })
+    },
+  })
+}
+
+/** The cancel that forgets a pending copy, posting nothing to the cloud. */
+export function useCancelCopy(pending: string) {
+  return useMutation({ mutationFn: () => api.cancelCopy(pending) })
+}
 
 export function useCreateReport() {
   const client = useQueryClient()

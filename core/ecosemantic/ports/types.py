@@ -22,6 +22,7 @@ from ecosemantic.errors import Conflict, ErrorEnvelope, Invalid, NotSupported
 from ecosemantic.model.entities import (
     Actor,
     ActorKind,
+    CopiedFrom,
     ExchangeType,
     Method,
     Person,
@@ -39,7 +40,7 @@ from ecosemantic.model.refs import (
 from ecosemantic.model.summary import Summary, SummaryItem
 
 T = TypeVar("T")
-Source = Literal["mcp", "openlca", "import", "handover", "tables"]
+Source = Literal["mcp", "openlca", "import", "handover", "tables", "copy"]
 Entity = Literal["product_system", "process", "exchange", "parameter", "case", "scenario"]
 RequestKind = Literal["approve", "return", "edit"]
 Resolution = Literal["accepted", "overridden"]
@@ -75,6 +76,7 @@ OpenStatus = Literal["queued", "running"]
 STALE_SECONDS = 60.0
 BEAT_SECONDS = STALE_SECONDS / 4
 SESSION_GAP = timedelta(minutes=30)
+UPLOAD_BYTES = 100_000_000
 
 UNIT_PROCESS = "unit process"
 SourceName = Literal["openlca", "uslci", "bafu", "ecoinvent"]
@@ -1234,6 +1236,9 @@ class Summarised(Protocol):
     @property
     def protected(self) -> bool: ...
 
+    @property
+    def copied_from(self) -> CopiedFrom | None: ...
+
 
 class ProductSystemSummary(BaseModel):
     id: uuid.UUID
@@ -1242,6 +1247,7 @@ class ProductSystemSummary(BaseModel):
     database: str
     hash: str
     protected: bool = False
+    copied_from: CopiedFrom | None = None
 
     @classmethod
     def of(cls, system: Summarised, stored_hash: str | None = None) -> ProductSystemSummary:
@@ -1254,6 +1260,7 @@ class ProductSystemSummary(BaseModel):
             database=system.database.name,
             hash=stored_hash if stored_hash is not None else (system.hash or ""),
             protected=system.protected,
+            copied_from=system.copied_from,
         )
 
 

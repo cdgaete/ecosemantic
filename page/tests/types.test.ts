@@ -14,6 +14,7 @@ import type {
   ClassificationScheme,
   Compartment,
   ContributionResult,
+  CopiedFrom,
   Cut,
   Database,
   DatabaseSummary,
@@ -215,6 +216,7 @@ const PRODUCT_SYSTEM_KEYS = {
   scenarios: true,
   reference_process: true,
   protected: true,
+  copied_from: true,
   hash: true,
 } satisfies Record<keyof ProductSystem, true>
 
@@ -267,8 +269,11 @@ const SYSTEM_CARD_KEYS = {
   database: true,
   hash: true,
   protected: true,
+  copied_from: true,
   view_url: true,
 } satisfies Record<keyof SystemCard, true>
+
+const COPIED_FROM_KEYS = { place: true, source: true, id: true, hash: true } satisfies Record<keyof CopiedFrom, true>
 
 const ANSWER_KEYS = { value: true, hint: true, view_url: true } satisfies Record<keyof Answer<unknown>, true>
 const REPORT_ANSWER_KEYS = { value: true, hint: true, view_url: true, history_url: true, pdf_url: true } satisfies Record<keyof ReportAnswer, true>
@@ -999,6 +1004,18 @@ describe('recorded response keys match the types field for field', () => {
       expectKeys(scenario, SCENARIO_KEYS)
       scenario.overrides.forEach(expectOverrideKeys)
     })
+  })
+
+  it('the place a copy came from', () => {
+    const engineCopy = {
+      place: 'engine',
+      source: 'the engine that sent it',
+      id: 'b7f31920-33c5-4e54-bfa5-c05a2479dc66',
+      hash: 'ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9',
+    } satisfies CopiedFrom
+    expectKeys(engineCopy, COPIED_FROM_KEYS)
+    expect(typedSystem.value.copied_from).toBeNull()
+    expect(typedSystems.value.every((card) => card.copied_from === null)).toBe(true)
   })
 
   it('the log and its change entries', () => {

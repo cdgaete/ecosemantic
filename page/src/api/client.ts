@@ -7,6 +7,7 @@ import type {
   Call,
   ClassificationNode,
   ClassificationScheme,
+  CloudCopy,
   Compartment,
   ContributionArguments,
   ContributionResult,
@@ -31,6 +32,7 @@ import type {
   LogEntry,
   NamedGroup,
   ParameterSpace,
+  PendingCopy,
   Arrangement,
   MethodFamily,
   MethodListing,
@@ -163,6 +165,7 @@ function query(params: Record<string, string | number | string[] | undefined>): 
 const systems = '/api/product-systems'
 const databases = '/api/databases'
 const reports = '/api/reports'
+const pendingCopies = '/api/pending-copies'
 
 export interface NamedWrite {
   actor: string | null
@@ -332,6 +335,9 @@ export const api = {
   requests: (id: string) => call<Answer<Request[]>>(`${systems}/${id}/requests`),
   postRequest: (id: string, draft: RequestDraft) => call<Request>(`${systems}/${id}/requests`, { method: 'POST', body: JSON.stringify(draft) }),
   packageUrl: (id: string) => withToken(`${systems}/${id}/package.zip`),
+  pendingCopy: (pending: string) => call<PendingCopy>(`${pendingCopies}/${pending}`),
+  confirmCopy: (pending: string) => call<CloudCopy>(`${pendingCopies}/${pending}/confirm`, { method: 'POST' }),
+  cancelCopy: (pending: string) => call<PendingCopy>(`${pendingCopies}/${pending}/cancel`, { method: 'POST' }),
   tablesUrl: (id: string) => withToken(`${systems}/${id}/tables.zip`),
   eventsUrl: (id: string) => withToken(`${systems}/${id}/events`),
   returnPackage: (id: string, file: File, actor: string | null, atEntry: string) =>

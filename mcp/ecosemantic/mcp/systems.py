@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import uuid
 from pathlib import Path
 from typing import Annotated, Literal
@@ -16,7 +15,7 @@ from ecosemantic.compute.edits import (
     new_product_system,
     patch_product_system,
 )
-from ecosemantic.compute.links import held_pins, pinned_documents, pinning
+from ecosemantic.compute.links import held_pins, pinning
 from ecosemantic.compute.parameters import uncertain_reads
 from ecosemantic.errors import Invalid, NotFound, build_label
 from ecosemantic.mcp.calculation import variant_of
@@ -47,7 +46,7 @@ from ecosemantic.mcp.system_replies import (
 from ecosemantic.mcp.treatments import treatments_in
 from ecosemantic.model.entities import ProductSystem
 from ecosemantic.model.validation import ValidationReport, validate
-from ecosemantic.package.model_package import export_model_package, import_model_package, stated_at
+from ecosemantic.package.model_package import export_stored_model, import_model_package
 from ecosemantic.ports.types import (
     Limit,
     LogEntry,
@@ -220,19 +219,9 @@ async def export_model(
 ) -> tuple[ProductSystem, LogEntry]:
     """Write a product system and the documents it pins as an openLCA package at the destination,
     at the state its log states; the system as read and the entry the export records."""
-    system = await context.storage.get_product_system(product_system_id)
-    linked = await pinned_documents(system, context.storage.get_version)
-    at = stated_at(system, await context.storage.log(system.id))
-    entry = await asyncio.to_thread(
-        export_model_package,
-        system,
-        destination,
-        context.acting(),
-        context.resolver,
-        linked=linked,
-        at=at,
+    return await export_stored_model(
+        context.storage, product_system_id, destination, context.acting(), context.resolver
     )
-    return system, entry
 
 
 async def export_product_system(

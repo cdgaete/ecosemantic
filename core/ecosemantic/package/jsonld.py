@@ -821,6 +821,7 @@ class _Reader:
                     else None
                 ),
                 protected=record.protected,
+                copied_from=record.copied_from,
             )
         except ValidationError as error:
             raise invalid(error) from error

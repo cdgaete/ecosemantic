@@ -56,6 +56,8 @@ def configuration(tunnel_url: str) -> BridgeConfiguration:
         device_client_id="the-engine-device",
         tunnel_resource=f"{ISSUER}/tunnel",
         tunnel_scope="tunnel",
+        cloud_origin="https://cloud.test",
+        cloud_resource="https://cloud.test/mcp",
         tunnel_url=tunnel_url,
         connector_url=f"{ISSUER}/mcp",
         registration_url=f"{ISSUER}/register",

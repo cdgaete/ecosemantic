@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter, ValidationEr
 
 from ecosemantic.errors import NotFound, UnreadableLayout, unreadable, unreadable_message
 from ecosemantic.files import write_whole
-from ecosemantic.model.entities import Scenario
+from ecosemantic.model.entities import CopiedFrom, Scenario
 from ecosemantic.model.refs import Database
 from ecosemantic.ports.records import VERSION_HINT, Identities
 from ecosemantic.ports.types import Layout
@@ -35,6 +35,7 @@ class ProjectRecord(BaseModel):
     database: Database
     hash: str
     protected: bool = False
+    copied_from: CopiedFrom | None = None
     format: int = 1
     processes: list[ActivityRecord]
 

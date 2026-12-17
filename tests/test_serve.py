@@ -560,7 +560,7 @@ async def test_http_transport_serves_the_tools_and_the_page(
         assert listener.token is None
         async with Client(f"{listener.url}/mcp") as client:
             names = [t.name for t in await client.list_tools()]
-        assert names == ROSTER and len(names) == 68
+        assert names == ROSTER and len(names) == 71
         page = await asyncio.to_thread(
             lambda: urllib.request.urlopen(f"{listener.url}/systems/x", timeout=5).read()
         )
@@ -1008,7 +1008,7 @@ async def test_a_relay_that_returns_at_once_leaves_the_listener_answering_locall
     assert status == 200
     assert isinstance(json.loads(body)["value"], list)
     served = json.loads(details)
-    assert served["person"] is None and served["account"] == "https://bridge.test"
+    assert served["person"] is None and served["account"] == "https://bridge.test/account"
     assert "bridge: signed out; run `ecosemantic bridge sign-in`" in capsys.readouterr().err
 
 
@@ -1181,9 +1181,21 @@ async def test_stop_with_the_directory_s_nonce_ends_an_http_server(
                     # the welcome's handle, while the page stays the one this start announced
                     "handle": "ana",
                     "page": f"https://{HANDLE}.bridge.test",
+                    "account": "https://bridge.test/account",
                     "connector": start.config.connector_url,
                     "update": None,
                 }
+                _, details = await asyncio.to_thread(
+                    asking, f"http://127.0.0.1:{port}/api/server?token={listeners[0].token}"
+                )
+                assert json.loads(details)["account"] == "https://bridge.test/account"
+                without_account = {
+                    **health,
+                    "bridge": {
+                        key: value for key, value in health["bridge"].items() if key != "account"
+                    },
+                }
+                assert Health.model_validate(without_account).bridge.account is None
                 assert await asyncio.to_thread(ask_to_stop, "127.0.0.1", port, systems_dir)
                 await asyncio.wait_for(running, 20)
                 assert not (systems_dir / STOP_NONCE_FILE).exists()
@@ -1241,6 +1253,7 @@ def test_health_names_the_workspace_and_needs_no_token(context: ServerContext) -
                 "state": "off",
                 "handle": None,
                 "page": None,
+                "account": None,
                 "connector": None,
                 "update": None,
             },
@@ -1499,8 +1512,15 @@ async def test_health_names_the_release_a_welcome_carries_when_it_is_newer(
         "state": "connected",
         "handle": HANDLE,
         "page": f"https://{HANDLE}.bridge.test",
+        "account": "https://bridge.test/account",
         "connector": start.config.connector_url,
         "update": "9.9.9",
     }
+    assert Health.model_validate(health).bridge.account == "https://bridge.test/account"
+    without_account = {
+        **health,
+        "bridge": {key: value for key, value in health["bridge"].items() if key != "account"},
+    }
+    assert Health.model_validate(without_account).bridge.account is None
     instructions = payload(answered.body)["result"]["instructions"]
     assert "older than the 9.9.9 EcoSemantic Cloud runs" in instructions

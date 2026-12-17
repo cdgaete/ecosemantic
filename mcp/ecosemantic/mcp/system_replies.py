@@ -11,7 +11,15 @@ from pydantic import BaseModel, JsonValue
 from ecosemantic.compute.parameters import uncertain_reads
 from ecosemantic.mcp.envelopes import CompactKind
 from ecosemantic.mcp.graph_replies import bounded, cursor_after
-from ecosemantic.model.entities import Case, Exchange, Parameter, Process, ProductSystem, Scenario
+from ecosemantic.model.entities import (
+    Case,
+    CopiedFrom,
+    Exchange,
+    Parameter,
+    Process,
+    ProductSystem,
+    Scenario,
+)
 from ecosemantic.model.refs import Database
 from ecosemantic.model.stages import stage_of
 from ecosemantic.ports.types import page_start
@@ -47,10 +55,11 @@ class ProcessOverview(BaseModel):
 
 
 class CompactSystem(BaseModel):
-    """One product system as a compact overview: its metadata, reference process, protection and
-    stored hash, the open requests on it, a page of its process summaries with their exchange
-    counts, a page of its parameters with each one's value, formula, unit, description and
-    uncertainty, its cases and scenarios, and the cursor of the page that follows."""
+    """One product system as a compact overview: its metadata, reference process, protection, the
+    copy origin it records and its stored hash, the open requests on it, a page of its process
+    summaries with their exchange counts, a page of its parameters with each one's value, formula,
+    unit, description and uncertainty, its cases and scenarios, and the cursor of the page that
+    follows."""
 
     kind: CompactKind = "compact"
     id: uuid.UUID
@@ -60,6 +69,7 @@ class CompactSystem(BaseModel):
     database: Database
     reference_process: str | None
     protected: bool
+    copied_from: CopiedFrom | None = None
     hash: str | None
     variant: str | None
     open_requests: int
@@ -144,6 +154,7 @@ def compact_system(
         database=system.database,
         reference_process=system.reference_process,
         protected=system.protected,
+        copied_from=system.copied_from,
         hash=system.hash,
         variant=variant,
         open_requests=open_requests,

@@ -155,6 +155,18 @@ def test_the_state_carries_the_accounts_screen_the_health_names(tmp_path: Path) 
     assert engine.poll().accounts is None
 
 
+def test_the_state_carries_the_account_page_the_health_names(tmp_path: Path) -> None:
+    engine, launcher, health, time = running_engine(tmp_path)
+    models = tmp_path / "models"
+    engine.start()
+    health.document = health_of(
+        models, BridgeHealth(state="off", account="https://bridge.test/account")
+    )
+    assert engine.poll().account == "https://bridge.test/account"
+    health.document = health_of(models, BridgeHealth(state="off"))
+    assert engine.poll().account is None
+
+
 def test_the_state_carries_the_release_the_health_names(tmp_path: Path) -> None:
     engine, launcher, health, time = running_engine(tmp_path)
     models = tmp_path / "models"
@@ -214,6 +226,7 @@ def test_the_state_follows_health(tmp_path: Path) -> None:
             state="connected",
             handle="ana",
             page="https://ana.bridge.example",
+            account="https://bridge.example/account",
             update="0.5.0",
             connector="https://bridge.example/mcp",
         ),
@@ -224,6 +237,7 @@ def test_the_state_follows_health(tmp_path: Path) -> None:
         bridge_on=True,
         handle="ana",
         page="https://ana.bridge.example",
+        account="https://bridge.example/account",
         connector="https://bridge.example/mcp",
         accounts=SCREEN,
         update="0.5.0",

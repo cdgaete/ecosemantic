@@ -37,12 +37,14 @@ SIGNED_OUT_STATES: tuple[BridgeState, ...] = ("signed-out", "stopped")
 
 
 class BridgeHealth(BaseModel):
-    """The tunnel's state, the addresses its owner needs when it has them, and the release newer
-    than this engine's that the bridge names in its welcome."""
+    """The tunnel's state, the addresses its owner needs when it has them, the account page the
+    engine links to, and the release newer than this engine's that the bridge names in its
+    welcome."""
 
     state: BridgeState
     handle: str | None = None
     page: str | None = None
+    account: str | None = None
     connector: str | None = None
     update: str | None = None
 

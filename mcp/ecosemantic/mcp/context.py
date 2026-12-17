@@ -1,6 +1,7 @@
 """What one server process holds: the ports, the resolver, who is writing, the person a copy of
 it names, the locks, the event bus every write publishes to, the directories a run's worker is
-started over, the accounts the environment carries, and the client that introduced itself.
+started over, the accounts the environment carries, the cloud a copy travels over, and the client
+that introduced itself.
 
 What a server is given in place of one context is a `Callers`, and `ServerContext` is the one
 that answers itself."""
@@ -13,7 +14,7 @@ from collections.abc import Callable, Coroutine, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 from urllib.parse import urlencode
 
 from ecosemantic.errors import Invalid
@@ -31,6 +32,9 @@ from ecosemantic.ports.run import RunLauncher, RunPort
 from ecosemantic.ports.search import SearchPort
 from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import Account, CredentialKind
+
+if TYPE_CHECKING:
+    from ecosemantic.mcp.copies import CloudCopies
 
 AGENT = Actor(kind="agent", id="mcp")
 
@@ -106,6 +110,7 @@ class ServerContext:
     view_url: str | None = None
     agent: str | None = None
     person: Person | None = None
+    copies: CloudCopies | None = None
 
     def lock(self, record_id: uuid.UUID) -> asyncio.Lock:
         """The lock a write on one product system or one report holds from its read to its

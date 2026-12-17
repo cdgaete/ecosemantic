@@ -48,4 +48,4 @@ async def test_view_link_without_a_view_is_not_supported(context: ServerContext)
 def test_view_link_is_in_the_roster() -> None:
     assert "view_link" in ROSTER
     assert ROSTER[-1] == "view_link"
-    assert len(ROSTER) == 68
+    assert len(ROSTER) == 71

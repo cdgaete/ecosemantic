@@ -26,6 +26,7 @@ from ecosemantic.model.summary import SummaryItem
 
 NAME_RE = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 CODE_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+HASH_RE = re.compile(r"[0-9a-f]{64}")
 METADATA_KEYS = ("life_cycle_stage", "hierarchy_level", "supply_chain_tier")
 
 
@@ -499,6 +500,26 @@ class Actor(BaseModel):
         return self
 
 
+class CopiedFrom(BaseModel):
+    """Where a copy of a product system came from: the place it was copied from, the engine's id
+    or the organisation's handle that place names it by, the id the system had there and the
+    content hash it stood at."""
+
+    model_config = ConfigDict(frozen=True)
+
+    place: Literal["engine", "cloud"]
+    source: str
+    id: uuid.UUID
+    hash: str
+
+    @field_validator("hash")
+    @classmethod
+    def _is_a_content_hash(cls, value: str) -> str:
+        if not HASH_RE.fullmatch(value):
+            raise ValueError(f"hash must match {HASH_RE.pattern}")
+        return value
+
+
 class ProductSystem(BaseModel):
     """A foreground model on one background database; its functional unit is one unit of the
     reference process's product."""
@@ -514,6 +535,7 @@ class ProductSystem(BaseModel):
     scenarios: list[Scenario] = Field(default_factory=list)
     reference_process: str | None = None
     protected: bool = False
+    copied_from: CopiedFrom | None = None
     hash: str | None = None
 
     @model_validator(mode="after")

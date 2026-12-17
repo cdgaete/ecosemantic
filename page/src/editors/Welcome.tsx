@@ -1,5 +1,6 @@
 import { useDatabases, useHome, useSources } from '@/api/queries'
 import type { LogEntry, SystemCard, SystemRow } from '@/api/types'
+import { copyOrigin } from '@/lib/copies'
 import { formatAgo } from '@/lib/format'
 import { distinguishingId, sharedNames } from '@/lib/names'
 import { paths, useGo } from '@/lib/paths'
@@ -14,6 +15,7 @@ import { SourceList } from './databases/SourceList'
 
 function Name({ card, shared, current }: { card: SystemCard; shared: Set<string>; current: boolean }) {
   const id = distinguishingId(card, shared)
+  const origin = copyOrigin(card.copied_from)
   const narrow = !useMinWidth(NARROW_BELOW)
   return (
     <span className="block min-w-0">
@@ -26,6 +28,11 @@ function Name({ card, shared, current }: { card: SystemCard; shared: Set<string>
       {card.description ? (
         <span className="line-clamp-2 text-xs text-muted-foreground" title={card.description}>
           {card.description}
+        </span>
+      ) : null}
+      {origin ? (
+        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]" title={origin}>
+          {origin}
         </span>
       ) : null}
     </span>

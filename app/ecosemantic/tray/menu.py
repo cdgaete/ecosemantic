@@ -13,6 +13,7 @@ from ecosemantic.tray.home import APP
 
 Action = Literal[
     "open-page",
+    "open-account",
     "copy-connector",
     "accounts",
     "connect",
@@ -107,6 +108,13 @@ def menu_for(state: EngineState, login: StartAtLogin) -> list[MenuItem]:
             "Open my page",
             "open-page",
             enabled=connected and state.page is not None,
+        )
+    )
+    items.append(
+        MenuItem(
+            "Open my account",
+            "open-account",
+            enabled=state.account is not None,
         )
     )
     items.append(

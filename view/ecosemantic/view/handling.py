@@ -31,12 +31,12 @@ from ecosemantic.mcp.callers import resolved
 from ecosemantic.mcp.context import Callers, ServerContext
 from ecosemantic.model.entities import ProductSystem
 from ecosemantic.package.package import unzip_package
+from ecosemantic.ports.types import UPLOAD_BYTES
 from ecosemantic.tables.folder import folder_name
 
 Handler = Callable[[Request], Awaitable[Response]]
 ContextHandler = Callable[[Request, ServerContext], Awaitable[Response]]
 DownloadContent = Literal["impact", "contributions", "inventory", "tables", "openlca"]
-UPLOAD_BYTES = 100_000_000
 UNPACKED_BYTES = 1_000_000_000
 UNPACKED_ENTRIES = 100_000
 

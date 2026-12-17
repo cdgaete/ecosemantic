@@ -3,6 +3,8 @@ import { renderAt } from './render'
 import { App, Screens } from '@/App'
 import { api } from '@/api/client'
 import type { Answer, Run } from '@/api/types'
+import type { CopiedFrom } from '@/api/types'
+import { copyOrigin } from '@/lib/copies'
 import { formatAgo } from '@/lib/format'
 import type { ProductSystem, SystemRead } from '@/api/types'
 import { useUi } from '@/store/ui'
@@ -54,6 +56,30 @@ describe('system editor', () => {
     await waitFor(() => expect(screen.getByText(`General information – ${system.value.name}`)).toBeInTheDocument())
     expect(screen.getByText('Reference')).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByText(rootProcess.name).length).toBeGreaterThan(0))
+  })
+
+  it('shows the place a copy came from on the system page', async () => {
+    const copiedFrom: CopiedFrom = {
+      place: 'engine',
+      source: 'b7f31920-33c5-4e54-bfa5-c05a2479dc66',
+      id: 'b7f31920-33c5-4e54-bfa5-c05a2479dc66',
+      hash: 'ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9',
+    }
+    vi.mocked(api.system).mockResolvedValueOnce({
+      ...(system as SystemRead),
+      value: { ...(system.value as ProductSystem), copied_from: copiedFrom },
+    })
+    renderAt(`/systems/${system.value.id}/general`, <Screens />)
+    await waitFor(() => expect(screen.getAllByText('Copied from').length).toBeGreaterThan(0))
+    const said = copyOrigin(copiedFrom)
+    expect(said).not.toBeNull()
+    if (said !== null) expect(screen.getAllByText(said).length).toBeGreaterThan(0)
+  })
+
+  it('shows no origin for a system that records none', async () => {
+    renderAt(`/systems/${system.value.id}/general`, <Screens />)
+    await waitFor(() => expect(screen.getByText(`General information – ${system.value.name}`)).toBeInTheDocument())
+    expect(screen.queryByText('Copied from')).toBeNull()
   })
 
   it('lists the log on its page', async () => {

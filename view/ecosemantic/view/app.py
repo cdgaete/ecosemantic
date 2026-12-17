@@ -25,6 +25,7 @@ from ecosemantic.view.activity import routes as activity_routes
 from ecosemantic.view.api import GATE_PARAMETER
 from ecosemantic.view.api import routes as api_routes
 from ecosemantic.view.brand import routes as brand_routes
+from ecosemantic.view.copies import routes as copy_routes
 from ecosemantic.view.credentials import routes as credential_routes
 from ecosemantic.view.explorer import routes as explorer_routes
 from ecosemantic.view.handling import answering, error_response
@@ -163,6 +164,7 @@ def build_view(
         *olca_routes(context),
         *install_routes(server, context),
         *credential_routes(context),
+        *copy_routes(context),
         *explorer_routes(context),
         *home_routes(context),
         *tables_routes(server, context),

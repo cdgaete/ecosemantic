@@ -46,6 +46,10 @@ ecosemantic.ports.types.*
 ecosemantic.engine.solver.SolverName
 ecosemantic.engine.solver.DEFAULT_SOLVER
 ecosemantic.engine.solver.SOLVERS
+ecosemantic.package.model_package.export_model_package
+ecosemantic.package.model_package.export_stored_model
+ecosemantic.package.model_package.import_model_package
+ecosemantic.package.model_package.read_model_package
 ecosemantic.package.systems.StoredSystems
 ecosemantic.package.reports.StoredReports
 ecosemantic.package.resolver.InventoryResolver

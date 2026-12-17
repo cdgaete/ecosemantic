@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { Screens } from '@/App'
 import { api } from '@/api/client'
 import type { Answer, ListedDatabase, SystemRow } from '@/api/types'
+import { copyOrigin } from '@/lib/copies'
 import { shortHash } from '@/lib/format'
 import { useUi } from '@/store/ui'
 import databases from './fixtures/databases.json'
@@ -119,5 +120,26 @@ it('shows a short id beside a name two systems share, and marks the one on the c
   expect(within(first).getByText('on the canvas')).toBeInTheDocument()
   expect(within(second).getByRole('link')).not.toHaveAttribute('aria-current')
   expect(within(second).queryByText('on the canvas')).toBeNull()
+  vi.mocked(api.home).mockResolvedValue(answer)
+})
+
+it('shows where a copy came from on its card, and nothing for a system that records none', async () => {
+  const copied: SystemRow = {
+    ...rows[0],
+    system: {
+      ...rows[0].system,
+      copied_from: { place: 'cloud', source: 'kimel-tech', id: 'b7f31920-33c5-4e54-bfa5-c05a2479dc66', hash: rows[0].system.hash },
+    },
+  }
+  vi.mocked(api.home).mockResolvedValue({ ...answer, value: [copied, rows[1]] })
+  vi.mocked(api.databases).mockResolvedValue(installed)
+  renderAt('/', <Screens />)
+  const table = await screen.findByRole('table')
+  await waitFor(() => expect(table.querySelectorAll('td[data-label="Name"]')).toHaveLength(2))
+  const [origin, plain] = [...table.querySelectorAll('td[data-label="Name"]')] as HTMLElement[]
+  const said = copyOrigin(copied.system.copied_from)
+  expect(said).not.toBeNull()
+  if (said !== null) expect(within(origin).getByText(said)).toBeInTheDocument()
+  expect(within(plain).queryByText(/Copied from/)).toBeNull()
   vi.mocked(api.home).mockResolvedValue(answer)
 })

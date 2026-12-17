@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from decimal import Decimal
 
 from pydantic import JsonValue
 
-from ecosemantic.model.entities import Exchange, Parameter, ProductSystem, Scenario, Uncertainty
+from ecosemantic.model.entities import (
+    HASH_RE,
+    Exchange,
+    Parameter,
+    ProductSystem,
+    Scenario,
+    Uncertainty,
+)
 from ecosemantic.model.refs import ExchangeInput
-
-_HASH = re.compile(r"[0-9a-f]{64}")
 
 
 def significant(value: float) -> str:
@@ -120,7 +124,7 @@ def _digest(projection: list[list[dict[str, JsonValue]]]) -> str:
 
 def is_content_hash(text: str) -> bool:
     """Whether a text has the shape of a content hash, so that it names a version and no path."""
-    return _HASH.fullmatch(text) is not None
+    return HASH_RE.fullmatch(text) is not None
 
 
 def content_hash(product_system: ProductSystem) -> str:

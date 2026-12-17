@@ -62,8 +62,7 @@ SIGNED_IN_AGAIN_LINE = (
     "bridge: this systems directory was signed in again; this server's bridge stops"
 )
 ENGINE_REFUSED_LINE = (
-    "bridge: the bridge refused this engine's engine token; the bridge's account page issues a "
-    "new one"
+    "bridge: the bridge refused this engine's engine token; your account page issues a new one"
 )
 INITIALIZE = {
     "jsonrpc": "2.0",

@@ -6,6 +6,7 @@ import { rememberToken } from '@/api/client'
 import { useHeldStream } from '@/api/stream'
 import { DatabasesEditor } from '@/editors/databases/DatabasesEditor'
 import { BrandPage } from '@/editors/brand/BrandPage'
+import { CopyScreen } from '@/editors/copies/CopyScreen'
 import { DatasetPeek } from '@/editors/explorer/DatasetPeek'
 import { ExplorerEditor } from '@/editors/explorer/ExplorerEditor'
 import { NoEditor } from '@/editors/NoEditor'
@@ -50,6 +51,7 @@ export function Screens() {
           <Route path="databases" element={<DatabasesEditor />} />
           <Route path="databases/:name/*" element={<ExplorerEditor />} />
           <Route path="brand" element={<BrandPage />} />
+          <Route path="copies/:pending" element={<CopyScreen />} />
           <Route path="reports" element={<ReportsList />} />
           <Route path="reports/:id/history" element={<ReportHistory />} />
           <Route path="reports/:id/versions/:seq" element={<ReportVersion />} />

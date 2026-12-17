@@ -157,6 +157,7 @@ def sidecar_of(product_system: ProductSystem, entry: LogEntry, identities: Ident
             database=product_system.database,
             hash=entry.result_hash,
             protected=product_system.protected,
+            copied_from=product_system.copied_from,
             processes=[ActivityRecord(id=a.id, code=a.code) for a in product_system.processes],
         ),
         identities=identities,

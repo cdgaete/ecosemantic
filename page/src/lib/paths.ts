@@ -36,6 +36,7 @@ export const paths = {
   reportSection: (id: string, groupId: string) => `/reports/${id}#section-${groupId}`,
   reportHistory: (id: string) => `/reports/${id}/history`,
   reportVersion: (id: string, seq: number) => `/reports/${id}/versions/${seq}`,
+  copy: (pending: string) => `/copies/${pending}`,
 }
 
 const DATABASE_ADDRESS = /^\/databases\/([^/]+)(?:\/|$)/

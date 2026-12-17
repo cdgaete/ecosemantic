@@ -35,6 +35,7 @@ from tests.tray.fakes import (
 )
 
 PAGE = "https://ana.bridge.example"
+ACCOUNT = "https://bridge.example/account"
 CONNECTOR = "https://bridge.example/mcp"
 ENGINE_LOG = str(Path("logs") / "engine.log")
 BRIDGE_LOG = str(Path("logs") / "bridge.log")
@@ -157,6 +158,42 @@ def test_database_accounts_opens_the_screen(tmp_path: Path) -> None:
     tray.state()
     tray.act("accounts")
     assert platform.urls == [SCREEN]
+
+
+@pytest.mark.parametrize(
+    ("bridge", "account"),
+    [
+        ("connected", ACCOUNT),
+        ("connecting", ACCOUNT),
+        ("offline", ACCOUNT),
+        ("signed-out", ACCOUNT),
+        ("off", ACCOUNT),
+        ("stopped", ACCOUNT),
+        ("connected", None),
+    ],
+)
+def test_open_account_follows_only_the_reported_address(
+    tmp_path: Path, bridge: str, account: str | None
+) -> None:
+    tray, platform, engine, home, health, time = a_tray(
+        tmp_path, health_document=BridgeHealth(state=bridge, account=account)
+    )
+    engine.start()
+    state = tray.state()
+    items = menu_for(state, StartAtLogin(enabled=False))
+    page_item = next(item for item in items if item.action == "open-page")
+    account_item = next(item for item in items if item.action == "open-account")
+    assert items.index(account_item) == items.index(page_item) + 1
+    assert account_item == MenuItem("Open my account", "open-account", enabled=account is not None)
+    if account is None:
+        with pytest.raises(Invalid, match="names no account page yet"):
+            tray.act("open-account")
+        assert platform.urls == []
+    else:
+        tray.act("open-account")
+        assert platform.urls == [account]
+    tray.act("accounts")
+    assert platform.urls[-1] == SCREEN
 
 
 def test_sign_in_runs_the_command_turns_the_bridge_on_and_restarts(tmp_path: Path) -> None:
@@ -781,7 +818,7 @@ def test_a_process_ending_under_a_refused_health_retries_to_failed_once(
     platform.launcher.processes[-1].ended(1)
     state = tray.state()
     assert state.kind == "failed"
-    assert menu_for(state, StartAtLogin(enabled=False))[7].text == "Start the engine"
+    assert menu_for(state, StartAtLogin(enabled=False))[8].text == "Start the engine"
     tray.state()
     assert platform.notices == [(APP, f"The engine failed; see {ENGINE_LOG}")]
 

@@ -2,6 +2,7 @@ import { useLog, useValidation } from '@/api/queries'
 import { actorOf } from '@/activity/agents'
 import { AppLink } from '@/lib/router'
 import { paths } from '@/lib/paths'
+import { copyOrigin } from '@/lib/copies'
 import { formatAgo, shortHash } from '@/lib/format'
 import { RequestAction } from '@/requests/RequestAction'
 import { EditorHeader } from '@/window/EditorHeader'
@@ -21,6 +22,7 @@ export function GeneralInformationPage({ view }: { view: SystemView }) {
   const last = view.version === null ? (recorded.at(-1) ?? null) : (entryAtHash(recorded, view.version) ?? null)
   const root = system.reference_process ? system.processes.find((p) => p.code === system.reference_process) : undefined
   const key = (s: string) => `system:${id}:${s}`
+  const origin = copyOrigin(system.copied_from)
   return (
     <>
       <EditorHeader icon="system" page="General information" entity={system.name} state={view.state} />
@@ -30,6 +32,7 @@ export function GeneralInformationPage({ view }: { view: SystemView }) {
             { label: 'Name', value: system.name },
             { label: 'Description', value: system.description },
             { label: 'Notes', value: system.notes },
+            ...(origin === null ? [] : [{ label: 'Copied from', value: origin }]),
             { label: 'Database', value: `${system.database.name} · ${system.database.scheme} ${system.database.version} · ${system.database.system_model}` },
             {
               label: '',

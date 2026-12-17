@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import dataclasses
 import json
 import logging
 import os
@@ -418,9 +419,7 @@ def _signed_out(args: argparse.Namespace) -> dict[str, object]:
     environ = os.environ
     variable = token_variable(environ)
     if variable is not None and engine_token(environ) is not None:
-        raise Invalid(
-            f"{variable} names an engine token, which is revoked on the bridge's account page"
-        )
+        raise Invalid(f"{variable} names an engine token, which is revoked on your account page")
     url = bridge_address(args.bridge_url, environ)
     kept = credential_file(args.credential_file, environ)
     if kept is None and not has_credential_store():
@@ -544,20 +543,36 @@ async def _serve(
     meter_provider: MeterProvider | None,
 ) -> None:
     """Serve, having started the bridge first when the server was told to: its engine token, its
-    stored credential or a sign-in, and the page address and proof the listener is built on."""
+    stored credential or a sign-in, the page address and proof the listener is built on, and the
+    cloud link a copy travels over, which a stored credential gives an engine whose bridge relay
+    does not run."""
+    from ecosemantic.bridge.copies import cloud_link, stored_link
+
+    url = bridge_address(args.bridge_url, os.environ)
+    kept = credential_file(args.credential_file, os.environ)
     if not settings.bridge:
-        await run(context, settings, args.systems_dir, meter_provider=meter_provider)
+        async with client() as http:
+            await run(
+                dataclasses.replace(
+                    context,
+                    copies=stored_link(url, args.systems_dir, kept, http, args.data_dir),
+                ),
+                settings,
+                args.systems_dir,
+                meter_provider=meter_provider,
+            )
         return
     bridge = await bridge_start(
-        bridge_address(args.bridge_url, os.environ),
-        args.systems_dir,
-        credential_file(args.credential_file, os.environ),
-        os.environ,
-        sys.stdin.isatty(),
-        _browser,
-        _shown,
+        url, args.systems_dir, kept, os.environ, sys.stdin.isatty(), _browser, _shown
     )
-    await run(context, settings, args.systems_dir, meter_provider=meter_provider, bridge=bridge)
+    async with client() as http:
+        await run(
+            dataclasses.replace(context, copies=cloud_link(bridge, http, args.data_dir)),
+            settings,
+            args.systems_dir,
+            meter_provider=meter_provider,
+            bridge=bridge,
+        )
 
 
 def _serving() -> ModuleType:

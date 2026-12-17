@@ -19,13 +19,17 @@ class _Document(BaseModel):
 
 class BridgeConfiguration(_Document):
     """The bridge's discovery document: the issuer, the browser's and the device's client ids, the
-    tunnel's resource, scope and address, and the connector's and the registration's addresses."""
+    tunnel's resource, scope and address, the cloud's origin and the resource its door protects,
+    which an engine's sign-in asks for beside the tunnel's, and the connector's and the
+    registration's addresses."""
 
     issuer: str
     browser_client_id: str
     device_client_id: str
     tunnel_resource: str
     tunnel_scope: str
+    cloud_origin: str
+    cloud_resource: str
     tunnel_url: str
     connector_url: str
     registration_url: str

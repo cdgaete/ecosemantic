@@ -1,5 +1,6 @@
-"""The token a tunnel opens with: the interactive credential renewed with its rotating refresh token
-and saved before it is answered, or the engine token an unattended server carries instead."""
+"""The tokens a tunnel and the cloud open with: the interactive credential renewed with its rotating
+refresh token and saved before it is answered, or the engine token an unattended server carries
+instead."""
 
 from __future__ import annotations
 
@@ -19,23 +20,28 @@ from ecosemantic.relay.discovery import BridgeConfiguration
 RENEW_BEFORE = timedelta(seconds=60)
 SIGNED_IN_AGAIN = "this systems directory was signed in again; this server's bridge stops"
 SIGNED_OUT = "this systems directory was signed out; this server's bridge stops"
-ENGINE_REFUSED = (
-    "the bridge refused this engine's engine token; the bridge's account page issues a new one"
+ENGINE_REFUSED = "the bridge refused this engine's engine token; your account page issues a new one"
+ENGINE_NO_CLOUD = (
+    "an engine token carries no cloud access; run ecosemantic bridge sign-in to copy product "
+    "systems"
 )
 
 
 class Session(Protocol):
-    """What a tunnel asks for the token it opens with, and for a fresh one when the bridge refuses
-    the held."""
+    """What a tunnel asks for the token it opens with, and what a copy asks for the cloud's: the two
+    access tokens one credential grants."""
 
     async def access_token(self, force: bool = False) -> str: ...
+
+    async def cloud_access_token(self, force: bool = False) -> str: ...
 
 
 @dataclass(frozen=True)
 class EngineTokenSession:
     """The engine token an unattended server reads from its environment, which carries nothing to
-    renew it with: a tunnel that refuses it stops this server's bridge and names the page that
-    issues another."""
+    renew it with and reaches no cloud: a tunnel that refuses it stops this server's bridge and
+    names the page that issues another, and a copy is refused naming the sign-in that reaches the
+    cloud."""
 
     token: str
 
@@ -46,10 +52,16 @@ class EngineTokenSession:
             raise Unauthorised(ENGINE_REFUSED)
         return self.token
 
+    async def cloud_access_token(self, force: bool = False) -> str:
+        """Refused: an engine token is issued for the tunnel alone, so the person signs in for the
+        cloud."""
+        raise Unauthorised(ENGINE_NO_CLOUD)
+
 
 class TunnelSession:
-    """The interactive credential's tunnel access token, renewed with its rotating refresh token,
-    which is saved to the store before the token that came with it is answered."""
+    """The interactive credential's tunnel and cloud access tokens, renewed together with its
+    rotating refresh token, which is saved to the store before the tokens that came with it are
+    answered."""
 
     def __init__(
         self,
@@ -75,12 +87,21 @@ class TunnelSession:
         cancellation, so a rotated refresh token reaches the store whatever the caller does, and
         callers that renew at once share one renewal, since two renewals of one rotating refresh
         token would revoke the grant."""
+        return (await self._tokens(force)).access_token
+
+    async def cloud_access_token(self, force: bool = False) -> str:
+        """The cloud's token, renewed beside the tunnel's: one grant rotates one refresh token, so
+        both are renewed once and each caller is answered the token its own request asked for."""
+        return (await self._tokens(force)).cloud_access_token
+
+    async def _tokens(self, force: bool) -> Tokens:
+        """Both tokens held now, or from one renewal, which both callers share."""
         held = self._live(force)
         if held is not None:
             return held
         return await asyncio.shield(self._renewal(force))
 
-    async def _renewal(self, force: bool) -> str:
+    async def _renewal(self, force: bool) -> Tokens:
         """The one renewal this systems directory runs at a time, under the lock a cancelled caller
         keeps until the save is done."""
         async with self._renewing:
@@ -89,12 +110,14 @@ class TunnelSession:
                 return held
             return await self._renewed()
 
-    def _live(self, force: bool) -> str | None:
-        """The token held now, when it lives beyond the margin and no renewal is forced."""
+    def _live(self, force: bool) -> Tokens | None:
+        """The tokens held now, when each lives beyond the margin and no renewal is forced."""
         held = self._held
         if held is None or force or held.expires_at - self._clock() <= RENEW_BEFORE:
             return None
-        return held.access_token
+        if held.cloud_expires_at - self._clock() <= RENEW_BEFORE:
+            return None
+        return held
 
     async def confirmed(self, handle: str, page_url: str) -> Credential:
         """The credential the bridge's registration answers the handle and page address of now,
@@ -120,8 +143,8 @@ class TunnelSession:
             raise Unauthorised(SIGNED_IN_AGAIN)
         return stored
 
-    async def _renewed(self) -> str:
-        """A token from a renewal of the credential the store keeps now, saved before it is
+    async def _renewed(self) -> Tokens:
+        """Both tokens from a renewal of the credential the store keeps now, saved before they are
         answered."""
         stored = self._stored()
         try:
@@ -132,4 +155,4 @@ class TunnelSession:
         self._credential = stored.model_copy(update={"refresh_token": tokens.refresh_token})
         self._store.save(self._credential)
         self._held = tokens
-        return tokens.access_token
+        return tokens
