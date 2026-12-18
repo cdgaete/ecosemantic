@@ -66,6 +66,8 @@ INDICATORS = [
     Method.of(
         (FIXTURE_DATABASE.name, "EF v3.1", f"category {index}", f"indicator {index}"),
         "kg CO2-Eq",
+        direction=None,
+        caveat=None,
     )
     for index in range(8)
 ]

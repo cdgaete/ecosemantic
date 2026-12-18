@@ -6,6 +6,8 @@
         {
           "indicators": [
             {
+              "caveat": null,
+              "direction": null,
               "id": "m_bff077f3bd",
               "impact_category": "climate change",
               "impact_method": "gwp",
@@ -30,6 +32,8 @@
         {
           "indicators": [
             {
+              "caveat": null,
+              "direction": null,
               "id": "m_6c38f3580b",
               "impact_category": "water use",
               "impact_method": "water",

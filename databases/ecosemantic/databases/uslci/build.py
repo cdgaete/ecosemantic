@@ -550,6 +550,7 @@ def build(
             version=version,
             revision=revision,
             corrections=corrections,
+            caveats=(),
             now=now,
         )
         imported = read_background(revised, database_name(version), foreground=frozenset())

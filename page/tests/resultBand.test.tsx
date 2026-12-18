@@ -22,6 +22,8 @@ const base = recordedImpact as unknown as Answer<ImpactResult>
 const split = recordedSplit as unknown as Awaited<ReturnType<typeof api.contributions>>
 
 const water: Method = {
+  caveat: null,
+  direction: null,
   id: 'm_second',
   tuple: ['fixture', 'aware', 'water use', 'AWARE'],
   spec: 'fixture > aware > water use > AWARE',

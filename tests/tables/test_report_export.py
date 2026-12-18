@@ -66,6 +66,8 @@ WATER = Method.of(
         "user deprivation potential (deprivation-weighted water consumption)",
     ),
     "m3",
+    direction=None,
+    caveat=None,
 )
 
 

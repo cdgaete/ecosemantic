@@ -299,8 +299,18 @@ def test_methods_fold_into_family_category_indicator() -> None:
 
 def test_the_indicators_of_a_category_are_ordered_by_name() -> None:
     given = [
-        Method.of(("fixture", "gwp", "climate change", "GWP20"), "kg CO2-Eq"),
-        Method.of(("fixture", "gwp", "climate change", "GWP100"), "kg CO2-Eq"),
+        Method.of(
+            ("fixture", "gwp", "climate change", "GWP20"),
+            "kg CO2-Eq",
+            direction=None,
+            caveat=None,
+        ),
+        Method.of(
+            ("fixture", "gwp", "climate change", "GWP100"),
+            "kg CO2-Eq",
+            direction=None,
+            caveat=None,
+        ),
     ]
     [gwp] = method_tree(given)
     [category] = gwp.categories

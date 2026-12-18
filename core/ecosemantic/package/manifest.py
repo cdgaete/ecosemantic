@@ -61,9 +61,21 @@ class Correction(BaseModel):
     why: str
 
 
+class Caveat(BaseModel):
+    """One note a person reads about a category whose publisher's data has a known defect: the
+    method family and the category name the package publishes."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    method: str
+    category: str
+    text: str
+
+
 class Manifest(BaseModel):
-    """What a bundle is: its mode, name, version, base, systems and rendered datasets, and the
-    revision of the publisher's release it is and the corrections that revision applies."""
+    """What a bundle is: its mode, name, version, base, systems and rendered datasets, the
+    revision of the publisher's release it is, the corrections that revision applies and the
+    caveats a person reads about its categories."""
 
     mode: Mode
     name: str
@@ -75,6 +87,7 @@ class Manifest(BaseModel):
     datasets: list[DatasetEntry]
     revision: int | None = None
     corrections: list[Correction] = Field(default_factory=list)
+    caveats: list[Caveat] = Field(default_factory=list)
 
 
 class Changelog(BaseModel):

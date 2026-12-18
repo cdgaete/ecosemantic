@@ -45,7 +45,7 @@ describe('shortHash', () => {
 })
 
 describe('categoryLabel', () => {
-  const method: Method = { id: 'm_1', tuple: ['x', 'IPCC 2021', 'climate change: total', 'GWP20'], spec: 'x > IPCC 2021 > climate change: total > GWP20', unit: 'kg CO2-Eq', impact_method: 'IPCC 2021', impact_category: 'climate change: total', indicator: 'GWP20' }
+  const method: Method = { id: 'm_1', tuple: ['x', 'IPCC 2021', 'climate change: total', 'GWP20'], spec: 'x > IPCC 2021 > climate change: total > GWP20', unit: 'kg CO2-Eq', impact_method: 'IPCC 2021', impact_category: 'climate change: total', indicator: 'GWP20', direction: null, caveat: null }
 
   it('names the indicator beside the category, which alone is shared by several indicators', () => {
     expect(categoryLabel(method)).toBe('climate change: total · GWP20')
@@ -57,7 +57,7 @@ describe('categoryLabel', () => {
 })
 
 describe('methodLabel', () => {
-  const method: Method = { id: 'm_1', tuple: ['x', 'IPCC 2021', 'climate change: total', 'GWP20'], spec: 'x > IPCC 2021 > climate change: total > GWP20', unit: 'kg CO2-Eq', impact_method: 'IPCC 2021', impact_category: 'climate change: total', indicator: 'GWP20' }
+  const method: Method = { id: 'm_1', tuple: ['x', 'IPCC 2021', 'climate change: total', 'GWP20'], spec: 'x > IPCC 2021 > climate change: total > GWP20', unit: 'kg CO2-Eq', impact_method: 'IPCC 2021', impact_category: 'climate change: total', indicator: 'GWP20', direction: null, caveat: null }
 
   it('names the family above the category and the indicator', () => {
     expect(methodLabel(method)).toBe('IPCC 2021 › climate change: total · GWP20')
@@ -69,7 +69,7 @@ describe('methodLabel', () => {
 })
 
 describe('methodById', () => {
-  const method: Method = { id: 'm_1', tuple: ['x', 'IPCC 2021', 'climate change: total', 'GWP20'], spec: 'x > IPCC 2021 > climate change: total > GWP20', unit: 'kg CO2-Eq', impact_method: 'IPCC 2021', impact_category: 'climate change: total', indicator: 'GWP20' }
+  const method: Method = { id: 'm_1', tuple: ['x', 'IPCC 2021', 'climate change: total', 'GWP20'], spec: 'x > IPCC 2021 > climate change: total > GWP20', unit: 'kg CO2-Eq', impact_method: 'IPCC 2021', impact_category: 'climate change: total', indicator: 'GWP20', direction: null, caveat: null }
   const other: Method = { ...method, id: 'm_2', indicator: 'GWP100' }
 
   it('answers the method an id names', () => {

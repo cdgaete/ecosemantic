@@ -158,9 +158,9 @@ def test_the_catalog_holds_the_datasets_exchanges_flows_methods_and_terms(
         "natural resource",
     )
     assert catalog.execute("SELECT count(*) FROM methods").fetchone() == (2,)
-    # a method's id, spec and parts are Method.of(key, unit)'s, never stored beside the key
+    # a method's id, spec and parts are Method.of's, never stored beside the key
     columns = [c[0] for c in catalog.execute("DESCRIBE methods").fetchall()]
-    assert columns == ["row", "key", "unit"]
+    assert columns == ["row", "key", "unit", "direction", "caveat"]
     terms = catalog.execute(
         "SELECT field, position, term FROM terms t JOIN processes p ON p.row = t.row"
         " WHERE t.kind = 'process' AND p.native_id = ? ORDER BY field, position",

@@ -27,6 +27,7 @@ from ecosemantic.package.manifest import (
     MANIFEST,
     SCHEMA_VERSION,
     BaseDatabase,
+    Caveat,
     Correction,
     Entity,
     Manifest,
@@ -112,13 +113,14 @@ def revise(
     version: str,
     revision: int,
     corrections: Sequence[Correction],
+    caveats: Sequence[Caveat],
     now: datetime,
 ) -> None:
     """Write `staged` as EcoSemantic's revision of a publisher's release at `destination`: every
     member copied but an existing manifest, each correction applied to its record, every elementary
     flow written in the canonical shape, and a manifest naming the release, its revision and its
-    corrections written last. Invalid when a correction does not match the record it names; the
-    file being written is removed either way."""
+    corrections and its caveats written last. Invalid when a correction does not match the record
+    it names; the file being written is removed either way."""
     flows = _flow_members(staged)
     revising = destination.with_name(f".{destination.name}.revising")
     revising.unlink(missing_ok=True)
@@ -155,6 +157,7 @@ def revise(
                 datasets=[],
                 revision=revision,
                 corrections=list(corrections),
+                caveats=list(caveats),
             ),
         )
         replace(revising, destination)

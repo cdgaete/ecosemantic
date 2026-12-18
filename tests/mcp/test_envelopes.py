@@ -77,6 +77,8 @@ def test_tool_error_carries_method_suggestions() -> None:
         impact_method="f",
         impact_category="c",
         indicator="i",
+        direction=None,
+        caveat=None,
     )
     payload = json.loads(str(tool_error(MethodNotFound("db", "wrong", [m]))))
     assert payload["error"] == "method_not_found"

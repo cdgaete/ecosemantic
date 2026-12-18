@@ -126,6 +126,7 @@ def prepare(profile: Profile, nexus: Nexus, work: Path, report: Reporter) -> Pre
         out_dir=work,
         revision=profile.revision,
         corrections=listed_corrections(RELEASES, profile.corrections),
+        caveats=profile.caveats,
         now=datetime.now(UTC),
     )
     report(InstallProgress(step="checking"))

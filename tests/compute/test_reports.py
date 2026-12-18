@@ -83,6 +83,8 @@ GWP = Method.of(
         "global warming potential (GWP100)",
     ),
     "kg CO2-Eq",
+    direction=None,
+    caveat=None,
 )
 WATER = Method.of(
     (
@@ -92,6 +94,8 @@ WATER = Method.of(
         "user deprivation potential (deprivation-weighted water consumption)",
     ),
     "m3",
+    direction=None,
+    caveat=None,
 )
 GWP_LABEL = "Climate change: fossil, GWP100"
 WATER_LABEL = "Water use"
@@ -324,6 +328,8 @@ def test_two_methods_of_one_short_label_are_told_apart_in_a_comparison() -> None
             "global warming potential (GWP100)",
         ),
         "kg CO2-Eq",
+        direction=None,
+        caveat=None,
     )
     block = ComparisonBlock(id="mix", aliases=["a"], method_ids=[GWP.id, other.id])
     scores = {"a": {GWP.id: score(1.5), other.id: score(2.5, other)}}

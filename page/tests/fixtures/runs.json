@@ -26,6 +26,8 @@
       "id": "b287fe3e-592a-4ad9-ba18-41b245cd267c",
       "methods": [
         {
+          "caveat": null,
+          "direction": null,
           "id": "m_bff077f3bd",
           "impact_category": "climate change",
           "impact_method": "gwp",

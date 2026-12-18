@@ -11,14 +11,17 @@ from fastmcp.exceptions import ToolError
 from ecosemantic.backends.native.install import install
 from ecosemantic.conformance.background import fixture_bundle
 from ecosemantic.conformance.data import CODES, FIXTURE_DB, FLOW_IDS, GWP
+from ecosemantic.errors import NotFound
 from ecosemantic.local import build_context
 from ecosemantic.mcp import discovery
 from ecosemantic.mcp.context import ServerContext
-from ecosemantic.mcp.discovery import NO_DATABASE
+from ecosemantic.mcp.discovery import NO_DATABASE, list_factors
 from ecosemantic.model.entities import method_id
 from ecosemantic.package.background import read_background
+from ecosemantic.package.manifest import Caveat
 from ecosemantic.ports.types import WeightingFactor, WeightingSet
 from tests.memory_background import MemoryInventory
+from tests.openlca_fixture import METHOD, attach_manifest, build_package
 from tests.registered import registered
 
 
@@ -27,13 +30,14 @@ def server(context: ServerContext) -> FastMCP:
     return registered(context, discovery)
 
 
-async def test_the_roster_is_the_seven_in_order(server: FastMCP) -> None:
+async def test_the_roster_is_the_eight_in_order(server: FastMCP) -> None:
     async with Client(server) as client:
         assert [t.name for t in await client.list_tools()] == [
             "list_databases",
             "search_processes",
             "search_elementary_flows",
             "search_methods",
+            "list_factors",
             "get_background_process",
             "get_elementary_flow",
             "list_vocabulary",
@@ -71,6 +75,71 @@ async def test_list_databases_answers_the_revision_an_install_was_made_at(tmp_pa
     finally:
         context.close()
     assert [(d["name"], d["revision"]) for d in out["value"]] == [(FIXTURE_DB, 2)]
+
+
+def _water_directed(tmp_path: Path, caveats: list[Caveat] | None = None) -> ServerContext:
+    """The openLCA fixture installed with water's direction opposite its flow's side."""
+    data = tmp_path / "data"
+    data.mkdir()
+    systems = tmp_path / "systems"
+    systems.mkdir()
+    bundle = build_package(tmp_path / "fixture.zip", directions={"water": "OUTPUT"})
+    if caveats is not None:
+        attach_manifest(bundle, caveats)
+    imported = read_background(bundle, FIXTURE_DB, foreground=frozenset())
+    install(
+        data,
+        dataclasses.replace(imported, unlinked=[]),
+        bundle,
+        version="1",
+        system_model="unit process",
+        dropped=imported.unlinked,
+    )
+    return build_context(data, systems)
+
+
+async def test_a_search_hit_carries_its_category_direction_and_caveat(tmp_path: Path) -> None:
+    context = _water_directed(
+        tmp_path, [Caveat(method=METHOD, category="water use", text="Read with care.")]
+    )
+    try:
+        hit = (await discovery.search_methods(context, FIXTURE_DB, "water")).items[0]
+    finally:
+        context.close()
+    assert hit.direction == "output" and hit.caveat == "Read with care."
+
+
+async def test_list_factors_answers_the_applied_factor_and_the_publishers(
+    tmp_path: Path,
+) -> None:
+    context = _water_directed(tmp_path)
+    try:
+        method = (await discovery.search_methods(context, FIXTURE_DB, "water")).items[0]
+        listing = await list_factors(context, FIXTURE_DB, method.id)
+    finally:
+        context.close()
+    row = next(f for f in listing.items if f.name == "Water, river")
+    assert (row.factor, row.published) == (-1.0, 1.0)
+    assert listing.direction == "output" and listing.caveat is None
+
+
+async def test_list_factors_states_the_categorys_caveat(tmp_path: Path) -> None:
+    context = _water_directed(
+        tmp_path, [Caveat(method=METHOD, category="water use", text="Read with care.")]
+    )
+    try:
+        method = (await discovery.search_methods(context, FIXTURE_DB, "water")).items[0]
+        listing = await list_factors(context, FIXTURE_DB, method.id)
+    finally:
+        context.close()
+    assert listing.direction == "output" and listing.caveat == "Read with care."
+
+
+async def test_list_factors_on_a_method_the_database_lacks_names_it(
+    context: ServerContext,
+) -> None:
+    with pytest.raises(NotFound, match="no-such-method"):
+        await list_factors(context, FIXTURE_DB, "no-such-method")
 
 
 async def test_list_databases_on_an_empty_engine_points_to_the_sources(

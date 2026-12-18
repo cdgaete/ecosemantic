@@ -51,7 +51,9 @@ INSTRUCTIONS = (
     "Read. list_databases names the background databases and, for each, the elementary_flows "
     "database its flow refs carry. search_processes, search_elementary_flows and "
     "search_methods take a database and a query of at least one term; every hit carries a ref, "
-    "and a ref is passed on verbatim. A ref, an uncertainty, a demand item or an override is a "
+    "and a ref is passed on verbatim. list_factors reads one category's factors, each with the "
+    "factor applied and the publisher's value, and the category's direction and caveat. A ref, "
+    "an uncertainty, a demand item or an override is a "
     "JSON object in the call, never a string holding JSON. list_vocabulary lists a database's "
     "units, locations, compartments, impact_methods and impact_categories: the exact spellings "
     "the filters take.\n"
@@ -172,6 +174,7 @@ ROSTER = [
     "search_processes",
     "search_elementary_flows",
     "search_methods",
+    "list_factors",
     "get_background_process",
     "get_elementary_flow",
     "list_vocabulary",

@@ -14,6 +14,7 @@ from ecosemantic.databases import cli as databases_cli
 from ecosemantic.databases.bafu import cli as bafu_cli
 from ecosemantic.databases.bafu import validate as validate_module
 from ecosemantic.databases.bafu.differences import (
+    Cause,
     Difference,
     read_differences,
     write_differences,
@@ -65,13 +66,18 @@ def _with(rows: Sequence[Row], label: str, header: str, value: float) -> list[Ro
 
 
 def _checked(
-    bundle: Path, results: Path, *, differences: Path | None = None, profile: Profile | None = None
+    bundle: Path,
+    results: Path,
+    *,
+    differences: Path | None = None,
+    profile: Profile | None = None,
+    causes: Mapping[str, Cause] | None = None,
 ) -> Validation:
     """The validation of a bundle against a workbook, under the test release's profile."""
     return validate(
         bundle,
         results=results,
-        profile=fixture_profile() if profile is None else profile,
+        profile=fixture_profile(causes=causes) if profile is None else profile,
         unlinked=None,
         differences=differences,
     )
@@ -90,7 +96,11 @@ def test_a_matching_workbook_passes(tmp_path: Path) -> None:
 
 def test_a_score_beyond_the_tolerance_is_a_difference(tmp_path: Path) -> None:
     rows = _with(workbook_rows(), ELEC_LABEL, CLIMATE, 4.0)
-    validation = _checked(_bundle(tmp_path), _workbook(tmp_path, rows))
+    validation = _checked(
+        _bundle(tmp_path),
+        _workbook(tmp_path, rows),
+        causes={CLIMATE: Cause(cause="a differing category", measurement="the workbook")},
+    )
 
     assert validation.differences == (Difference(process_id=PROCESSES["elec"], column=CLIMATE),)
     assert validation.mismatches == ()
@@ -98,15 +108,54 @@ def test_a_score_beyond_the_tolerance_is_a_difference(tmp_path: Path) -> None:
     assert validation.largest_rel_diff_within_tolerance <= 1e-6
 
 
-def test_a_listed_difference_passes(tmp_path: Path) -> None:
+def test_a_listed_difference_with_a_cause_passes(tmp_path: Path) -> None:
+    rows = _with(workbook_rows(), ELEC_LABEL, CLIMATE, 4.0)
+    listed = tmp_path / "differences.csv"
+    write_differences(listed, [Difference(process_id=PROCESSES["elec"], column=CLIMATE)])
+
+    validation = _checked(
+        _bundle(tmp_path),
+        _workbook(tmp_path, rows),
+        differences=listed,
+        causes={CLIMATE: Cause(cause="a differing category", measurement="the workbook")},
+    )
+
+    assert validation.differences == (Difference(process_id=PROCESSES["elec"], column=CLIMATE),)
+    assert validation.mismatches == ()
+
+
+def test_a_listed_difference_without_a_cause_is_a_mismatch(tmp_path: Path) -> None:
     rows = _with(workbook_rows(), ELEC_LABEL, CLIMATE, 4.0)
     listed = tmp_path / "differences.csv"
     write_differences(listed, [Difference(process_id=PROCESSES["elec"], column=CLIMATE)])
 
     validation = _checked(_bundle(tmp_path), _workbook(tmp_path, rows), differences=listed)
 
-    assert validation.differences == (Difference(process_id=PROCESSES["elec"], column=CLIMATE),)
-    assert validation.mismatches == ()
+    assert any(CLIMATE in m and "no cause" in m for m in validation.mismatches)
+
+
+def test_a_cause_for_a_column_without_a_listed_difference_is_a_mismatch(tmp_path: Path) -> None:
+    validation = _checked(
+        _bundle(tmp_path),
+        _workbook(tmp_path),
+        causes={CLIMATE: Cause(cause="a differing category", measurement="the workbook")},
+    )
+
+    assert any(CLIMATE in m and "no listed difference" in m for m in validation.mismatches)
+
+
+def test_a_run_with_a_difference_and_no_cause_is_not_recorded(tmp_path: Path) -> None:
+    rows = _with(workbook_rows(), ELEC_LABEL, CLIMATE, 4.0)
+    validation = _checked(_bundle(tmp_path), _workbook(tmp_path, rows))
+    directory = tmp_path / "releases"
+    directory.mkdir()
+
+    with pytest.raises(Invalid) as refused:
+        record(fixture_profile(), validation, directory=directory)
+
+    assert CLIMATE in str(refused.value)
+    assert "no cause" in str(refused.value)
+    assert list(directory.iterdir()) == []
 
 
 def test_a_difference_not_listed_is_a_mismatch(tmp_path: Path) -> None:
@@ -114,7 +163,12 @@ def test_a_difference_not_listed_is_a_mismatch(tmp_path: Path) -> None:
     listed = tmp_path / "differences.csv"
     write_differences(listed, [])
 
-    validation = _checked(_bundle(tmp_path), _workbook(tmp_path, rows), differences=listed)
+    validation = _checked(
+        _bundle(tmp_path),
+        _workbook(tmp_path, rows),
+        differences=listed,
+        causes={CLIMATE: Cause(cause="a differing category", measurement="the workbook")},
+    )
 
     assert len(validation.mismatches) == 1
     message = validation.mismatches[0]
@@ -241,8 +295,9 @@ def test_a_profile_naming_a_set_the_family_lacks_is_refused(tmp_path: Path) -> N
 
 def test_record_writes_the_list_and_the_block(tmp_path: Path) -> None:
     rows = _with(workbook_rows(), ELEC_LABEL, CLIMATE, 4.0)
-    profile = fixture_profile()
-    validation = _checked(_bundle(tmp_path), _workbook(tmp_path, rows))
+    causes = {CLIMATE: Cause(cause="a differing category", measurement="the workbook")}
+    profile = fixture_profile(causes=causes)
+    validation = _checked(_bundle(tmp_path), _workbook(tmp_path, rows), causes=causes)
     directory = tmp_path / "releases"
     directory.mkdir()
 

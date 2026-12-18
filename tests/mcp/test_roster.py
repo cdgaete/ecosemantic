@@ -12,6 +12,7 @@ CONTRACTS_ORDER = [
     "search_processes",
     "search_elementary_flows",
     "search_methods",
+    "list_factors",
     "get_background_process",
     "get_elementary_flow",
     "list_vocabulary",
@@ -87,7 +88,7 @@ COPIES_ORDER = [
 ]
 
 
-async def test_the_roster_is_seventy_one_tools_in_contracts_order(
+async def test_the_roster_is_seventy_two_tools_in_contracts_order(
     context: ServerContext,
 ) -> None:
     server = build_server(context)
@@ -101,7 +102,7 @@ async def test_the_roster_is_seventy_one_tools_in_contracts_order(
         *COPIES_ORDER,
         "view_link",
     ]
-    assert len(names) == 71
+    assert len(names) == 72
 
 
 async def test_no_graph_tool_without_a_backend(context: ServerContext) -> None:
@@ -211,6 +212,7 @@ async def test_the_instructions_walk_the_write_path(context: ServerContext) -> N
         "create_exchange",
         "validate_product_system",
         "search_methods",
+        "list_factors",
         "list_vocabulary",
         "calculate_impact",
         "create_scenario",
@@ -231,6 +233,7 @@ READ_ONLY = {
     "search_processes",
     "search_elementary_flows",
     "search_methods",
+    "list_factors",
     "get_background_process",
     "get_elementary_flow",
     "list_vocabulary",
@@ -275,7 +278,7 @@ async def test_every_tool_declares_its_effect(context: ServerContext) -> None:
     server = build_server(context, graph=_Rows())
     async with Client(server) as client:
         tools = await client.list_tools()
-    assert len(tools) == 72
+    assert len(tools) == 73
     for tool in tools:
         hints = tool.annotations
         assert hints is not None, tool.name

@@ -55,7 +55,7 @@ def _fetched(version: str) -> Path:
 
 def _build(args: argparse.Namespace) -> Built:
     """Build the zolca given, or the one the release's profile pins, into one bundle under `--out`,
-    at the revision and with the corrections the release's profile names."""
+    at the revision and with the corrections and caveats the release's profile names."""
     profile = read_profile(args.version)
     zolca = Path(args.zolca) if args.zolca is not None else _fetched(args.version)
     return build(
@@ -64,6 +64,7 @@ def _build(args: argparse.Namespace) -> Built:
         out_dir=Path(args.out),
         revision=profile.revision,
         corrections=listed_corrections(RELEASES, profile.corrections),
+        caveats=profile.caveats,
         now=datetime.now(UTC),
     )
 

@@ -28,6 +28,7 @@ from pathlib import Path
 
 import xlsxwriter
 
+from ecosemantic.databases.bafu.differences import Cause
 from ecosemantic.databases.bafu.profile import Column, Pack, Profile, Total
 from tests.openlca_fixture import WEIGHTS, WEIGHTS_SET
 
@@ -102,9 +103,11 @@ def fixture_profile(
     differences: str = "differences-fixture.csv",
     weighting_set: str = WEIGHTS_SET,
     land: bool = False,
+    causes: Mapping[str, Cause] | None = None,
 ) -> Profile:
     """A release whose columns map the test package's two categories, its total the package's
-    weighting set, and, with `land`, a third category the set leaves out."""
+    weighting set, and, with `land`, a third category the set leaves out; `causes` are the causes
+    its profile states for the differences it lists."""
     digest = hashlib.sha256(b"a synthetic pack").hexdigest()
     columns = [
         Column(header=CLIMATE, method=METHOD, category="climate change"),
@@ -122,6 +125,7 @@ def fixture_profile(
         total=Total(header=TOTAL, method=METHOD, weighting_set=weighting_set),
         unlinked="unlinked-fixture.csv",
         differences=differences,
+        causes={} if causes is None else dict(causes),
         revision=1,
         tolerance=tolerance,
     )

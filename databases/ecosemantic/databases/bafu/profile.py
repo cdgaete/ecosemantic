@@ -1,6 +1,6 @@
 """The facts a BAFU release pins: the two packs Nexus serves, the workbook's columns mapped to the
-method and category each scores, its total column, the lists its validation holds it to, and what a
-validated run recorded."""
+method and category each scores, its total column, the lists its validation holds it to, the cause
+of each column's differences, the caveats a person reads, and what a validated run recorded."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from ecosemantic.databases import profiles
+from ecosemantic.databases.bafu.differences import Cause
+from ecosemantic.package.manifest import Caveat
 
 RELEASES = Path(__file__).parent / "releases"
 
@@ -61,7 +63,8 @@ class Validated(BaseModel):
 class Profile(BaseModel):
     """One BAFU release's pinned facts: its inventory and results packs, the workbook's columns and
     total, the file names of its two lists, the revision EcoSemantic builds it at and the
-    correction list it records, and the tolerance and counts a validated run recorded."""
+    correction list it records, the cause each workbook column's differences has and the caveats a
+    person reads about its categories, and the tolerance and counts a validated run recorded."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -76,6 +79,8 @@ class Profile(BaseModel):
     differences: str
     revision: int = Field(ge=1)
     corrections: str | None = None
+    causes: dict[str, Cause] = Field(default_factory=dict)
+    caveats: tuple[Caveat, ...] = Field(default_factory=tuple)
     tolerance: float
     validated: Validated | None = None
 

@@ -188,6 +188,7 @@ class InventoryConformance:
                 sub_compartment=None,
                 unit="kilogram",
                 factor=1.0,
+                published=1.0,
             ),
             Factor(
                 flow=ElementaryFlowRef(database=FIXTURE_BIO, id=FLOW_IDS["ch4"]),
@@ -196,6 +197,7 @@ class InventoryConformance:
                 sub_compartment=None,
                 unit="kilogram",
                 factor=28.0,
+                published=28.0,
             ),
         ]
         methane = await inventory.factors(FIXTURE_DB, "m_bff077f3bd", query="methane")

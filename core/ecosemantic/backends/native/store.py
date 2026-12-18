@@ -18,7 +18,7 @@ import duckdb
 from filelock import FileLock, Timeout
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from ecosemantic.engine.background import Background
+from ecosemantic.engine.background import Background, require_format
 from ecosemantic.engine.calculation import Calculation
 from ecosemantic.engine.solver import DEFAULT_SOLVER, SolverName, require_solver
 from ecosemantic.errors import NotFound, Unavailable
@@ -331,7 +331,9 @@ class NativeStore:
         """The database's catalog, opened read-only on first use; call on the worker thread."""
         if name not in self._catalogs:
             self._reload_if_pointer_moved(name)
-            path = self.path_of(name) / CATALOG_FILE
+            build = self.path_of(name)
+            require_format(build / BACKGROUND_DIR)
+            path = build / CATALOG_FILE
             self._catalogs[name] = duckdb.connect(path, read_only=True)
         return self._catalogs[name]
 

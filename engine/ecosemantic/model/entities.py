@@ -42,6 +42,7 @@ ExchangeType = Literal["production", "product", "elementary"]
 UncertaintyType = Literal["lognormal", "normal", "uniform", "triangular"]
 Scope = Literal["full", "biosphere_only"]
 ActorKind = Literal["agent", "person", "service"]
+Side = Literal["input", "output"]
 DISTRIBUTION_IDS: dict[UncertaintyType, int] = {
     "lognormal": 2,
     "normal": 3,
@@ -367,7 +368,9 @@ def method_id(spec: str) -> str:
 
 
 class Method(BaseModel):
-    """An impact assessment method as the background database names it, with its opaque id."""
+    """An impact assessment method as the background database names it, with its opaque id, the
+    side its category's direction names or none, and the caveat a person reads about its category's
+    data or none."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -378,6 +381,8 @@ class Method(BaseModel):
     impact_method: str
     impact_category: str
     indicator: str
+    direction: Side | None
+    caveat: str | None
 
     def summary_item(self) -> SummaryItem:
         """The method as one item of a summary."""
@@ -405,9 +410,17 @@ class Method(BaseModel):
         return self
 
     @classmethod
-    def of(cls, key: Sequence[str], unit: str) -> Method:
+    def of(
+        cls,
+        key: Sequence[str],
+        unit: str,
+        *,
+        direction: Side | None,
+        caveat: str | None,
+    ) -> Method:
         """The method a background database registers under a key of four parts: the database's
-        prefix, then the impact method, the category and the indicator, none blank."""
+        prefix, then the impact method, the category and the indicator, none blank, with its
+        category's direction and the caveat a person reads, either None."""
         parts = tuple(key)
         if len(parts) != 4:
             raise ValueError(
@@ -424,6 +437,8 @@ class Method(BaseModel):
             impact_method=parts[1],
             impact_category=parts[2],
             indicator=parts[3],
+            direction=direction,
+            caveat=caveat,
         )
 
 

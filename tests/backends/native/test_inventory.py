@@ -253,6 +253,23 @@ async def test_a_family_answers_its_weighting_sets_as_the_bundle_states_them(
     assert unnamed.factors == []
 
 
+async def test_a_factor_states_the_publishers_value_beside_the_applied_one(
+    tmp_path: Path,
+) -> None:
+    bundle = build_package(tmp_path / "package.zip", directions={"water": "OUTPUT"})
+    store = installed(tmp_path, bundle)
+    inventory = NativeInventory(store)
+    water = next(
+        method
+        for method in await inventory.list_methods(OLCA)
+        if method.impact_category == "water use"
+    )
+    factors = await inventory.factors(OLCA, water.id)
+    store.close()
+    row = next(factor for factor in factors.items if factor.name == "Water, river")
+    assert (row.factor, row.published) == (-1.0, 1.0)
+
+
 async def test_treatments_names_the_processes_whose_production_is_negative(tmp_path: Path) -> None:
     _, store = olca_installed(tmp_path)
     inventory = NativeInventory(store)
@@ -293,7 +310,12 @@ def score(directory: Path, key: tuple[str, ...]) -> float:
     calculation = Calculation(Background.load(directory / "background"))
     demand = [DemandItem(ref=BackgroundRef(database=OLCA, id=WIDGET_CODE), amount=1.0)]
     solution = calculation.solve(None, demand)
-    return float(calculation.scores(solution, [Method.of(key, "kg CO2-Eq")]).values()[0])
+    return float(
+        calculation.scores(
+            solution,
+            [Method.of(key, "kg CO2-Eq", direction=None, caveat=None)],
+        ).values()[0]
+    )
 
 
 def test_a_cut_off_is_never_scored(tmp_path: Path) -> None:

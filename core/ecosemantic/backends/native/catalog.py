@@ -42,7 +42,8 @@ CREATE TABLE flows(
     "row" INTEGER, code VARCHAR, name VARCHAR, compartment VARCHAR, sub_compartment VARCHAR,
     unit VARCHAR, flow_type VARCHAR, cas VARCHAR, cas_as_published VARCHAR,
     synonyms VARCHAR[]);
-CREATE TABLE methods("row" INTEGER, key VARCHAR[], unit VARCHAR);
+CREATE TABLE methods(
+    "row" INTEGER, key VARCHAR[], unit VARCHAR, direction VARCHAR, caveat VARCHAR);
 CREATE TABLE weighting_sets("row" INTEGER, family VARCHAR, name VARCHAR, unit VARCHAR);
 CREATE TABLE weighting_factors(
     "row" INTEGER, position INTEGER, key VARCHAR[], normalisation DOUBLE, weighting DOUBLE);
@@ -170,6 +171,18 @@ def _exchanges(
         )
 
 
+def method_from_row(
+    key: Sequence[str], unit: str, direction: str | None, caveat: str | None
+) -> Method:
+    """The method a row of the catalog's methods table names."""
+    return Method.of(
+        key,
+        unit,
+        direction=cast(Side | None, direction),
+        caveat=caveat,
+    )
+
+
 def catalog_rows(imported: Import, dropped: Sequence[Unlinked] = ()) -> Rows:
     """The catalog of an import, with the records its caller dropped listed as cut-off exchanges;
     NotSupported for an exchange type or a flow type the ports do not name."""
@@ -217,7 +230,7 @@ def catalog_rows(imported: Import, dropped: Sequence[Unlinked] = ()) -> Rows:
                 "synonyms",
             )
         ),
-        methods=Table(("row", "key", "unit")),
+        methods=Table(("row", "key", "unit", "direction", "caveat")),
         weighting_sets=Table(("row", "family", "name", "unit")),
         weighting_factors=Table(("row", "position", "key", "normalisation", "weighting")),
         locations=Table(("code", "name")),
@@ -275,8 +288,8 @@ def catalog_rows(imported: Import, dropped: Sequence[Unlinked] = ()) -> Rows:
             (str(flow["name"]), compartment, sub_compartment, cas or cas_as_published),
         )
     for row, imported_method in enumerate(imported.methods):
-        method = Method.of(imported_method.key, imported_method.unit)
-        rows.methods.add(row, list(method.tuple), method.unit)
+        method = imported_method.method()
+        rows.methods.add(row, list(method.tuple), method.unit, method.direction, method.caveat)
         _searched(rows, "method", row, (method.spec,))
     for row, weighting in enumerate(imported.weightings):
         rows.weighting_sets.add(row, weighting.family, weighting.name, weighting.unit)

@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import cast
 
-from ecosemantic.backends.native.catalog import Kind
+from ecosemantic.backends.native.catalog import Kind, method_from_row
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef
@@ -397,7 +397,7 @@ class NativeSearch:
             database=database,
             listing=_Listing(
                 kind="method",
-                columns="entity.key, entity.unit",
+                columns="entity.key, entity.unit, entity.direction, entity.caveat",
                 filters={},
                 browse_order="entity.row",
             ),
@@ -407,7 +407,10 @@ class NativeSearch:
             cursor=cursor,
             item=None,
         )
-        items = [Method.of(tuple(key), unit) for key, unit, _ in answered.rows]
+        items = [
+            method_from_row(key, unit, direction, caveat)
+            for key, unit, direction, caveat, _ in answered.rows
+        ]
         return Page.at_offset(
             items=items,
             has_more=answered.has_more,

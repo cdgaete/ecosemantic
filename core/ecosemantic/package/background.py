@@ -3,6 +3,7 @@ alone."""
 
 from __future__ import annotations
 
+import zipfile
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ from olca_schema.zipio import ZipReader
 
 from ecosemantic.errors import Invalid, NotSupported
 from ecosemantic.model import units
+from ecosemantic.model.entities import Method
 from ecosemantic.package.canonical import (
     UNSTATED,
     UNSTATED_NAME,
@@ -23,9 +25,10 @@ from ecosemantic.package.canonical import (
     place,
     unrooted_path,
 )
+from ecosemantic.package.manifest import MANIFEST, Caveat, read_manifest
 from ecosemantic.package.olca import from_olca_uncertainty
 from ecosemantic.package.wholeness import makes, named_provider, provider_of, providers, treats
-from ecosemantic.ports.types import side_of
+from ecosemantic.ports.types import Side, directed, side_of
 
 Key = tuple[str, str]
 Dataset = dict[str, object]
@@ -35,6 +38,10 @@ ALLOCATED = (
     o.AllocationType.ECONOMIC_ALLOCATION,
     o.AllocationType.CAUSAL_ALLOCATION,
 )
+_DIRECTION_SIDES: dict[o.Direction, Side] = {
+    o.Direction.INPUT: "input",
+    o.Direction.OUTPUT: "output",
+}
 
 
 @dataclass(frozen=True)
@@ -58,12 +65,20 @@ class Unlinked:
 @dataclass(frozen=True)
 class ImportedMethod:
     """One impact category: its key of database, family, category and indicator, its unit and
-    factors, and how many factors it set apart by naming a location."""
+    factors, the side its direction names or none where the category states no direction, and how
+    many factors it set apart by naming a location, with the caveat a person reads about the
+    category or none."""
 
     key: tuple[str, str, str, str]
     unit: str
     factors: list[tuple[Key, float]]
+    direction: Side | None
+    caveat: str | None
     set_apart: int = 0
+
+    def method(self) -> Method:
+        """The method this category becomes for the engine."""
+        return Method.of(self.key, self.unit, direction=self.direction, caveat=self.caveat)
 
 
 @dataclass(frozen=True)
@@ -151,8 +166,32 @@ def exchange_refusal(e: o.Exchange, flow: o.Flow) -> str | None:
     return None
 
 
+def _direction_side(category: o.ImpactCategory) -> Side | None:
+    """The side a category's direction names, or none where the category states no direction."""
+    if category.direction is None:
+        return None
+    return _DIRECTION_SIDES[category.direction]
+
+
+def _flow_side(flow: _Flow) -> Side | None:
+    """The side an elementary flow sits on as the placement of its category names it, or none
+    for a flow that is not elementary or whose category no rule places or names no side."""
+    if flow.entity.flow_type != o.FlowType.ELEMENTARY_FLOW:
+        return None
+    placement = place(flow.entity.category)
+    if placement is None:
+        return None
+    return side_of(placement.flow_type, placement.sub_compartment)
+
+
 class _Reader:
-    def __init__(self, reader: ZipReader, name: str, foreground: frozenset[str]) -> None:
+    def __init__(
+        self,
+        reader: ZipReader,
+        name: str,
+        foreground: frozenset[str],
+        caveats: list[Caveat],
+    ) -> None:
         self.reader = reader
         self.database = name
         self.biosphere = f"{name}-biosphere"
@@ -170,6 +209,9 @@ class _Reader:
         self.shared_names: dict[str, tuple[str, str]] = {}
         self.sources = {s.id: s.url for s in reader.read_each(o.Source)}
         self.flows = {f.id: self._flow(f) for f in reader.read_each(o.Flow)}
+        self.sides: dict[str, Side | None] = {
+            flow_id: _flow_side(flow) for flow_id, flow in self.flows.items()
+        }
         self.processes = [p for p in reader.read_each(o.Process) if p.id not in foreground]
         self._declared()
         self.producers, self.treaters = providers(
@@ -177,8 +219,22 @@ class _Reader:
         )
         self.unlinked: list[Unlinked] = []
         self.misfits: Counter[str] = Counter()
+        self.off_sides: dict[str, dict[str, Side]] = {}
         self.cas_set_aside = 0
         self.listed: dict[str, list[tuple[str, o.ImpactCategory, Key]]] = {}
+        self.caveats = caveats
+        self.caveat_at: dict[tuple[str, str], tuple[int, str]] = {}
+        self.caveat_duplicate: set[int] = set()
+        for at, caveat in enumerate(caveats):
+            key = (caveat.method, caveat.category)
+            if key in self.caveat_at:
+                self.caveat_duplicate.add(at)
+                self.misfits[
+                    f"more than one caveat names {caveat.method!r} > {caveat.category!r}"
+                ] += 1
+                continue
+            self.caveat_at[key] = (at, caveat.text)
+        self.caveat_attached: set[int] = set()
 
     def _location(self, process: o.Process) -> str:
         """The code of the process's location, at the reserved code when it names none. Invalid
@@ -425,12 +481,16 @@ class _Reader:
         amount, scale = self._amount(process, e, flow)
         kind = flow.entity.flow_type
         if kind == o.FlowType.ELEMENTARY_FLOW:
+            side: Side = "input" if e.is_input else "output"
+            own = self.sides[flow.entity.id]
+            if own is not None and side != own:
+                self.off_sides.setdefault(flow.entity.id, {})[process.name or process.id] = side
             return [
                 {
                     "input": (self.biosphere, flow.entity.id),
                     "amount": amount * factor,
                     "type": "biosphere",
-                    "side": "input" if e.is_input else "output",
+                    "side": side,
                     "position": position,
                     "name": flow.entity.name,
                     "unit": flow.stored.name,
@@ -543,11 +603,19 @@ class _Reader:
         return found
 
     def methods(self) -> list[ImportedMethod]:
-        """Every impact category of every method, its factors in canonical units. A method whose
+        """Every impact category of every method, each factor in canonical units as the category's
+        direction applies it, with the side that direction names or none; a factor on a flow whose
+        category no rule places or whose placement names no side stays as stored, since
+        `biosphere_flows` counts that flow as a misfit and refuses the install. A method whose
         name is blank and a category whose category or indicator is blank are counted as misfits
-        and left out. A factor that names a location is set apart and counted, and the category
-        applies the factor without a location to every process; a flow the category characterises
-        only with factors that name a location has no factor to apply and is not supported."""
+        and left out. Each caveat a manifest carries attaches to every category of its method
+        family and published name, one naming none is counted as a misfit, and a second caveat
+        naming one already named is counted as a misfit too. A factor that names a location is set
+        apart and counted, and the category applies the factor without a location to every process;
+        a flow the category characterises only with factors that name a location has no factor to
+        apply and is not supported. An elementary exchange on the side opposite its flow counts a
+        misfit for each process that carries it and each flow the category characterises, where
+        the category states a direction."""
         out: list[ImportedMethod] = []
         for method in self.reader.read_each(o.ImpactMethod):
             family = method.name or ""
@@ -556,8 +624,16 @@ class _Reader:
                 continue
             for _category_id, category, key in self._categories(family, method):
                 owner = f"a factor of {category.name!r}"
+                direction = _direction_side(category)
+                match = self.caveat_at.get((family, category.name or ""))
+                if match is not None:
+                    at, caveat_text = match
+                    self.caveat_attached.add(at)
+                else:
+                    caveat_text = None
                 factors: list[tuple[Key, float]] = []
                 located: dict[Key, str] = {}
+                characterised: dict[str, str] = {}
                 set_apart = 0
                 for f in category.impact_factors or []:
                     flow = self.flows[_ref_id(f.flow, owner)]
@@ -567,12 +643,22 @@ class _Reader:
                             f"{_ref_name(f.flow_property, owner)!r}, not its reference property"
                         )
                     at_flow = (self.biosphere, flow.entity.id)
+                    characterised.setdefault(flow.entity.id, flow.entity.name)
                     if f.location is not None:
                         located.setdefault(at_flow, flow.entity.name)
                         set_apart += 1
                         continue
                     unit = units.by_symbol(_ref_name(f.unit, owner))
-                    factors.append((at_flow, float(f.value or 0.0) / unit.factor))
+                    stored = float(f.value or 0.0) / unit.factor
+                    side = self.sides[flow.entity.id]
+                    factors.append(
+                        (
+                            at_flow,
+                            directed(stored, direction=direction, side=side)
+                            if side is not None
+                            else stored,
+                        )
+                    )
                 applied = {flow_key for flow_key, _ in factors}
                 for flow_key, flow_name in located.items():
                     if flow_key not in applied:
@@ -580,14 +666,31 @@ class _Reader:
                             f"{family!r} > {category.name!r} characterises "
                             f"{flow_name!r} only with factors that name a location"
                         )
+                if direction is not None:
+                    for flow_id, flow_name in characterised.items():
+                        if flow_id not in self.off_sides:
+                            continue
+                        for process_name, put_side in sorted(self.off_sides[flow_id].items()):
+                            self.misfits[
+                                f"{process_name!r} puts {flow_name!r} on its {put_side} side, "
+                                f"opposite the flow's own, and {family!r} > {category.name!r}, "
+                                "which states a direction, characterises it"
+                            ] += 1
                 out.append(
                     ImportedMethod(
                         key=key,
                         unit=category.ref_unit or "",
                         factors=factors,
+                        direction=direction,
+                        caveat=caveat_text,
                         set_apart=set_apart,
                     )
                 )
+        for at, caveat in enumerate(self.caveats):
+            if at not in self.caveat_attached and at not in self.caveat_duplicate:
+                self.misfits[
+                    f"caveat of {caveat.method!r} names no category {caveat.category!r}"
+                ] += 1
         return out
 
     def weightings(self) -> list[ImportedWeighting]:
@@ -635,7 +738,7 @@ def read_background(path: Path, name: str, *, foreground: frozenset[str]) -> Imp
     the processes named in foreground install nothing, and a package that does not fit the
     canonical shape is refused."""
     with ZipReader(str(path)) as reader:
-        state = _Reader(reader, name, foreground)
+        state = _Reader(reader, name, foreground, _caveats(path))
         datasets: dict[Key, Dataset] = {}
         for process in state.processes:
             datasets.update(state.datasets(process))
@@ -653,6 +756,14 @@ def read_background(path: Path, name: str, *, foreground: frozenset[str]) -> Imp
         )
         require_canonical(name, state.misfits)
     return imported
+
+
+def _caveats(path: Path) -> list[Caveat]:
+    """The caveats a package's manifest carries, and none when the zip carries no manifest."""
+    with zipfile.ZipFile(path) as zipped:
+        if MANIFEST not in zipped.namelist():
+            return []
+    return read_manifest(path).caveats
 
 
 def require_canonical(name: str, misfits: Mapping[str, int]) -> None:

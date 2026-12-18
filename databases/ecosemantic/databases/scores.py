@@ -17,7 +17,6 @@ from ecosemantic.engine.background import Background
 from ecosemantic.engine.calculation import Calculation
 from ecosemantic.errors import Invalid
 from ecosemantic.model import units
-from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import Database
 from ecosemantic.package.background import Import
 from ecosemantic.package.compile import compile_background
@@ -63,7 +62,7 @@ def score_every_dataset(imported: Import, *, name: str, compiled: Path | None = 
     loaded = Background.load(destination)
     calculation = Calculation(loaded)
     stopwatch.lap("load")
-    methods = [Method.of(method.key, method.unit) for method in imported.methods]
+    methods = [method.method() for method in imported.methods]
     codes = [code for _, code in imported.datasets]
     table = np.asarray(calculation.intensities(methods).values()).reshape(len(methods), -1)
     positions = {code: loaded.dataset_at(code, "the import") for code in codes}
@@ -95,10 +94,9 @@ def relative_differences(
 ) -> dict[K, float]:
     """Each score both sides compute, by `relative`: its absolute difference over the larger of the
     two magnitudes, and zero for a pair whose two magnitudes are at most 1e-12 of its group's
-    largest magnitude in `other`, the published or independent side: a column the core scores
-    thousands of times larger than the reference, as BAFU's Water use, would otherwise call a
-    reference score of 0.002 equal to a core score of 13.8. A group's magnitude is taken over
-    `other`'s scores in it."""
+    largest magnitude in `other`, the published or independent side, so a column the core scores
+    far larger than the reference cannot make a small reference score negligible. A group's
+    magnitude is taken over `other`'s scores in it."""
     scales: dict[str, float] = {}
     for key, value in other.items():
         name = group(key)

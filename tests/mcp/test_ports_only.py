@@ -55,6 +55,13 @@ async def test_a_positive_input_to_a_treatment_is_named_by_the_write_and_every_c
             "search_methods", {"database": FIXTURE_DB, "query": "climate"}
         )
         method_id = methods.structured_content["items"][0]["id"]
+        factors = await client.call_tool(
+            "list_factors", {"database": FIXTURE_DB, "method_id": method_id}
+        )
+        assert [factor["name"] for factor in factors.structured_content["items"]] == [
+            "Carbon dioxide, fossil",
+            "Methane, fossil",
+        ]
         scored = await client.call_tool(
             "calculate_impact", {"product_system_id": system_id, "method_id": method_id}
         )

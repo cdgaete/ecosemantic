@@ -1,6 +1,6 @@
 """The (process, column) pairs a BAFU validation knows differ beyond its tolerance, keyed by the
-process's id and the workbook column's header so neither BAFU's names nor its values are written
-into the package."""
+process's id and the workbook column's header, and the cause a profile states for a column's
+differences, so neither BAFU's names nor its values are written into the package."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import csv
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict
 
 from ecosemantic.errors import Invalid
 
@@ -20,6 +22,16 @@ class Difference:
 
     process_id: str
     column: str
+
+
+class Cause(BaseModel):
+    """Why the scores of one workbook column differ from the workbook's, and the measurement
+    that shows it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    cause: str
+    measurement: str
 
 
 def _order(row: Difference) -> tuple[str, str]:

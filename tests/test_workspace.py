@@ -444,6 +444,7 @@ def test_every_method_answers_on_the_fixture_database(
     steel = db.search_processes("steel").items[0]
     co2 = db.search_elementary_flows("carbon dioxide").items[0]
     assert db.search_methods("climate").items
+    assert db.list_factors(GWP_ID).items
     assert db.get_background_process(steel.ref.id).value.name == steel.name
     assert db.get_elementary_flow(co2.ref.id).value.name == co2.name
     assert db.list_vocabulary("units").value

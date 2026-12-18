@@ -7,9 +7,24 @@ from pathlib import Path
 
 import pytest
 
-from ecosemantic.databases.bafu.differences import Difference, read_differences, write_differences
-from ecosemantic.databases.bafu.profile import RELEASES, Column, read_profile, recorded, versions
+from ecosemantic.databases import profiles
+from ecosemantic.databases.bafu.differences import (
+    Cause,
+    Difference,
+    read_differences,
+    write_differences,
+)
+from ecosemantic.databases.bafu.profile import (
+    RELEASES,
+    Column,
+    Profile,
+    read_profile,
+    recorded,
+    versions,
+)
+from ecosemantic.databases.profiles import write_profile
 from ecosemantic.errors import Invalid, NotFound
+from ecosemantic.package.manifest import Caveat
 
 PAIRS = (
     Difference(process_id="06f1a9d2-4c6a-3a0b-9f24-1d3cba8e5f70", column="Water use [m3 world eq]"),
@@ -57,7 +72,7 @@ def test_the_shipped_profile_pins_the_2026_v1_packs_and_columns() -> None:
     assert profile.validated is not None
     assert profile.validated.processes == 11947
     assert profile.validated.columns == 46
-    assert profile.validated.differences == 12402
+    assert profile.validated.differences == 658
     assert profile.validated.largest_rel_diff_within_tolerance == 8.327755357860483e-05
     assert (profile.unlinked, profile.differences) == (
         "unlinked-2026-v1.csv",
@@ -74,6 +89,38 @@ def test_a_version_without_a_profile_names_the_versions_carried() -> None:
         read_profile("2025-v1")
     assert "2025-v1" in str(missing.value)
     assert "2026-v1" in str(missing.value)
+
+
+def test_every_column_the_recorded_list_holds_states_its_cause() -> None:
+    profile = read_profile("2026-v1")
+    listed = recorded(profile.differences)
+    assert listed is not None
+    assert {row.column for row in read_differences(listed)} == set(profile.causes)
+
+
+def test_the_release_profile_names_two_caveats() -> None:
+    assert {(c.method, c.category) for c in read_profile("2026-v1").caveats} == {
+        ("ILCD 2011 Midpoint+", "Climate change"),
+        ("IPCC 2021", "IPCC 2021 GWP 100 (non-fossil CO2 uptake and emission)"),
+    }
+
+
+def test_a_profiles_causes_survive_a_rewrite(tmp_path: Path) -> None:
+    header = read_profile("2026-v1").columns[-1].header
+    profile = read_profile("2026-v1").model_copy(
+        update={
+            "causes": {header: Cause(cause="a differing category", measurement="the workbook")},
+            "caveats": (
+                Caveat(method="ILCD 2011 Midpoint+", category="Climate change", text="Read."),
+            ),
+        }
+    )
+
+    write_profile(profile, tmp_path, profile.version)
+    restored = profiles.read_profile(Profile, tmp_path, profile.version)
+
+    assert restored.causes == profile.causes
+    assert restored.caveats == profile.caveats
 
 
 def test_the_differences_round_trip_in_process_and_column_order(tmp_path: Path) -> None:

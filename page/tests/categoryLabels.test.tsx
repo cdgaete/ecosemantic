@@ -48,6 +48,8 @@ it('names the indicator under the top contributions chart', async () => {
 })
 
 const secondFamily = {
+  caveat: null,
+  direction: null,
   id: 'm_second',
   impact_category: 'water use',
   impact_method: 'aware',

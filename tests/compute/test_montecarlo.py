@@ -207,7 +207,12 @@ def test_paired_delta_is_the_median_of_the_draw_by_draw_differences() -> None:
 
 
 def _sampled(samples: list[float], dropped: list[int]) -> MonteCarloResult:
-    method = Method.of(("db", "IPCC", "climate change", "climate change"), "kg CO2-Eq")
+    method = Method.of(
+        ("db", "IPCC", "climate change", "climate change"),
+        "kg CO2-Eq",
+        direction=None,
+        caveat=None,
+    )
     return MonteCarloResult(
         database=FIXTURE_DATABASE,
         n=len(samples),

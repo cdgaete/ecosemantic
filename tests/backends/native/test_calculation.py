@@ -23,7 +23,12 @@ from ecosemantic.model.refs import (
 )
 from ecosemantic.ports.types import System
 
-GWP = Method.of(("fixture", "gwp", "climate change", "GWP100"), "kg CO2-Eq")
+GWP = Method.of(
+    ("fixture", "gwp", "climate change", "GWP100"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
 WIDGET = [DemandItem(ref=ForegroundRef(code="widget"), amount=1.0)]
 PAPER = [DemandItem(ref=BackgroundRef(database=FIXTURE_DB, id=CODES["paper"]), amount=1.0)]
 
@@ -120,7 +125,7 @@ async def test_a_contribution_tree_takes_one_foreground_item_on_a_product_system
 async def test_a_method_or_a_database_the_store_lacks_is_not_found(
     calculation: NativeCalculation,
 ) -> None:
-    noise = Method.of(("fixture", "noise", "decibel", "decibel"), "dB")
+    noise = Method.of(("fixture", "noise", "decibel", "decibel"), "dB", direction=None, caveat=None)
     with pytest.raises(NotFound, match=r"lacks methods \['fixture > noise > decibel > decibel'\]"):
         await calculation.score(fixture_system(), WIDGET, noise)
     with pytest.raises(NotFound, match="no database 'nowhere'"):

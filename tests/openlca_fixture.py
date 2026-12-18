@@ -3,10 +3,21 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import olca_schema as o
 from olca_schema.zipio import ZipWriter
+
+from ecosemantic.package.manifest import (
+    SCHEMA_VERSION,
+    BaseDatabase,
+    Caveat,
+    Manifest,
+    write_manifest,
+)
 
 NS = uuid.UUID("7d1a2b3c-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
 NAME = "fixture-olca"
@@ -65,6 +76,25 @@ SHARED_CODE = "NA"
 SHARED_NAMES = ("Namibia", "Northern Appalachia")
 WIDGET_CLIMATE = 8.62
 WIDGET_WATER = 0.02
+
+
+def attach_manifest(path: Path, caveats: Sequence[Caveat]) -> Path:
+    """Append a release manifest carrying the given caveats to the package at path."""
+    write_manifest(
+        path,
+        Manifest(
+            mode="release",
+            name=NAME,
+            version="1",
+            schema_version=SCHEMA_VERSION,
+            built_at=datetime(2026, 1, 1, tzinfo=UTC),
+            base=BaseDatabase(name=NAME, version="1"),
+            systems=[],
+            datasets=[],
+            caveats=list(caveats),
+        ),
+    )
+    return path
 
 
 def _ref(kind: o.RefType, entity_id: str, name: str) -> o.Ref:
@@ -208,6 +238,8 @@ def build_package(
     cas: dict[str, str] | None = None,
     weighting_sets: bool = False,
     bad_weighting: bool = False,
+    directions: dict[str, Literal["INPUT", "OUTPUT"]] | None = None,
+    water_returned: bool = False,
 ) -> Path:
     """Write the package as a zip at path and return it. `publisher_flows` adds one elementary
     flow under each of four publisher conventions, taken by the electricity process; `extra_flows`
@@ -216,12 +248,20 @@ def build_package(
     location records USLCI carries under one code, and `shared_code_used` puts the electricity and
     refinery processes at one each; `weighting_sets` gives the method a set stating a weight per
     category, a set stating a normalisation per category and a set naming neither, and
-    `bad_weighting` adds to the first a factor naming a category no method of the package lists."""
+    `bad_weighting` adds to the first a factor naming a category no method of the package lists;
+    `directions` writes the direction the map gives each of the categories it keys; and
+    `water_returned` adds to the electricity process an output exchange of the water resource."""
     added: dict[str, tuple[str, str]] = dict(extra_flows or {})
     if publisher_flows:
         added |= {
             key: (name, category) for key, (name, category, _taken_in) in PUBLISHER_FLOWS.items()
         }
+
+    def direction(key: str) -> o.Direction | None:
+        """The direction the map gives the category under key, or none."""
+        if directions is None or key not in directions:
+            return None
+        return o.Direction(directions[key])
 
     def fields(key: str, given: dict[str, object]) -> dict[str, object]:
         """A process's own fields, with the category and the tags these maps give it."""
@@ -337,6 +377,7 @@ def build_package(
                     ),
                     _exchange(2, "co2", 1.0, is_input=False),
                     *_taken(PUBLISHER_FLOWS if publisher_flows else {}),
+                    *([_exchange(100, "water", 0.5, is_input=False)] if water_returned else []),
                 ],
                 location=at(SHARED_CODE) if shared_code_used else at(),
                 location_id=_shared_location_id(SHARED_NAMES[0]) if shared_code_used else None,
@@ -455,12 +496,14 @@ def build_package(
             id=_id("category", "climate"),
             name="climate change",
             ref_unit="kg CO2-Eq",
+            direction=direction("climate"),
             impact_factors=climate_factors,
         )
         water = o.ImpactCategory(
             id=_id("category", "water"),
             name="water use",
             ref_unit="m3",
+            direction=direction("water"),
             impact_factors=[_impact("water", "Volume", "m3", 1.0)],
         )
         writer.write(climate)
@@ -511,6 +554,7 @@ def build_package(
                 id=_id("category", "land"),
                 name="land use",
                 ref_unit="m2*a",
+                direction=direction("land"),
                 impact_factors=[_impact("water", "Volume", "m3", 1.0)],
             )
             writer.write(land)

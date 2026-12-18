@@ -47,6 +47,7 @@ def _revise(
         version=VERSION,
         revision=revision,
         corrections=corrections,
+        caveats=(),
         now=NOW,
     )
     return destination

@@ -9,8 +9,8 @@ from ecosemantic.engine.calculation import Calculation
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import Database, DemandItem, ForegroundRef
 
-GWP_METHOD = Method.of(GWP, "kg CO2-Eq")
-WATER_METHOD = Method.of(WATER, "m3")
+GWP_METHOD = Method.of(GWP, "kg CO2-Eq", direction=None, caveat=None)
+WATER_METHOD = Method.of(WATER, "m3", direction=None, caveat=None)
 WIDGET = [DemandItem(ref=ForegroundRef(code="widget"), amount=1.0)]
 SMALL = Database(
     name="small",
@@ -19,7 +19,12 @@ SMALL = Database(
     version="1",
     system_model="unit process",
 )
-SMALL_GWP = Method.of(("small", "gwp", "climate change", "GWP100"), "kg CO2-Eq")
+SMALL_GWP = Method.of(
+    ("small", "gwp", "climate change", "GWP100"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
 
 
 def small(

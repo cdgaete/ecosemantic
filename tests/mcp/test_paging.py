@@ -8,8 +8,8 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
-from ecosemantic.conformance.data import FIXTURE_DB
-from ecosemantic.model.entities import ProductSystem
+from ecosemantic.conformance.data import FIXTURE_DB, GWP
+from ecosemantic.model.entities import ProductSystem, method_id
 
 
 def valid_calls(system_id: uuid.UUID) -> dict[str, dict[str, Any]]:
@@ -19,6 +19,10 @@ def valid_calls(system_id: uuid.UUID) -> dict[str, dict[str, Any]]:
         "search_processes": {"database": FIXTURE_DB, "query": "steel"},
         "search_elementary_flows": {"database": FIXTURE_DB, "query": "fossil"},
         "search_methods": {"database": FIXTURE_DB, "query": "fixture"},
+        "list_factors": {
+            "database": FIXTURE_DB,
+            "method_id": method_id(" > ".join(GWP)),
+        },
         "get_product_system_log": system,
         "calculate_inventory": system,
     }

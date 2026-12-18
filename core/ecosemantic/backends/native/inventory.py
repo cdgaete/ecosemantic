@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import cast
 
+from ecosemantic.backends.native.catalog import method_from_row
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.errors import NotFound
 from ecosemantic.model.entities import ExchangeType, Method, method_named
@@ -20,11 +21,14 @@ from ecosemantic.ports.types import (
     DatabaseSummary,
     ElementaryFlow,
     Factor,
+    FlowType,
     Location,
     Page,
     WeightingFactor,
     WeightingSet,
+    directed,
     factor_page,
+    flow_side,
 )
 
 _UNITS = "SELECT DISTINCT unit FROM processes"
@@ -48,7 +52,7 @@ _WEIGHTING_FACTORS = (
     ' WHERE s.family = ? ORDER BY f."row", f.position'
 )
 _FACTOR_FLOWS = (
-    "SELECT code, name, compartment, sub_compartment, unit FROM flows"
+    "SELECT code, name, compartment, sub_compartment, unit, flow_type FROM flows"
     " WHERE code IN (SELECT unnest(?::VARCHAR[]))"
 )
 _FLOWS = (
@@ -227,9 +231,17 @@ class NativeInventory:
 
     async def list_methods(self, database: str, impact_method: str | None = None) -> list[Method]:
         def read() -> list[Method]:
-            rows = self.store.catalog(database).execute("SELECT key, unit FROM methods").fetchall()
+            rows = (
+                self.store.catalog(database)
+                .execute("SELECT key, unit, direction, caveat FROM methods")
+                .fetchall()
+            )
             return sorted(
-                (Method.of(tuple(key), unit) for key, unit in rows), key=lambda m: m.tuple
+                (
+                    method_from_row(key, unit, direction, caveat)
+                    for key, unit, direction, caveat in rows
+                ),
+                key=lambda m: m.tuple,
             )
 
         methods = await self.store.run(database, read)
@@ -346,14 +358,17 @@ class NativeInventory:
         elementary_flows = self.store.elementary_flows_of(owner)
 
         def read() -> list[Factor]:
-            factors = self.store.background(owner).factors_of(method_id)
+            background = self.store.background(owner)
+            method = background.method(method_id)
+            factors = background.factors_of(method_id)
             rows = (
                 self.store.catalog(owner)
                 .execute(_FACTOR_FLOWS, [[code for code, _ in factors]])
                 .fetchall()
             )
             described = {
-                code: (name, compartment, sub, unit) for code, name, compartment, sub, unit in rows
+                code: (name, compartment, sub, unit, flow_type)
+                for code, name, compartment, sub, unit, flow_type in rows
             }
             missing = [code for code, _ in factors if code not in described]
             if missing:
@@ -366,6 +381,14 @@ class NativeInventory:
                     sub_compartment=described[code][2],
                     unit=described[code][3],
                     factor=factor,
+                    published=directed(
+                        factor,
+                        method.direction,
+                        flow_side(
+                            cast(FlowType, described[code][4]),
+                            described[code][2],
+                        ),
+                    ),
                 )
                 for code, factor in factors
             ]

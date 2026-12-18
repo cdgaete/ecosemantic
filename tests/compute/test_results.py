@@ -9,7 +9,12 @@ from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import DemandItem, ForegroundRef
 from ecosemantic.ports.types import Cut, Score, TreeNode
 
-GWP = Method.of(("db", "IPCC", "climate change", "climate change"), "kg CO2-Eq")
+GWP = Method.of(
+    ("db", "IPCC", "climate change", "climate change"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
 TOTAL = Score(value=1.0, unit="kg CO2-Eq", method_id=GWP.id)
 
 

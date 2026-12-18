@@ -11,6 +11,7 @@ from typing import cast
 
 from ecosemantic.compute.totals import weighted_sum
 from ecosemantic.databases.bafu.differences import (
+    Cause,
     Difference,
     read_differences,
     write_differences,
@@ -296,6 +297,21 @@ def _listed(
     ]
 
 
+def _uncaused(by_column: Mapping[str, ColumnDifferences], causes: Mapping[str, Cause]) -> list[str]:
+    """Every workbook column the run found differences in that the profile states no cause for,
+    and every column the profile states a cause for that the run found no difference in."""
+    missing = [
+        f"column {header!r} holds {found.count} listed differences and the profile states no cause"
+        for header, found in sorted(by_column.items())
+        if header not in causes
+    ]
+    return missing + [
+        f"the profile states a cause for {header!r}, which holds no listed difference"
+        for header in sorted(causes)
+        if header not in by_column
+    ]
+
+
 def validate(
     bundle: Path,
     *,
@@ -315,9 +331,11 @@ def validate(
     dataset's production, so a waste treatment the core produces at minus one unit is compared per
     the unit the workbook treats. The total column is compared against the weighted sum of the
     categories the profile's named weighting set weights, normalised as it states. A pair beyond
-    the profile's tolerance is a difference; when a differences list is
-    named, a difference the list lacks and a pair the list holds within the tolerance are
-    mismatches, and with no list the differences are answered and not compared."""
+    the profile's tolerance is a difference; when a differences list is named, a difference the
+    list lacks and a pair the list holds within the tolerance are mismatches, and with no list the
+    differences are answered and not compared. Every run mismatches a column that holds
+    differences and that the profile states no cause for, and a column the profile states a cause
+    for that holds no difference."""
     stopwatch = Stopwatch()
 
     imported = read_background(bundle, bundle.stem, foreground=frozenset())
@@ -337,6 +355,7 @@ def validate(
     beyond, largest, by_column = _differences(core, other, profile.tolerance)
     if differences is not None:
         mismatches += _listed(beyond, core, other, differences)
+    mismatches += _uncaused(by_column, profile.causes)
     stopwatch.lap("compare")
     return Validation(
         processes=len(rows),

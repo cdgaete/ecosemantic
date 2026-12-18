@@ -24,7 +24,7 @@ CONTENT_HASH = "9c1d2f" + "0" * 54 + "ab12"
 def method(family: str, category: str, indicator: str) -> Method:
     """A method as ecoinvent-3.13-cutoff holds it: its database first, then family, category and
     indicator."""
-    return Method.of((DATABASE, family, category, indicator), UNIT)
+    return Method.of((DATABASE, family, category, indicator), UNIT, direction=None, caveat=None)
 
 
 @pytest.mark.parametrize(

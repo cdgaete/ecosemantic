@@ -29,9 +29,19 @@ from ecosemantic.ports.types import (
 )
 from tests.engine.test_montecarlo import feeding, lognormal, looped_demand
 
-GWP = Method.of(("fixture", "gwp", "climate change", "GWP100"), "kg CO2-Eq")
-WATER = Method.of(("fixture", "water", "water use", "m3"), "m3")
-LOOP_GWP = Method.of(("looped", "gwp", "climate change", "GWP100"), "kg CO2-Eq")
+GWP = Method.of(
+    ("fixture", "gwp", "climate change", "GWP100"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
+WATER = Method.of(("fixture", "water", "water use", "m3"), "m3", direction=None, caveat=None)
+LOOP_GWP = Method.of(
+    ("looped", "gwp", "climate change", "GWP100"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
 WIDGET = [DemandItem(ref=ForegroundRef(code="widget"), amount=1.0)]
 
 

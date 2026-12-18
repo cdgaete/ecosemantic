@@ -22,14 +22,12 @@ export function IndicatorDetail({ name, item }: { name: string; item: string }) 
   if (tree.error) return <p className="min-w-0 text-destructive">{tree.error.message}</p>
   if (tree.data === undefined) return <p className="min-w-0 text-muted-foreground">Loading…</p>
   const found = findIndicator(tree.data.value, item)
-  const rows: [string, string][] =
-    found === null
-      ? []
-      : [
-          ['Family', found.family.name],
-          ['Category', found.category.name],
-          ['Unit', found.method.unit],
-        ]
+  const rows: [string, string][] = []
+  if (found !== null) {
+    rows.push(['Family', found.family.name], ['Category', found.category.name])
+    if (found.method.direction !== null) rows.push(['Direction', found.method.direction])
+    rows.push(['Unit', found.method.unit])
+  }
   const columns: Column<Factor>[] = [
     {
       key: 'flow',
@@ -43,13 +41,36 @@ export function IndicatorDetail({ name, item }: { name: string; item: string }) 
     { key: 'compartment', header: 'Compartment', render: (factor) => factor.compartment },
     { key: 'sub', header: 'Sub-compartment', render: (factor) => factor.sub_compartment ?? '' },
     { key: 'unit', header: 'Unit', render: (factor) => factor.unit },
-    { key: 'factor', header: 'Factor', align: 'right', render: (factor) => <span className={NUMERIC}>{formatAmount(factor.factor)}</span> },
+    {
+      key: 'factor',
+      header: 'Factor',
+      align: 'right',
+      render: (factor) => (
+        <span className={NUMERIC}>
+          {formatAmount(factor.factor)}
+          {factor.published === factor.factor ? null : (
+            <>
+              {' '}
+              <span className="text-muted-foreground">{`published ${formatAmount(factor.published)}`}</span>
+            </>
+          )}
+        </span>
+      ),
+    },
   ]
   return (
     <section aria-label={found === null ? item : found.method.indicator} className="flex min-w-0 flex-col">
       <DetailHeader title={found === null ? item : found.method.indicator} />
       <Facts rows={rows} />
       <Section title="Factors" sectionKey={`explorer:${name}:${item}:factors`}>
+        {found === null || found.method.caveat === null ? null : (
+          <p
+            role="note"
+            className="mb-2 min-w-0 rounded-md border border-warning/30 bg-warning-muted px-2 py-1.5 text-xs break-words text-warning-foreground"
+          >
+            {found.method.caveat}
+          </p>
+        )}
         <ListingFilter
           id="explorer-factor-filter"
           label="Filter the factors"

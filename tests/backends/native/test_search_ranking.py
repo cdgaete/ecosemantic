@@ -12,12 +12,13 @@ from ecosemantic.backends.native.catalog import catalog_rows, write_catalog
 from ecosemantic.backends.native.search import NativeSearch
 from ecosemantic.backends.native.store import FORMAT, Entry, NativeStore
 from ecosemantic.conformance.data import PROCESSES
+from ecosemantic.engine.background import FORMAT as BACKGROUND_FORMAT
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import Database
 from ecosemantic.package.background import Import, ImportedMethod
 
 NAME = "ranking"
-# a catalog alone: no background is compiled, so its fingerprint names none
+# a background manifest stands in for the compiled background the store checks before a catalog
 DATABASE = Database(
     name=NAME,
     elementary_flows=f"{NAME}-biosphere",
@@ -119,7 +120,10 @@ def imported() -> Import:
         }
         for at, (name, (compartment, sub_compartment), cas) in enumerate(FLOW_ROWS)
     }
-    methods = [ImportedMethod(key=key, unit="unit", factors=[]) for key in METHOD_KEYS]
+    methods = [
+        ImportedMethod(key=key, unit="unit", factors=[], direction=None, caveat=None)
+        for key in METHOD_KEYS
+    ]
     return Import(
         database=NAME,
         biosphere=DATABASE.elementary_flows,
@@ -137,6 +141,11 @@ def search(tmp_path_factory: pytest.TempPathFactory) -> Iterator[NativeSearch]:
     build = target / "builds" / "fixed"
     build.mkdir(parents=True)
     write_catalog(build / "catalog.duckdb", catalog_rows(imported()))
+    background = build / "background"
+    background.mkdir()
+    (background / "background.json").write_text(
+        json.dumps({"format": BACKGROUND_FORMAT}), encoding="utf-8"
+    )
     entry = Entry(format=FORMAT, database=DATABASE, bundle="0" * 64)
     (build / "entry.json").write_text(entry.model_dump_json(), encoding="utf-8")
     (target / "current").write_text("fixed", encoding="utf-8")
@@ -177,7 +186,13 @@ def fts5() -> sqlite3.Connection:
     )
     connection.executemany(
         "INSERT INTO methods(key, spec) VALUES (?,?)",
-        [(json.dumps(list(key)), Method.of(key, "unit").spec) for key in METHOD_KEYS],
+        [
+            (
+                json.dumps(list(key)),
+                Method.of(key, "unit", direction=None, caveat=None).spec,
+            )
+            for key in METHOD_KEYS
+        ],
     )
     for table in ("processes", "flows", "methods"):
         connection.execute(f"INSERT INTO {table}_fts({table}_fts) VALUES('rebuild')")

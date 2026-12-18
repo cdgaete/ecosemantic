@@ -52,6 +52,8 @@ GWP = Method(
     impact_method="IPCC",
     impact_category="climate change",
     indicator="GWP100",
+    direction=None,
+    caveat=None,
 )
 
 

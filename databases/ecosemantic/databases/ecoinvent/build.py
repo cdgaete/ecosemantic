@@ -84,6 +84,7 @@ def build(
             version=release.version,
             revision=revision,
             corrections=corrections,
+            caveats=(),
             now=now,
         )
     finally:

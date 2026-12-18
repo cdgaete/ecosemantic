@@ -156,10 +156,50 @@ total:
   weighting_set: Total (water resources, evaporated; for BAFU database)
 unlinked: unlinked-2026-v1.csv
 differences: differences-2026-v1.csv
+revision: 2
+corrections: null
+causes:
+  Energy resources [UBP]:
+    cause: The workbook gives Energy, gross calorific value, in biomass, resource
+      correction no factor in Ecological Scarcity 2021's Energy resources, where the
+      pack gives it 2.8 and the core applies it.
+    measurement: Every process scored with this factor and the ten resource-correction
+      factors of Mineral resources taken as zero agrees with the workbook within the
+      tolerance in every column, the largest difference 5.8e-5; over the rows beyond
+      the tolerance, this flow's inventory alone accounts for each one's difference
+      within 1.9e-9.
+  Mineral resources [UBP]:
+    cause: The workbook gives the ten flows named '..., resource correction' that
+      Ecological Scarcity 2021's Mineral resources characterises (aluminium, chromium,
+      copper, gravel, iron, lead, nickel, sand, tin and zinc) no factor, where the
+      pack gives each the factor of the resource it corrects and the core applies
+      it, as openLCA 2.7.0 does.
+    measurement: Every process scored with those ten factors and the one of Energy
+      resources taken as zero agrees with the workbook within the tolerance in every
+      column, the largest difference 5.8e-5. On eight datasets openLCA 2.7.0 scored
+      on the pack, openLCA agrees with the core within 1.2e-8 and differs from the
+      core with the ten factors at zero by 4.4e-8 to 1.9e-6, as the workbook does.
+  Total [UBP]:
+    cause: The total sums Energy resources and Mineral resources, so it differs from
+      the workbook where either of them does.
+    measurement: Every row beyond the tolerance in this column is a row whose Energy
+      resources or Mineral resources is beyond it; with the workbook's values of those
+      two columns in place of the core's, every one agrees within 9.0e-8.
+caveats:
+- method: ILCD 2011 Midpoint+
+  category: Climate change
+  text: openLCA's LCIA methods package, as BAFU:2026 v1.1 ships it, gives Carbon dioxide,
+    in air and Carbon dioxide (Resource/unspecified) -1.0 in a category of direction
+    OUTPUT, so the uptake of CO2 scores as warming, here as in openLCA.
+- method: IPCC 2021
+  category: IPCC 2021 GWP 100 (non-fossil CO2 uptake and emission)
+  text: openLCA's LCIA methods package, as BAFU:2026 v1.1 ships it, gives Carbon dioxide,
+    in air no factor in this category, so it counts biogenic CO2 emissions and no
+    uptake. IPCC 2021 GWP 100 (non-fossil CO2 uptake and emission; emissions to all
+    compartments) counts both.
 tolerance: 0.0001
 validated:
   processes: 11947
   columns: 46
-  differences: 12402
+  differences: 658
   largest_rel_diff_within_tolerance: 8.327755357860483e-05
-revision: 1

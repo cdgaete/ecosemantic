@@ -563,7 +563,7 @@ async def test_http_transport_serves_the_tools_and_the_page(
         assert listener.token is None
         async with Client(f"{listener.url}/mcp") as client:
             names = [t.name for t in await client.list_tools()]
-        assert names == ROSTER and len(names) == 71
+        assert names == ROSTER and len(names) == 72
         page = await asyncio.to_thread(
             lambda: urllib.request.urlopen(f"{listener.url}/systems/x", timeout=5).read()
         )

@@ -283,6 +283,8 @@ const INVENTORY_LISTING_KEYS = { ...LISTING_KEYS, database: true, credit_loops: 
 const SYSTEM_READ_KEYS = { kind: true, value: true, hint: true, view_url: true, open_requests: true, uncertain_reads: true } satisfies Record<keyof SystemRead, true>
 
 const METHOD_KEYS = {
+  caveat: true,
+  direction: true,
   id: true,
   tuple: true,
   spec: true,
@@ -551,6 +553,7 @@ const FACTOR_KEYS = {
   sub_compartment: true,
   unit: true,
   factor: true,
+  published: true,
 } satisfies Record<keyof Factor, true>
 
 const TERM_KEYS = { value: true, detail: true } satisfies Record<keyof Term, true>

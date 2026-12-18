@@ -36,12 +36,14 @@ from ecosemantic.mcp.copies import (
     send_to_cloud,
 )
 from ecosemantic.mcp.discovery import (
+    FactorListing,
     MethodListing,
     Term,
     VocabularyKind,
     get_background_process,
     get_elementary_flow,
     list_databases,
+    list_factors,
     list_vocabulary,
     search_elementary_flows,
     search_methods,
@@ -626,6 +628,23 @@ class Database:
         """The `search_methods` tool."""
         return self.workspace.call(
             search_methods, database=self.name, query=query, limit=limit, cursor=cursor
+        )
+
+    def list_factors(
+        self,
+        method_id: str,
+        query: str | None = None,
+        limit: Limit = 20,
+        cursor: str | None = None,
+    ) -> FactorListing:
+        """The `list_factors` tool."""
+        return self.workspace.call(
+            list_factors,
+            database=self.name,
+            method_id=method_id,
+            query=query,
+            limit=limit,
+            cursor=cursor,
         )
 
     def get_background_process(

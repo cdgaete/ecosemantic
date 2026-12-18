@@ -18,8 +18,22 @@ from ecosemantic.model.entities import DISTRIBUTION_IDS, Method, Uncertainty
 from ecosemantic.model.refs import Database
 
 Axis = Literal["product", "activity", "flow"]
-FORMAT = 1
+FORMAT = 2
 _PARAMETERS = ("loc", "scale", "minimum", "maximum")
+
+
+def require_format(directory: Path) -> None:
+    """NotFound for a directory holding no saved background, Invalid for a format this engine
+    does not read."""
+    manifest_path = directory / "background.json"
+    if not manifest_path.is_file():
+        raise NotFound(f"{directory} holds no saved background")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("format") != FORMAT:
+        raise Invalid(
+            f"{directory} holds background format {manifest.get('format')!r}; "
+            f"this engine reads format {FORMAT}"
+        )
 
 
 @dataclass(frozen=True)
@@ -249,12 +263,18 @@ class Background:
             )
         return at
 
-    def factors_of(self, method_id: str) -> list[tuple[str, float]]:
-        """Each flow's code and the factor the method's category applies to it; NotFound naming
-        the id when the background holds no such method."""
+    def method(self, method_id: str) -> Method:
+        """The method its id names; NotFound naming the id when the background holds no such
+        method."""
         at = self._category.get(method_id)
         if at is None:
             raise NotFound(f"{self.database.name!r} holds no method {method_id!r}")
+        return self.methods[at]
+
+    def factors_of(self, method_id: str) -> list[tuple[str, float]]:
+        """Each flow's code and the factor the method's category applies to it; NotFound naming
+        the id when the background holds no such method."""
+        at = self._category[self.method(method_id).id]
         indices, values, indptr = self.characterization.to_csr()
         labels = self.coords["flow"].labels
         return [
@@ -331,15 +351,8 @@ class Background:
     def load(cls, directory: Path) -> Background:
         """The background saved in a directory, its arrays memory-mapped. NotFound for a
         directory holding none, Invalid for a format this engine does not read."""
-        manifest_path = directory / "background.json"
-        if not manifest_path.is_file():
-            raise NotFound(f"{directory} holds no saved background")
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest.get("format") != FORMAT:
-            raise Invalid(
-                f"{directory} holds background format {manifest.get('format')!r}; "
-                f"this engine reads format {FORMAT}"
-            )
+        require_format(directory)
+        manifest = json.loads((directory / "background.json").read_text(encoding="utf-8"))
 
         def read(name: str) -> np.ndarray:
             return np.load(directory / f"{name}.npy", mmap_mode="r", allow_pickle=False)

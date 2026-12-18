@@ -41,6 +41,7 @@ from ecosemantic.ports.types import (
     Page,
     ProcessHit,
     WeightingSet,
+    directed,
     factor_page,
     flow_side,
     page_holding,
@@ -83,7 +84,10 @@ def _scheme_of(value: str) -> str:
 
 def _listed() -> list[tuple[Method, dict[str, float]]]:
     """The fixture's two methods, built from their keys and units, each with its factors."""
-    return [(Method.of(key, unit), factors) for key, unit, factors in METHODS]
+    return [
+        (Method.of(key, unit, direction=None, caveat=None), factors)
+        for key, unit, factors in METHODS
+    ]
 
 
 def methods() -> list[Method]:
@@ -91,10 +95,11 @@ def methods() -> list[Method]:
     return [method for method, _ in _listed()]
 
 
-def _factor(flow: str, factor: float) -> Factor:
+def _factor(flow: str, factor: float, method: Method) -> Factor:
     """One of a method's factors as the fixture files it."""
     name, categories, unit = FLOWS[flow]
     compartment, sub_compartment = _compartment(categories)
+    flow_type = _flow_type(categories)
     return Factor(
         flow=ElementaryFlowRef(database=FIXTURE_BIO, id=FLOW_IDS[flow]),
         name=name,
@@ -102,6 +107,7 @@ def _factor(flow: str, factor: float) -> Factor:
         sub_compartment=sub_compartment,
         unit=unit,
         factor=factor,
+        published=directed(factor, method.direction, flow_side(flow_type, sub_compartment)),
     )
 
 
@@ -295,11 +301,12 @@ class MemoryInventory:
         cursor: str | None = None,
     ) -> Page[Factor]:
         _known(database)
-        listed = {method.id: factors for method, factors in _listed()}
+        listed = {method.id: (method, factors) for method, factors in _listed()}
         if method_id not in listed:
             raise NotFound(f"no method {method_id!r} in {database!r}")
+        method, factors = listed[method_id]
         return factor_page(
-            [_factor(flow, value) for flow, value in listed[method_id].items()],
+            [_factor(flow, value, method) for flow, value in factors.items()],
             query,
             limit,
             cursor,

@@ -56,6 +56,22 @@ const CARBON = '7033761e-a295-5042-bedc-164a1623396b'
 const METHANE = '0c722450-3926-581f-8be4-c0360f458cde'
 const GWP100 = 'm_bff077f3bd'
 
+const withMethod = (changes: Partial<Method>): Answer<MethodFamily[]> => ({
+  ...families,
+  value: families.value.map((family) => ({
+    ...family,
+    categories: family.categories.map((category) => ({
+      ...category,
+      indicators: category.indicators.map((method) => (method.id === GWP100 ? { ...method, ...changes } : method)),
+    })),
+  })),
+})
+
+const withFactor = (item: Factor): Answer<Page<Factor>> => ({
+  ...factors,
+  value: { ...factors.value, items: [item], total: 1 },
+})
+
 interface FlowsParams {
   sub_compartment?: string
   query?: string
@@ -306,4 +322,56 @@ it('the factors say how many their filter keeps', async () => {
   fireEvent.change(shown.getByLabelText('Filter the factors'), { target: { value: 'methane' } })
   await waitFor(() => expect(shown.getByText('1 factor')).toBeInTheDocument())
   expect(shown.queryByText('2 factors')).toBeNull()
+})
+
+it('shows the publisher value beside a factor the direction negated', async () => {
+  const base = factors.value.items[0]
+  readMethodTree.mockResolvedValue(withMethod({ direction: 'output' }))
+  readFactors.mockResolvedValue(withFactor({ ...base, factor: -1, published: 1 }))
+  renderAt(`/databases/fixture/methods/${GWP100}`, <Screens />)
+  const shown = await detail('GWP100')
+  const published = await shown.findByText(/published 1/)
+  expect(published.closest('td')).toHaveTextContent('-1 published 1')
+})
+
+it('shows a factor whose published value equals it without a published value', async () => {
+  const base = factors.value.items[0]
+  readMethodTree.mockResolvedValue(withMethod({ direction: 'output' }))
+  readFactors.mockResolvedValue(withFactor({ ...base, factor: 1, published: 1 }))
+  renderAt(`/databases/fixture/methods/${GWP100}`, <Screens />)
+  const shown = await detail('GWP100')
+  expect(await shown.findByText('Carbon dioxide, fossil')).toBeInTheDocument()
+  expect(shown.queryByText(/published/)).toBeNull()
+})
+
+it('shows the direction above the factors, and no direction row for a category with none', async () => {
+  const first = renderAt(`/databases/fixture/methods/${GWP100}`, <Screens />)
+  const plain = await detail('GWP100')
+  expect(await plain.findByText('Carbon dioxide, fossil')).toBeInTheDocument()
+  expect(plain.queryByText('Direction')).toBeNull()
+  first.unmount()
+
+  readMethodTree.mockResolvedValue(withMethod({ direction: 'output' }))
+  renderAt(`/databases/fixture/methods/${GWP100}`, <Screens />)
+  const shown = await detail('GWP100')
+  const direction = await shown.findByText('Direction')
+  expect(shown.getByText('output')).toBeInTheDocument()
+  const table = shown.getByRole('table')
+  expect(direction.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+it('shows a caveat above the factors, and nothing without one', async () => {
+  const first = renderAt(`/databases/fixture/methods/${GWP100}`, <Screens />)
+  const plain = await detail('GWP100')
+  expect(await plain.findByText('Carbon dioxide, fossil')).toBeInTheDocument()
+  expect(plain.queryByRole('note')).toBeNull()
+  first.unmount()
+
+  readMethodTree.mockResolvedValue(withMethod({ caveat: 'Read with care.' }))
+  renderAt(`/databases/fixture/methods/${GWP100}`, <Screens />)
+  const shown = await detail('GWP100')
+  const note = await shown.findByRole('note')
+  expect(note).toHaveTextContent('Read with care.')
+  const table = shown.getByRole('table')
+  expect(note.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })

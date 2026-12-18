@@ -13,7 +13,7 @@ from ecosemantic.databases.zolca.export.write import NotCarried, export
 from ecosemantic.errors import Conflict
 from ecosemantic.files import replace
 from ecosemantic.package.background import Import, read_background
-from ecosemantic.package.manifest import Correction
+from ecosemantic.package.manifest import Caveat, Correction
 
 
 @dataclass(frozen=True)
@@ -34,12 +34,14 @@ def build(
     out_dir: Path,
     revision: int,
     corrections: Sequence[Correction],
+    caveats: Sequence[Caveat],
     now: datetime,
 ) -> Built:
     """Write a zolca as `<out_dir>/bafu-<version>.zip` and import it under `bafu-<version>`. The
     package is exported to a staging file beside the destination, revised into a second one, and
     moved into place only once the core reads it, so a bundle the core refuses leaves nothing under
-    the final name; a destination that exists is `Conflict`."""
+    the final name; a destination that exists is `Conflict`. The manifest carries the corrections
+    and caveats given."""
     destination = out_dir / f"{database_name(version)}.zip"
     staging = out_dir / f".bafu-{version}.staging.zip"
     revised = out_dir / f".bafu-{version}.revised.zip"
@@ -55,6 +57,7 @@ def build(
             version=version,
             revision=revision,
             corrections=corrections,
+            caveats=caveats,
             now=now,
         )
         imported = read_background(revised, database_name(version), foreground=frozenset())

@@ -5,11 +5,15 @@ from pathlib import Path
 
 import pytest
 
+from ecosemantic.backends.native.install import install
+from ecosemantic.backends.native.inventory import NativeInventory
+from ecosemantic.backends.native.search import NativeSearch
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.backends.native.store import served_build as served_build_id
-from ecosemantic.conformance.background import served_build
+from ecosemantic.conformance.background import fixture_bundle, served_build
 from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, LOOP_DB
-from ecosemantic.errors import NotFound, Unavailable
+from ecosemantic.errors import Invalid, NotFound, Unavailable
+from ecosemantic.package.background import read_background
 
 
 def test_an_empty_data_directory_serves_nothing(tmp_path: Path) -> None:
@@ -97,6 +101,38 @@ def test_an_entry_of_format_3_is_refused_with_its_remedy(tmp_path: Path, bundle_
         " `ecosemantic setup openlca --package <package> --replace` for a package, or"
         " `install_database` with `replace`"
     )
+
+
+async def test_a_database_saved_at_format_1_names_the_format_on_every_read(
+    tmp_path: Path,
+) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    sources = tmp_path / "sources"
+    sources.mkdir()
+    bundle = fixture_bundle(sources)
+    install(
+        data,
+        read_background(bundle, FIXTURE_DB, foreground=frozenset()),
+        bundle,
+        version="1",
+        system_model="unit process",
+    )
+    opened = NativeStore(data)
+    try:
+        manifest = opened.path_of(FIXTURE_DB) / "background" / "background.json"
+        written = json.loads(manifest.read_text(encoding="utf-8"))
+        manifest.write_text(json.dumps(written | {"format": 1}), encoding="utf-8")
+    finally:
+        opened.close()
+    store = NativeStore(data)
+    try:
+        with pytest.raises(Invalid, match="format 1.*format 2"):
+            await NativeInventory(store).list_methods(FIXTURE_DB)
+        with pytest.raises(Invalid, match="format 1.*format 2"):
+            await NativeSearch(store).methods(FIXTURE_DB, "water")
+    finally:
+        store.close()
 
 
 def test_a_store_under_pardiso_without_pypardiso_is_refused_when_built(

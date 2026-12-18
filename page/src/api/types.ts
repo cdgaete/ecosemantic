@@ -225,6 +225,8 @@ export interface Method {
   impact_method: string
   impact_category: string
   indicator: string
+  direction: Side | null
+  caveat: string | null
 }
 export interface Score { value: number; unit: string; method_id: string }
 export interface WeightingFactor { method_id: string; normalisation: number | null; weighting: number | null }
@@ -526,6 +528,7 @@ export interface Factor {
   sub_compartment: string | null
   unit: string
   factor: number
+  published: number
 }
 export type VocabularyKind = 'units' | 'locations' | 'compartments' | 'impact_methods' | 'impact_categories'
 export interface Term { value: string; detail: string | null }

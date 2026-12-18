@@ -21,9 +21,19 @@ from ecosemantic.ports.types import (
 from tests.conftest import drawn_counts
 
 FAMILY = "value choices"
-CLIMATE = Method.of(("fixture", FAMILY, "climate change", "GWP100"), "kg CO2-Eq")
-BIOGENIC = Method.of(("fixture", FAMILY, "climate change, biogenic", "GWP100"), "kg CO2-Eq")
-WATER = Method.of(("fixture", FAMILY, "water use", "m3"), "m3")
+CLIMATE = Method.of(
+    ("fixture", FAMILY, "climate change", "GWP100"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
+BIOGENIC = Method.of(
+    ("fixture", FAMILY, "climate change, biogenic", "GWP100"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
+WATER = Method.of(("fixture", FAMILY, "water use", "m3"), "m3", direction=None, caveat=None)
 METHODS = [CLIMATE, BIOGENIC, WATER]
 SCORES = [
     Score(value=2.0, unit=CLIMATE.unit, method_id=CLIMATE.id),

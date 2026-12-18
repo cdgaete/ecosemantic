@@ -12,8 +12,13 @@ from ecosemantic.model.refs import BackgroundRef, DemandItem, ForegroundRef, Lin
 from ecosemantic.ports.types import MonteCarloConfig, System
 
 # the fixture's method as its bundle keys it: the category and the indicator in one name
-GWP_METHOD = Method.of(("fixture", "gwp", "climate change", "GWP100"), "kg CO2-Eq")
-WATER_METHOD = Method.of(("fixture", "water", "water use", "m3"), "m3")
+GWP_METHOD = Method.of(
+    ("fixture", "gwp", "climate change", "GWP100"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
+WATER_METHOD = Method.of(("fixture", "water", "water use", "m3"), "m3", direction=None, caveat=None)
 WIDGET = [DemandItem(ref=ForegroundRef(code="widget"), amount=1.0)]
 
 

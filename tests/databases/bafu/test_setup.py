@@ -94,7 +94,13 @@ def session_for(server: StubNexus) -> type:
 def a_process(tmp_path: Path) -> str:
     """The id of one process the fixture's bundle holds."""
     built = build(
-        ZOLCA, version="probe", revision=1, corrections=(), now=NOW, out_dir=tmp_path / "probe"
+        ZOLCA,
+        version="probe",
+        revision=1,
+        corrections=(),
+        caveats=(),
+        now=NOW,
+        out_dir=tmp_path / "probe",
     )
     imported = read_background(built.bundle, "bafu-probe", foreground=frozenset())
     _, code = next(iter(imported.datasets))
@@ -159,7 +165,9 @@ def _release(
 
 
 def test_not_applied_counts_what_the_bundle_holds(tmp_path: Path) -> None:
-    built = build(ZOLCA, version="probe", revision=1, corrections=(), now=NOW, out_dir=tmp_path)
+    built = build(
+        ZOLCA, version="probe", revision=1, corrections=(), caveats=(), now=NOW, out_dir=tmp_path
+    )
     assert not_applied(built.bundle) == NotApplied(
         nw_sets=1,
         dq_entries=1,

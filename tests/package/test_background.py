@@ -11,8 +11,14 @@ from olca_schema.zipio import ZipReader
 
 from ecosemantic.errors import Invalid, NotSupported
 from ecosemantic.model.entities import Uncertainty
-from ecosemantic.package.background import Import, exchange_refusal, read_background
+from ecosemantic.package.background import (
+    Import,
+    ImportedMethod,
+    exchange_refusal,
+    read_background,
+)
 from ecosemantic.package.canonical import UNSTATED, UNSTATED_NAME
+from ecosemantic.package.manifest import Caveat
 from tests.openlca_fixture import (
     FLOW_IDS,
     FLOWS,
@@ -27,6 +33,7 @@ from tests.openlca_fixture import (
     WEIGHTS,
     WEIGHTS_SET,
     WEIGHTS_UNIT,
+    attach_manifest,
     build_package,
 )
 
@@ -334,9 +341,121 @@ def test_methods_carry_factors_in_canonical_units(imported: Import) -> None:
         (f"{NAME}-biosphere", FLOW_IDS["co2"]): pytest.approx(1.0),
         (f"{NAME}-biosphere", FLOW_IDS["ch4"]): pytest.approx(28.0),
     }
-    assert dict(by_key[(NAME, METHOD, "water use", "water use")].factors) == {
-        (f"{NAME}-biosphere", FLOW_IDS["water"]): pytest.approx(1.0)
+    water = by_key[(NAME, METHOD, "water use", "water use")]
+    assert dict(water.factors) == {(f"{NAME}-biosphere", FLOW_IDS["water"]): pytest.approx(1.0)}
+    assert climate.direction is None and water.direction is None
+
+
+def _method(imported: Import, category: str) -> ImportedMethod:
+    return {m.key: m for m in imported.methods}[(NAME, METHOD, category, category)]
+
+
+def _flow_key(key: str) -> tuple[str, str]:
+    return (f"{NAME}-biosphere", FLOW_IDS[key])
+
+
+def test_a_factor_on_the_side_its_category_opposes_is_negated(tmp_path: Path) -> None:
+    imported = read_background(
+        build_package(tmp_path / "p.zip", directions={"water": "OUTPUT"}),
+        NAME,
+        foreground=frozenset(),
+    )
+    water = _method(imported, "water use")
+    climate = _method(imported, "climate change")
+    # water is a resource, an input
+    assert dict(water.factors)[_flow_key("water")] == pytest.approx(-1.0)
+    assert dict(climate.factors)[_flow_key("co2")] == pytest.approx(1.0)
+    assert water.direction == "output" and climate.direction is None
+
+
+def test_a_caveat_in_the_manifest_reaches_its_category(tmp_path: Path) -> None:
+    package = build_package(tmp_path / "caveat.zip")
+    attach_manifest(package, [Caveat(method=METHOD, category="water use", text="Read with care.")])
+    imported = read_background(package, NAME, foreground=frozenset())
+    water = _method(imported, "water use")
+    climate = _method(imported, "climate change")
+    assert water.caveat == "Read with care." and climate.caveat is None
+
+
+def test_a_caveat_naming_another_family_refuses_the_import(tmp_path: Path) -> None:
+    package = build_package(tmp_path / "caveat.zip")
+    attach_manifest(
+        package, [Caveat(method="another method", category="water use", text="Read with care.")]
+    )
+    with pytest.raises(Invalid, match="another method"):
+        read_background(package, NAME, foreground=frozenset())
+
+
+def test_a_second_caveat_naming_one_category_refuses_the_import(tmp_path: Path) -> None:
+    package = build_package(tmp_path / "caveat.zip")
+    attach_manifest(
+        package,
+        [
+            Caveat(method=METHOD, category="water use", text="Read with care."),
+            Caveat(method=METHOD, category="water use", text="Read again."),
+        ],
+    )
+    with pytest.raises(Invalid, match=f"{METHOD}.*water use"):
+        read_background(package, NAME, foreground=frozenset())
+
+
+def test_a_factor_on_the_side_its_category_names_is_applied_as_stored(tmp_path: Path) -> None:
+    imported = read_background(
+        build_package(tmp_path / "p.zip", directions={"water": "INPUT", "climate": "OUTPUT"}),
+        NAME,
+        foreground=frozenset(),
+    )
+    water = _method(imported, "water use")
+    climate = _method(imported, "climate change")
+    assert dict(water.factors)[_flow_key("water")] == pytest.approx(1.0)
+    assert dict(climate.factors) == {
+        _flow_key("co2"): pytest.approx(1.0),
+        _flow_key("ch4"): pytest.approx(28.0),
     }
+
+
+def test_an_input_category_negates_an_emission(tmp_path: Path) -> None:
+    imported = read_background(
+        build_package(tmp_path / "p.zip", directions={"climate": "INPUT"}),
+        NAME,
+        foreground=frozenset(),
+    )
+    climate = _method(imported, "climate change")
+    assert dict(climate.factors) == {
+        _flow_key("co2"): pytest.approx(-1.0),
+        _flow_key("ch4"): pytest.approx(-28.0),
+    }
+
+
+def test_a_located_factor_is_set_apart_in_a_category_with_a_direction(tmp_path: Path) -> None:
+    imported = read_background(
+        build_package(tmp_path / "p.zip", regional=True, directions={"climate": "INPUT"}),
+        NAME,
+        foreground=frozenset(),
+    )
+    climate = _method(imported, "climate change")
+    assert dict(climate.factors)[_flow_key("co2")] == pytest.approx(-1.0)
+    assert climate.set_apart == 1
+
+
+def test_an_exchange_on_its_flows_other_side_refuses_a_category_with_a_direction(
+    tmp_path: Path,
+) -> None:
+    package = build_package(tmp_path / "p.zip", directions={"water": "OUTPUT"}, water_returned=True)
+    with pytest.raises(Invalid) as refused:
+        read_background(package, NAME, foreground=frozenset())
+    message = str(refused.value)
+    assert "does not fit the canonical shape" in message
+    assert "elec production" in message
+    assert "Water, river" in message
+    assert "water use" in message
+
+
+def test_an_exchange_on_its_flows_other_side_reads_where_no_category_has_a_direction(
+    tmp_path: Path,
+) -> None:
+    package = build_package(tmp_path / "p.zip", water_returned=True)
+    assert read_background(package, NAME, foreground=frozenset()).methods
 
 
 def test_an_openlca_category_is_both_category_and_indicator(imported: Import) -> None:

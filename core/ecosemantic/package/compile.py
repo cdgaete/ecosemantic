@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from ecosemantic.engine.background import Background, Factors, Rows
-from ecosemantic.model.entities import Method, Uncertainty
+from ecosemantic.model.entities import Uncertainty
 from ecosemantic.model.refs import Database
 from ecosemantic.package.background import (
     Dataset,
@@ -53,7 +53,7 @@ def compile_background(imported: Import, database: Database) -> Background:
                     cast("Uncertainty | None", row["uncertainty"]),
                 )
             )
-    methods = [Method.of(method.key, method.unit) for method in imported.methods]
+    methods = [method.method() for method in imported.methods]
     factors = [
         (method.id, flow, value)
         for method, imported_method in zip(methods, imported.methods, strict=True)

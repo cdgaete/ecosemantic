@@ -12,6 +12,7 @@
           "kind": "elementary_flow"
         },
         "name": "Carbon dioxide, fossil",
+        "published": 1.0,
         "sub_compartment": null,
         "unit": "kilogram"
       },
@@ -24,6 +25,7 @@
           "kind": "elementary_flow"
         },
         "name": "Methane, fossil",
+        "published": 28.0,
         "sub_compartment": null,
         "unit": "kilogram"
       }

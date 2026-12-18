@@ -49,6 +49,8 @@ const SUPPLIER = '4a018168-2ca8-56de-a7f7-c7ce8f6a5040_81c36885-6d13-58e3-ba9a-8
 const PUBLICATION = 'https://ecoquery.ecoinvent.org/3.12/cutoff/dataset/275867/documentation'
 
 const OLCA_METHOD: Method = {
+  caveat: null,
+  direction: null,
   id: 'm_olca',
   tuple: ['fixture', 'IPCC 2021', 'climate change', 'climate change'],
   spec: 'fixture > IPCC 2021 > climate change > climate change',

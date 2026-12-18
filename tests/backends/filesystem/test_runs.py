@@ -31,7 +31,10 @@ from ecosemantic.ports.types import (
 from tests.conftest import drawn_counts
 
 METHOD = Method.of(
-    ("bafu-2026-v1", "IPCC 2021", "IPCC 2021 GWP 100", "IPCC 2021 GWP 100"), "kg CO2 eq"
+    ("bafu-2026-v1", "IPCC 2021", "IPCC 2021 GWP 100", "IPCC 2021 GWP 100"),
+    "kg CO2 eq",
+    direction=None,
+    caveat=None,
 )
 SAMPLES = [0.000149, 0.000147, 0.000157]
 

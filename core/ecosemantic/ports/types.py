@@ -28,6 +28,7 @@ from ecosemantic.model.entities import (
     Person,
     ProductSystem,
     Scope,
+    Side,
 )
 from ecosemantic.model.refs import (
     BackgroundRef,
@@ -68,7 +69,6 @@ FLOW_TYPE_OF: dict[CompartmentName, FlowType] = {
     "inventory indicator": "inventory indicator",
 }
 TreeKind = Literal["process", "elementary_flow", "remainder"]
-Side = Literal["input", "output"]
 InventoryOrder = Literal["compartment", "amount"]
 Decomposition = Literal["process", "path", "flow", "stage"]
 RunStatus = Literal["queued", "running", "done", "failed", "cancelled"]
@@ -121,6 +121,15 @@ def flow_side(flow_type: FlowType, sub_compartment: str | None) -> Side:
     if side is None:
         raise NotSupported(f"no side for a {flow_type!r} flow in {sub_compartment!r}")
     return side
+
+
+def directed(factor: float, direction: Side | None, side: Side) -> float:
+    """A category's factor as applied to a flow on `side`, negated where the category's direction
+    opposes the flow's side; the rule is its own inverse, so it also states the publisher's value
+    from the applied one."""
+    if direction is not None and direction != side:
+        return -factor
+    return factor
 
 
 Limit = Annotated[int, Field(ge=1)]
@@ -321,7 +330,8 @@ class Compartment(BaseModel):
 
 class Factor(BaseModel):
     """One characterization factor of one indicator: the elementary flow it applies to, as its
-    database holds it, and the factor."""
+    database holds it, the factor applied in calculation, and the value the publisher's pack
+    states."""
 
     flow: ElementaryFlowRef
     name: str
@@ -329,6 +339,7 @@ class Factor(BaseModel):
     sub_compartment: str | None
     unit: str
     factor: float
+    published: float
 
 
 class WeightingFactor(BaseModel):

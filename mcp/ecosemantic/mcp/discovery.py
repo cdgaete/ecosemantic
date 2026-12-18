@@ -28,10 +28,12 @@ from ecosemantic.ports.types import (
     BackgroundProcess,
     ElementaryFlow,
     ElementaryFlowHit,
+    Factor,
     FlowType,
     Limit,
     Page,
     ProcessHit,
+    Side,
 )
 
 VocabularyKind = Literal[
@@ -70,6 +72,14 @@ class MethodListing(Listing[LabelledMethod]):
     ) -> MethodListing:
         """The methods of a page with their families' weighting sets beside them."""
         return cls(**page.model_dump(), weighting_sets=weighting_sets)
+
+
+class FactorListing(Listing[Factor]):
+    """One page of a category's factors, each with the factor applied in calculation and the
+    publisher's value, and the category's direction and caveat once above its rows."""
+
+    direction: Side | None
+    caveat: str | None
 
 
 async def list_databases(context: ServerContext) -> Answer[list[Database]]:
@@ -190,6 +200,25 @@ async def search_methods(
     return MethodListing.weighted(listing(labelled), weightings)
 
 
+async def list_factors(
+    context: ServerContext,
+    database: str,
+    method_id: str,
+    query: str | None = None,
+    limit: Limit = 20,
+    cursor: str | None = None,
+) -> FactorListing:
+    """One page of a category's characterisation factors, with the category's direction and
+    caveat."""
+    method = await context.inventory.resolve_method(database, method_id)
+    page = await context.inventory.factors(database, method.id, query, limit, cursor)
+    return FactorListing(
+        **listing(page).model_dump(),
+        direction=method.direction,
+        caveat=method.caveat,
+    )
+
+
 async def get_background_process(
     context: ServerContext, database: str, process_id: str, exchanges: bool = False
 ) -> Answer[BackgroundProcess]:
@@ -252,7 +281,7 @@ async def list_vocabulary(
 
 
 def register(server: FastMCP) -> None:
-    """Register the seven discovery tools, in roster order."""
+    """Register the eight discovery tools, in roster order."""
     server.tool(
         name="list_databases",
         annotations=READ,
@@ -292,6 +321,16 @@ def register(server: FastMCP) -> None:
             "next_cursor to continue."
         ),
     )(boundary(bound(search_methods)))
+    server.tool(
+        name="list_factors",
+        annotations=READ,
+        description=(
+            "One category's characterisation factors, each with the factor applied in "
+            "calculation and the publisher's value, which differ in sign where the category's "
+            "direction opposes the flow's side; the category's direction and caveat are stated "
+            "once. method_id is the id search_methods answers; pass next_cursor to continue."
+        ),
+    )(boundary(bound(list_factors)))
     server.tool(
         name="get_background_process",
         annotations=READ,

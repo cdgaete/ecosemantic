@@ -45,11 +45,13 @@ from ecosemantic.ports.types import (
     Run,
     RunPatch,
     RunStatus,
+    Side,
     SourceName,
     Spot,
     SubCompartment,
     System,
     TreeNode,
+    directed,
     factor_page,
     flow_side,
     fraction_of,
@@ -135,6 +137,8 @@ def test_method_not_found_carries_suggestions() -> None:
         impact_method="f",
         impact_category="c",
         indicator="i",
+        direction=None,
+        caveat=None,
     )
     error = MethodNotFound("db", "nothing", [m])
     assert isinstance(error, NotFound)
@@ -317,6 +321,7 @@ def _factor(name: str, compartment: str, sub_compartment: str | None) -> Factor:
         sub_compartment=sub_compartment,
         unit="kilogram",
         factor=1.0,
+        published=1.0,
     )
 
 
@@ -518,7 +523,12 @@ def test_a_total_of_0_lists_its_largest_parts_without_shares() -> None:
 
 
 def _sampled(samples: list[float] | None) -> MonteCarloResult:
-    method = Method.of(("fixture", "gwp", "climate change", "climate change"), "kg CO2-Eq")
+    method = Method.of(
+        ("fixture", "gwp", "climate change", "climate change"),
+        "kg CO2-Eq",
+        direction=None,
+        caveat=None,
+    )
     summary = MonteCarloSummary(
         n=3, mean=2.0, median=2.0, median_ci95=None, percentiles=(1.0, 3.0), rel_se=None
     )
@@ -590,8 +600,18 @@ def test_sampled_answers_the_draws_and_refuses_a_category_that_carries_none() ->
 
 
 def test_a_method_is_the_one_its_id_names_and_an_id_none_carries_is_invalid() -> None:
-    water = Method.of(("fixture", "water", "water scarcity", "water scarcity"), "m3")
-    gwp = Method.of(("fixture", "gwp", "climate change", "climate change"), "kg CO2-Eq")
+    water = Method.of(
+        ("fixture", "water", "water scarcity", "water scarcity"),
+        "m3",
+        direction=None,
+        caveat=None,
+    )
+    gwp = Method.of(
+        ("fixture", "gwp", "climate change", "climate change"),
+        "kg CO2-Eq",
+        direction=None,
+        caveat=None,
+    )
     assert method_by_id([water, gwp], gwp.id) == gwp
     with pytest.raises(Invalid) as caught:
         method_by_id([water, gwp], "m_ffffffffff")
@@ -602,3 +622,24 @@ def test_a_spot_refuses_a_number_that_is_not_finite() -> None:
     for x, y in ((float("inf"), 0.0), (0.0, float("nan"))):
         with pytest.raises(ValidationError):
             Spot(x=x, y=y)
+
+
+@pytest.mark.parametrize(
+    ("direction", "side", "expected"),
+    [
+        (None, "input", 2.5),
+        (None, "output", 2.5),
+        ("output", "output", 2.5),
+        ("input", "input", 2.5),
+        ("output", "input", -2.5),
+        ("input", "output", -2.5),
+    ],
+)
+def test_a_factor_on_the_side_its_category_opposes_is_negated(
+    direction: Side | None, side: Side, expected: float
+) -> None:
+    assert directed(2.5, direction, side) == expected
+
+
+def test_the_rule_is_its_own_inverse() -> None:
+    assert directed(directed(1.0, "output", "input"), "output", "input") == 1.0

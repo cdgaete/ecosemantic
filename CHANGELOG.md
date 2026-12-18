@@ -4,6 +4,14 @@ Each release names what it adds, changes and removes, newest first.
 
 ## Unreleased
 
+## 0.5.0
+
+- An openLCA package's factors are applied as openLCA applies them (`ecosemantic.ports.types.directed`): a factor on an elementary flow whose side opposes its category's direction is negated, and a category with no direction applies every factor as stored. An install is refused where an elementary exchange sits on the side opposite its flow's and a category with a direction characterises that flow, naming each process, flow and category. On BAFU 2026-v1, 1 m3 of glued laminated timber scores -839.400574 kg CO2 eq under `IPCC 2021 (ISO 14067) - Total`, and each of the 97 categories openLCA 2.7.0 scores it under agrees within 1e-6.
+- `Method` carries `direction` and `caveat`, and `search_methods` answers both. The saved background is format 2: a database installed at format 1 answers every call on it with an error naming both formats until it is installed again.
+- `list_factors` reads one category's factors, each with `factor`, the one applied in calculation, and `published`, the publisher's value, with the category's direction and caveat once above its rows. The page's explorer shows an indicator's direction and caveat above its factors, and the published value beside a factor the direction negated.
+- A bundle's manifest carries `caveats`, each attached to the category of the method family and category name it names; a caveat that names no category, or a second caveat naming one category, refuses the install.
+- BAFU's validation reports a column holding differences without a cause in its release profile, and a cause for a column holding none, as mismatches, so `--record` writes no list with an uncaused column. BAFU 2026-v1 is revision 2, carries two caveats on categories of openLCA's LCIA methods package, and validates with 658 differences in three columns, each with its measured cause.
+
 ## 0.4.3
 
 - A person confirms and cancels a copy on their page through the bridge as well as on the engine's own computer (`ecosemantic.mcp.copies.CONFIRMING`): the bridge forwards a page request only for a browser signed in as the engine's account, and the engine refuses a chat's proof at the page's routes. A request across the network confirms and cancels nothing, since the token its link carries is one an agent may hold.

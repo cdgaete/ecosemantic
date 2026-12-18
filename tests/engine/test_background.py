@@ -118,7 +118,7 @@ def test_a_label_the_background_does_not_hold_is_not_found_naming_who_asked() ->
 
 def test_a_method_the_background_lacks_is_not_found() -> None:
     background = small(["mill", "energy"], ["mill", "energy"], [1.0, 1.0], [False, False])
-    other = Method.of(("small", "water", "water use", "m3"), "m3")
+    other = Method.of(("small", "water", "water use", "m3"), "m3", direction=None, caveat=None)
     with pytest.raises(NotFound, match="water use > m3"):
         background.positions([SMALL_GWP, other])
 
@@ -169,6 +169,43 @@ def test_a_format_the_engine_does_not_read_is_invalid(
         Background.load(tmp_path / "saved")
 
 
+def test_a_saved_background_keeps_each_methods_direction_and_caveat(tmp_path: Path) -> None:
+    method = Method.of(
+        ("small", "water", "water use", "m3"),
+        "m3",
+        direction="output",
+        caveat="Read with care.",
+    )
+    background = Background.compile(
+        SMALL,
+        activities=["mill"],
+        flows=["co2"],
+        methods=[method],
+        technosphere=Rows(
+            rows=["mill"], columns=["mill"], amounts=[1.0], flipped=[False], uncertainties=[None]
+        ),
+        biosphere=Rows(
+            rows=["co2"], columns=["mill"], amounts=[1.0], flipped=[False], uncertainties=[None]
+        ),
+        factors=Factors(categories=[method.id], flows=["co2"], values=[1.0]),
+    )
+    background.save(tmp_path / "saved")
+    loaded = Background.load(tmp_path / "saved")
+    assert loaded.methods == background.methods
+    assert {m.direction for m in loaded.methods} >= {"output"}
+
+
+def test_a_format_1_background_names_the_format_it_needs(
+    background: Background, tmp_path: Path
+) -> None:
+    background.save(tmp_path / "saved")
+    manifest = tmp_path / "saved" / "background.json"
+    written = json.loads(manifest.read_text(encoding="utf-8"))
+    manifest.write_text(json.dumps(written | {"format": 1}), encoding="utf-8")
+    with pytest.raises(Invalid, match="format 1.*format 2"):
+        Background.load(tmp_path / "saved")
+
+
 def test_a_background_s_fingerprint_is_the_same_saved_and_loaded(tmp_path: Path) -> None:
     background = small(["mill", "energy"], ["mill", "energy"], [1.0, 1.0], [False, False])
     fingerprint = background.fingerprint()
@@ -180,7 +217,12 @@ def test_a_background_s_fingerprint_is_the_same_saved_and_loaded(tmp_path: Path)
 def test_a_background_s_fingerprint_leaves_out_the_name_it_is_installed_under() -> None:
     background = small(["mill", "energy"], ["mill", "energy"], [1.0, 1.0], [False, False])
     renamed = SMALL.model_copy(update={"name": "other", "elementary_flows": "other-biosphere"})
-    method = Method.of(("other", *SMALL_GWP.tuple[1:]), "kg CO2-Eq")
+    method = Method.of(
+        ("other", *SMALL_GWP.tuple[1:]),
+        "kg CO2-Eq",
+        direction=None,
+        caveat=None,
+    )
     other = Background.compile(
         renamed,
         activities=["mill", "energy"],

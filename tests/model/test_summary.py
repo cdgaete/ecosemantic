@@ -7,7 +7,12 @@ from ecosemantic.model.refs import BackgroundRef, DemandItem, ElementaryFlowRef,
 from ecosemantic.model.summary import SUMMARY_ITEMS, Summary, SummaryItem, SummaryScore, listed
 from ecosemantic.ports.types import BackgroundProcess, ElementaryFlowHit, ProcessHit, Score
 
-GWP = Method.of(("fixture", "IPCC", "climate change", "GWP100"), "kg CO2-Eq")
+GWP = Method.of(
+    ("fixture", "IPCC", "climate change", "GWP100"),
+    "kg CO2-Eq",
+    direction=None,
+    caveat=None,
+)
 GWP_SPEC = "fixture > IPCC > climate change > GWP100"
 
 

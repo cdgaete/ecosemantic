@@ -54,6 +54,8 @@ LOOP_METHOD = Method(
     impact_method="gwp",
     impact_category="climate change",
     indicator="GWP100",
+    direction=None,
+    caveat=None,
 )
 
 
@@ -703,7 +705,9 @@ def test_under_biosphere_only_only_the_direct_block_takes_the_formulas_amounts(
 
 
 def test_a_method_the_background_does_not_hold_is_not_found(calculation: Calculation) -> None:
-    missing = Method.of(("fixture", "missing", "nothing", "nothing"), "kg")
+    missing = Method.of(
+        ("fixture", "missing", "nothing", "nothing"), "kg", direction=None, caveat=None
+    )
     with pytest.raises(NotFound, match="lacks methods"):
         sampler(calculation, host(), methods=[missing])
 
