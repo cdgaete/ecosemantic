@@ -58,6 +58,7 @@ type PanelBodyInput = {
   charts: unknown[]
   words: Record<string, string>
   rows_heading: string
+  rows_line: string
   rows: PanelRowInput[]
   notes: string[]
   warnings: string[]
@@ -376,10 +377,10 @@ it('draws a headline, its four facts and asks what makes the result when one cat
   const render = openPanel('impact')
   render(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   expect(texts('#title')).toEqual(['widget'])
-  expect(texts('.headline-number')).toEqual(['4.158'])
+  expect(texts('.headline-number')).toEqual(['4.16'])
   expect(texts('.headline-unit')).toEqual(['kg CO2-Eq'])
   expect(texts('.headline-per')).toEqual(['per 1 unit widget'])
-  expect(texts('.headline-method')).toEqual(['Base case\u00a0\u00b7 gwp: Climate change\u00a0\u00b7 fixture'])
+  expect(texts('.headline-method')).toEqual(['Base case\u00a0\u00b7 Method: gwp Climate change\u00a0\u00b7 Database: fixture'])
   expect(count('.chart')).toBe(0)
   expect(count('.warnings')).toBe(0)
   expect(count('table.rows')).toBe(0)
@@ -387,7 +388,7 @@ it('draws a headline, its four facts and asks what makes the result when one cat
   expect(texts('#actions .more summary')).toEqual(['More'])
   expect(texts('#actions .more button')).toEqual(['Add to a report'])
   expect(texts('#footer button')).toEqual([])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   fireEvent.click(document.querySelector('#actions .primary') as HTMLButtonElement)
   expect(sent.filter((one) => one.method === 'ui/message').map((one) => one.params)).toEqual([
     {
@@ -410,10 +411,10 @@ it('wraps each fact after the first in an inline-block span with its separator a
   expect(texts('.headline-per')).toEqual(['per 1 unit widget'])
   expect(Array.from(spans, (span) => span.textContent)).toEqual([
     'Base case\u00a0\u00b7',
-    'gwp: Climate change\u00a0\u00b7',
-    'fixture',
+    'Method: gwp Climate change\u00a0\u00b7',
+    'Database: fixture',
   ])
-  expect(texts('.headline-method')).toEqual(['Base case\u00a0\u00b7 gwp: Climate change\u00a0\u00b7 fixture'])
+  expect(texts('.headline-method')).toEqual(['Base case\u00a0\u00b7 Method: gwp Climate change\u00a0\u00b7 Database: fixture'])
   for (const span of spans) expect(span).toHaveStyle({ display: 'inline-block' })
 })
 
@@ -436,17 +437,17 @@ it('draws a table of rows with its caption, under, level, share and first separa
   const fixture = fixtureOf(panelImpactOne)
   const body = fixture._meta['ecosemantic/panel'].body as PanelBodyInput
   body.headline = null
-  body.facts = ['per 1 unit widget', 'Base case', 'gwp', 'fixture']
+  body.facts = ['per 1 unit widget', 'Base case', 'Method: gwp', 'Database: fixture']
   body.charts = []
   body.rows_heading = 'By category'
   body.rows = [
-    rowOf({ key: 'a', label: 'Climate change', level: 0, printed: '4.158', unit: 'kg CO2-Eq', share: '92.5 %' }),
+    rowOf({ key: 'a', label: 'Climate change', level: 0, printed: '4.16', unit: 'kg CO2-Eq', share: '92.5 %' }),
     rowOf({ key: 'b', label: 'Water use', under: 'cooling', level: 2, printed: '0.0021', unit: 'm3', share: '', separate: true }),
-    rowOf({ key: 'c', label: 'Land use', level: 1, printed: '0.1000', unit: 'm2', share: '2.5 %', separate: true }),
+    rowOf({ key: 'c', label: 'Land use', level: 1, printed: '0.100', unit: 'm2', share: '2.5 %', separate: true }),
   ]
   openPanel('impact')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   expect(texts('.headline-figure')).toEqual([])
-  expect(texts('.headline-method')).toEqual(['per 1 unit widget\u00a0\u00b7 Base case\u00a0\u00b7 gwp\u00a0\u00b7 fixture'])
+  expect(texts('.headline-method')).toEqual(['per 1 unit widget\u00a0\u00b7 Base case\u00a0\u00b7 Method: gwp\u00a0\u00b7 Database: fixture'])
   expect(texts('#view table.rows caption')).toEqual(['By category'])
   const rows = Array.from(document.querySelectorAll('#view table.rows tr'))
   expect(rows).toHaveLength(3)
@@ -456,7 +457,7 @@ it('draws a table of rows with its caption, under, level, share and first separa
   expect(rows[0]).not.toHaveClass('separate')
   expect(rows[1]).toHaveClass('separate')
   expect(rows[2]).not.toHaveClass('separate')
-  expect(texts('#view table.rows td.num')).toEqual(['4.158 kg CO2-Eq', '0.0021 m3', '0.1000 m2'])
+  expect(texts('#view table.rows td.num')).toEqual(['4.16 kg CO2-Eq', '0.0021 m3', '0.100 m2'])
   expect(texts('#view table.rows td.share')).toEqual(['92.5 %', '', '2.5 %'])
 })
 
@@ -464,20 +465,20 @@ it('draws several categories as a row each with no number', () => {
   const fixture = fixtureOf(panelImpactOne)
   const body = fixture._meta['ecosemantic/panel'].body as PanelBodyInput
   body.headline = null
-  body.facts = ['per 1 unit widget', 'Base case', 'gwp', 'fixture']
+  body.facts = ['per 1 unit widget', 'Base case', 'Method: gwp', 'Database: fixture']
   body.charts = []
   body.rows_heading = ''
   body.rows = [
-    rowOf({ key: 'a', label: 'Climate change', printed: '4.158', unit: 'kg CO2-Eq' }),
+    rowOf({ key: 'a', label: 'Climate change', printed: '4.16', unit: 'kg CO2-Eq' }),
     rowOf({ key: 'b', label: 'Water use', printed: '0.0021', unit: 'm3' }),
   ]
   fixture.structuredContent.view_url = 'http://127.0.0.1:1/systems/widget/results'
   openPanel('impact')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   expect(texts('.headline-figure')).toEqual([])
-  expect(texts('.headline-method')).toEqual(['per 1 unit widget\u00a0\u00b7 Base case\u00a0\u00b7 gwp\u00a0\u00b7 fixture'])
+  expect(texts('.headline-method')).toEqual(['per 1 unit widget\u00a0\u00b7 Base case\u00a0\u00b7 Method: gwp\u00a0\u00b7 Database: fixture'])
   expect(count('#view table.rows caption')).toBe(0)
   expect(texts('#view table.rows th[scope="row"]')).toEqual(['Climate change', 'Water use'])
-  expect(texts('#view table.rows td.num')).toEqual(['4.158 kg CO2-Eq', '0.0021 m3'])
+  expect(texts('#view table.rows td.num')).toEqual(['4.16 kg CO2-Eq', '0.0021 m3'])
   expect(count('#view table.rows td.share')).toBe(0)
   expect(texts('#actions .primary')).toEqual(['Open in browser'])
   expect(texts('#actions .more button')).toEqual(['Add to a report'])
@@ -490,11 +491,11 @@ it('draws the cases chart, no number, and opens the browser as the primary', () 
   expect(texts('.headline-figure')).toEqual([])
   expect(count('.bars')).toBe(1)
   expect(texts('.bars .label')).toEqual(['Base case', 'heavy'])
-  expect(texts('.bars .value')).toEqual(['4.158', '5.826'])
+  expect(texts('.bars .value')).toEqual(['4.16', '5.83'])
   expect(texts('#actions .primary')).toEqual(['Open in browser'])
   expect(texts('#actions .more button')).toEqual(['Add to a report'])
   expect(texts('#footer button')).toEqual([])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('draws the distribution and its note for an impact with draws', () => {
@@ -503,7 +504,7 @@ it('draws the distribution and its note for an impact with draws', () => {
   expect(count('.distribution')).toBe(1)
   expect(count('.bars')).toBe(1)
   expect(count('.warnings')).toBe(0)
-  expect(texts('.note')).toContain('95\u202f% of 6 draws lie between 4.124 and 4.263 kg CO2-Eq')
+  expect(texts('.note')).toContain('95\u202f% of 6 draws lie between 4.12 and 4.26 kg CO2-Eq')
 })
 
 it('keeps two long names that share a prefix in full', () => {
@@ -599,11 +600,11 @@ it('says a result sends no drawing and offers the page alone when the panel or i
   expect(texts('#view')).toEqual(['This server sends this panel no drawing'])
   expect(texts('#actions .primary')).toEqual(['Open in browser'])
   expect(count('#actions button')).toBe(1)
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   openPanel('impact')(content, { place: 'This computer', result: 'the impact of widget', reports: true })
   expect(texts('#view')).toEqual(['This server sends this panel no drawing'])
   expect(texts('#actions .primary')).toEqual(['Open in browser'])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   expect(texts('#actions button')).not.toContain('Add to a report')
 })
 
@@ -613,12 +614,12 @@ it('draws as ever when the body, the panel and a row hold a field the panel does
   panel.future = 'kept'
   const body = panel.body as PanelBodyInput
   body.future = 'kept'
-  body.rows = [rowOf({ label: 'Climate change', printed: '4.158', unit: 'kg CO2-Eq', future: 'kept' })]
+  body.rows = [rowOf({ label: 'Climate change', printed: '4.16', unit: 'kg CO2-Eq', future: 'kept' })]
   openPanel('impact')(fixture.structuredContent, panel)
   expect(texts('#title')).toEqual(['widget'])
-  expect(texts('.headline-number')).toEqual(['4.158'])
+  expect(texts('.headline-number')).toEqual(['4.16'])
   expect(Array.from(document.querySelectorAll('#view table.rows th'), (th) => th.firstChild?.textContent)).toEqual(['Climate change'])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('prints markup in a title, fact, unit, warning, label, under, note and place as text', () => {
@@ -647,7 +648,7 @@ it('prints markup in a title, fact, unit, warning, label, under, note and place 
   expect(texts('#view table.rows td.num')).toEqual([payload + ' ' + payload])
   expect(texts('#view table.rows td.share')).toEqual([payload])
   expect(texts('.note')).toEqual([payload])
-  expect(texts('#footer .place')).toEqual(['Answered by: ' + payload])
+  expect(texts('#footer .place')).toEqual(['Calculated on: ' + payload])
   expect(count('img')).toBe(0)
   body.headline = null
   openPanel('impact')(fixture.structuredContent, panel)
@@ -718,10 +719,10 @@ it('draws twenty rows first and puts the rest under more', () => {
 it('draws the headline, facts, warnings, charts, rows and notes in that order', () => {
   const fixture = fixtureOf(panelImpact)
   const body = fixture._meta['ecosemantic/panel'].body as PanelBodyInput
-  body.headline = { printed: '4.158', unit: 'kg CO2-Eq' }
+  body.headline = { printed: '4.16', unit: 'kg CO2-Eq' }
   body.warnings = ['one']
   body.notes = ['a note']
-  body.rows = [rowOf({ label: 'Climate change', printed: '4.158', unit: 'kg CO2-Eq' })]
+  body.rows = [rowOf({ label: 'Climate change', printed: '4.16', unit: 'kg CO2-Eq' })]
   openPanel('impact')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   const classes = Array.from(document.getElementById('view')?.children ?? [], (child) => child.className)
   expect(classes).toEqual(['headline-figure', 'headline-per', 'headline-method', 'warnings', 'bars chart', 'distribution chart', 'rows', 'note'])
@@ -815,7 +816,7 @@ it('passes axe over each recorded impact panel and a body with warnings and rows
   body.headline = null
   body.charts = []
   body.warnings = ['one', 'two', 'three']
-  body.rows = [rowOf({ label: 'Climate change', printed: '4.158', unit: 'kg CO2-Eq' })]
+  body.rows = [rowOf({ label: 'Climate change', printed: '4.16', unit: 'kg CO2-Eq' })]
   for (const fixture of [fixtureOf(panelImpactOne), fixtureOf(panelImpactCases), fixtureOf(panelImpact), several]) {
     installPanelStyle('impact')
     openPanel('impact')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
@@ -828,12 +829,12 @@ it('draws a contribution headline, its bars and puts every row under more closed
   fixture.structuredContent.view_url = 'http://127.0.0.1:1/systems/widget/results'
   openPanel('contribution')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   expect(texts('#title')).toEqual(['widget'])
-  expect(texts('.headline-number')).toEqual(['4.158'])
+  expect(texts('.headline-number')).toEqual(['4.16'])
   expect(texts('.headline-unit')).toEqual(['kg CO2-Eq'])
   expect(texts('.headline-per')).toEqual(['per 1 unit widget'])
-  expect(texts('.headline-method')).toEqual(['Base case\u00a0\u00b7 gwp: Climate change\u00a0\u00b7 fixture'])
-  expect(texts('.bars .label')).toEqual(['electricity production [GLO]', 'steel production [GLO]', 'widget assembly [GLO]'])
-  expect(texts('.bars .value')).toEqual(['3.200', '0.8580', '0.1000'])
+  expect(texts('.headline-method')).toEqual(['Base case\u00a0\u00b7 Method: gwp Climate change\u00a0\u00b7 Database: fixture'])
+  expect(texts('.bars .label')).toEqual(['electricity production [Global]', 'steel production [Global]', 'widget assembly [Global]'])
+  expect(texts('.bars .value')).toEqual(['3.20', '0.858', '0.100'])
   expect(texts('.bars .share')).toEqual(['76.96 %', '20.63 %', '2.41 %'])
   expect(count('#view table.rows')).toBe(0)
   expect(texts('#actions .primary')).toEqual(['Open in browser'])
@@ -843,12 +844,12 @@ it('draws a contribution headline, its bars and puts every row under more closed
   expect(texts('#actions .more table.rows caption')).toEqual(['By process'])
   expect(count('#actions .more table.rows tr')).toBe(3)
   expect(texts('#actions .more table.rows th[scope="row"]')).toEqual([
-    'electricity production [GLO]',
-    'steel production [GLO]',
-    'widget assembly [GLO]',
+    'electricity production [Global]',
+    'steel production [Global]',
+    'widget assembly [Global]',
   ])
   expect(texts('#footer button')).toEqual([])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('wraps the buttons under More in a row of their own before what More holds', () => {
@@ -890,8 +891,8 @@ it('draws the largest contribution bars and Rest from the body', () => {
   const chart = body.charts[0] as BarsChart
   chart.panels[0].bars.push({ key: 'rest', label: 'Rest', start: 0, end: 0.1, credit: false, printed: '0.2000', share: '4.81 %' })
   openPanel('contribution')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
-  expect(texts('.bars .label')).toEqual(['electricity production [GLO]', 'steel production [GLO]', 'widget assembly [GLO]', 'Rest'])
-  expect(texts('.bars .value')).toEqual(['3.200', '0.8580', '0.1000', '0.2000'])
+  expect(texts('.bars .label')).toEqual(['electricity production [Global]', 'steel production [Global]', 'widget assembly [Global]', 'Rest'])
+  expect(texts('.bars .value')).toEqual(['3.20', '0.858', '0.100', '0.2000'])
   expect(texts('.bars .share')).toEqual(['76.96 %', '20.63 %', '2.41 %', '4.81 %'])
 })
 
@@ -899,34 +900,54 @@ it('draws a stage contribution headline and its bars with shares', () => {
   const fixture = fixtureOf(panelContributionStage)
   openPanel('contribution')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   expect(texts('#title')).toEqual(['widget'])
-  expect(texts('.headline-number')).toEqual(['4.158'])
+  expect(texts('.headline-number')).toEqual(['4.16'])
   expect(texts('.bars .label')).toEqual(['Frame production', 'Assembly'])
-  expect(texts('.bars .value')).toEqual(['1.668', '2.490'])
+  expect(texts('.bars .value')).toEqual(['1.67', '2.49'])
   expect(texts('.bars .share')).toEqual(['40.12 %', '59.88 %'])
   expect(texts('#actions .more table.rows caption')).toEqual(['By life-cycle stage'])
   expect(count('#actions .more table.rows tr')).toBe(2)
 })
 
-it('draws a path as an indented table of twenty rows first and every row under more', () => {
+it('opens a path on what its steps take in, and holds the chain under more', () => {
   const fixture = fixtureOf(panelContributionPath)
   openPanel('contribution')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
-  expect(count('#view .chart')).toBe(0)
   expect(texts('#title')).toEqual(['widget'])
-  expect(texts('.headline-number')).toEqual(['4.158'])
-  expect(texts('#view .note')).toEqual(['The tree goes deeper than the levels shown.'])
-  const rows = Array.from(document.querySelectorAll('#view table.rows tr'))
+  expect(texts('.headline-number')).toEqual(['4.16'])
+  expect(texts('#view .bars .label')).toEqual(['steel production [Global]', 'electricity production [Global]', 'Carbon dioxide, fossil [air]'])
+  expect(texts('#view .bars .share')).toEqual(['73.54 %', '24.05 %', '2.41 %'])
+  expect(count('#view table.rows')).toBe(0)
+  expect(texts('#view .note')).toEqual([])
+  expect(texts('#actions .more table.rows caption .heading')).toEqual(['Along the supply chain'])
+  expect(texts('#actions .more table.rows caption .line')).toEqual(['Each row includes the rows indented under it, so the rows do not add up. The tree goes deeper than the levels shown.'])
+  const rows = Array.from(document.querySelectorAll('#actions .more table.rows tr'))
   expect(rows).toHaveLength(14)
-  expect(texts('#view table.rows caption')).toEqual(['Along the supply chain'])
-  expect(rows[0].querySelector('th')).toHaveStyle({ paddingLeft: '0px' })
-  expect(rows[1].querySelector('th')).toHaveStyle({ paddingLeft: '12px' })
-  expect(rows[2].querySelector('th')).toHaveStyle({ paddingLeft: '24px' })
-  expect(rows[3].querySelector('th')).toHaveStyle({ paddingLeft: '36px' })
-  expect(count('#actions .more')).toBe(0)
-  expect(texts('#actions .more table.rows caption')).toEqual([])
-  expect(count('#actions .more table.rows tr')).toBe(0)
+  // a guide for each level a row stands under, none on the row they all stand under
+  const heads = rows.slice(0, 4).map((row) => row.querySelector('th') as HTMLElement)
+  expect(heads.map((head) => head.style.paddingLeft)).toEqual(['0px', '12px', '24px', '36px'])
+  expect(heads.map((head) => head.style.getPropertyValue('--level'))).toEqual(['0', '1', '2', '3'])
+  expect(heads.map((head) => head.classList.contains('nested'))).toEqual([false, true, true, true])
+})
+
+it('draws the details of a long name lighter, every word of it kept', () => {
+  const fixture = fixtureOf(panelContributionPath)
   const body = fixture._meta['ecosemantic/panel'].body as PanelBodyInput
-  body.rows = Array.from({ length: 25 }, (_, at) => rowOf({ key: 'n' + at, label: 'Node ' + at, level: at % 3, printed: '1.000', unit: 'kg', share: '10.0 %' }))
+  body.charts = []
+  const names = ['Polyethylene, HDPE; virgin resin; at plant [Northern America]', 'Electricity mix [Switzerland]', 'Widget', '[GLO]', 'Resin; <b>x</b>']
+  body.rows = names.map((label, at) => rowOf({ key: 'n' + at, label, level: 0, printed: '1.00', unit: 'kg', share: '' }))
   openPanel('contribution')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
+  const heads = Array.from(document.querySelectorAll('#view table.rows th'))
+  expect(heads.map((head) => head.textContent)).toEqual(names)
+  expect(heads.map((head) => head.querySelector('.detail')?.textContent ?? null)).toEqual(['; virgin resin; at plant [Northern America]', ' [Switzerland]', null, null, '; <b>x</b>'])
+  expect(count('#view table.rows b')).toBe(0)
+})
+
+it('draws a chain with no step to open as twenty rows first and the others under more', () => {
+  const fixture = fixtureOf(panelContributionPath)
+  const body = fixture._meta['ecosemantic/panel'].body as PanelBodyInput
+  body.charts = []
+  body.rows = Array.from({ length: 25 }, (_, at) => rowOf({ key: 'n' + at, label: 'Node ' + at, level: at % 3, printed: '1.00', unit: 'kg', share: '10.0 %' }))
+  openPanel('contribution')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
+  expect(count('#view .chart')).toBe(0)
   expect(count('#view table.rows tr')).toBe(20)
   expect(count('#actions .more table.rows tr')).toBe(5)
   expect(texts('#actions .more table.rows th[scope="row"]').slice(0, 1)).toEqual(['Node 20'])
@@ -937,16 +958,16 @@ it('draws avoided products after the total under its words, hatched below zero w
   fixture.structuredContent.view_url = 'http://127.0.0.1:1/systems/words/results'
   openPanel('contribution')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   expect(texts('#title')).toEqual(['words'])
-  expect(texts('.headline-number')).toEqual(['1.490'])
+  expect(texts('.headline-number')).toEqual(['1.49'])
   expect(texts('.headline-unit')).toEqual(['kg CO2-Eq'])
   expect(texts('.bars .total-word')).toEqual(['Without avoided products'])
-  expect(texts('.bars .total-value')).toEqual(['1.796'])
+  expect(texts('.bars .total-value')).toEqual(['1.80'])
   expect(texts('.bars .label')).toEqual([
     'no stage',
-    'steel production [GLO], taken by widget assembly, in words',
-    'scrap metal, to landfill [GLO], taken by widget assembly, in words',
+    'steel production [Global], taken by widget assembly, in words',
+    'scrap metal, to landfill [Global], taken by widget assembly, in words',
   ])
-  expect(texts('.bars .value')).toEqual(['1.796', '\u22120.2780', '\u22120.02800'])
+  expect(texts('.bars .value')).toEqual(['1.80', '\u22120.278', '\u22120.0280'])
   const grid = document.querySelector('.bars .bar-grid') as HTMLElement
   const children = Array.from(grid.children)
   const totalWord = children.findIndex((child) => child.classList.contains('total'))
@@ -957,8 +978,8 @@ it('draws avoided products after the total under its words, hatched below zero w
   expect(count('.bars .bar-separate-row .fill.credit-mark')).toBe(2)
   expect(count('.bars .share')).toBe(0)
   const name = document.querySelector('.bars')?.getAttribute('aria-label') ?? ''
-  expect(name).toContain('steel production [GLO], taken by widget assembly, in words')
-  expect(name).toContain('\u22120.2780')
+  expect(name).toContain('steel production [Global], taken by widget assembly, in words')
+  expect(name).toContain('\u22120.278')
   expect(count('#actions .more table.rows .share')).toBe(0)
   expect(texts('#actions .more table.rows .under')).toEqual([
     'taken by widget assembly, in words',
@@ -976,15 +997,15 @@ it('draws a comparison with its bars, change from the base, notes and add to a r
   openPanel('comparison')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   expect(texts('#title')).toEqual(['Comparison of 2 cases'])
   expect(count('.headline-figure')).toBe(0)
-  expect(texts('.headline-method')).toEqual(['against widget\u00a0\u00b7 per 1 unit widget\u00a0\u00b7 gwp\u00a0\u00b7 fixture'])
+  expect(texts('.headline-method')).toEqual(['against widget\u00a0\u00b7 per 1 unit widget\u00a0\u00b7 Method: gwp\u00a0\u00b7 Database: fixture'])
   expect(texts('.bars .label')).toEqual(['widget', 'heavy'])
-  expect(texts('.bars .value')).toEqual(['4.158', '5.826'])
+  expect(texts('.bars .value')).toEqual(['4.16', '5.83'])
   expect(texts('.bars .share')).toEqual(['', '+40.1\u202f%'])
   expect(texts('.note')).toEqual(['heavy is unavailable: its process draws nothing'])
   expect(texts('#actions .primary')).toEqual(['Add to a report'])
   expect(count('#actions .more')).toBe(0)
   expect(texts('#footer button')).toEqual([])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('says no drawing and offers the page alone for contribution and comparison without a panel or body', () => {
@@ -1000,7 +1021,7 @@ it('says no drawing and offers the page alone for contribution and comparison wi
     openPanel(name)(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
     expect(texts('#view')).toEqual(['This server sends this panel no drawing'])
     expect(texts('#actions .primary')).toEqual(['Open in browser'])
-    expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+    expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   }
 })
 
@@ -1012,9 +1033,9 @@ it('draws contribution and comparison as ever with unknown panel, body and row f
   body.future = 'kept'
   body.rows[0].future = 'kept'
   openPanel('contribution')(contribution.structuredContent, panel)
-  expect(texts('.headline-number')).toEqual(['4.158'])
+  expect(texts('.headline-number')).toEqual(['4.16'])
   expect(texts('#actions .more table.rows caption')).toEqual(['By process'])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   const comparison = fixtureOf(panelComparison)
   const other = comparison._meta['ecosemantic/panel']
   other.future = 'kept'
@@ -1022,7 +1043,7 @@ it('draws contribution and comparison as ever with unknown panel, body and row f
   compared.future = 'kept'
   openPanel('comparison')(comparison.structuredContent, other)
   expect(texts('.bars .label')).toEqual(['widget', 'heavy'])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('prints markup in contribution and comparison bodies and places as text', () => {
@@ -1053,7 +1074,7 @@ it('prints markup in contribution and comparison bodies and places as text', () 
   expect(texts('#actions .more table.rows td.num')).toEqual([payload + ' ' + payload])
   expect(texts('#actions .more table.rows td.share')).toEqual([payload])
   expect(texts('#view .note')).toEqual([payload])
-  expect(texts('#footer .place')).toEqual(['Answered by: ' + payload])
+  expect(texts('#footer .place')).toEqual(['Calculated on: ' + payload])
   expect(document.querySelector('.bars')?.getAttribute('aria-label')).toContain(payload)
   expect(count('img')).toBe(0)
   const comparison = fixtureOf(panelComparison)
@@ -1071,7 +1092,7 @@ it('prints markup in contribution and comparison bodies and places as text', () 
   expect(texts('.warnings p')).toEqual([payload])
   expect(texts('.bars .label')[0]).toBe(payload)
   expect(texts('#view .note')).toEqual([payload])
-  expect(texts('#footer .place')).toEqual(['Answered by: ' + payload])
+  expect(texts('#footer .place')).toEqual(['Calculated on: ' + payload])
   expect(document.querySelector('.bars')?.getAttribute('aria-label')).toContain(payload)
   expect(count('img')).toBe(0)
 })
@@ -1125,7 +1146,7 @@ it('reads two flows alike apart by their sub-compartment', () => {
   const fixture = fixtureOf(panelInventory)
   const body = fixture._meta['ecosemantic/panel'].body as PanelBodyInput
   body.rows = [
-    rowOf({ key: 'a', label: 'Carbon dioxide, fossil', under: 'air · urban air · widget', printed: '3.850', unit: 'kilogram' }),
+    rowOf({ key: 'a', label: 'Carbon dioxide, fossil', under: 'air · urban air · widget', printed: '3.85', unit: 'kilogram' }),
     rowOf({ key: 'b', label: 'Carbon dioxide, fossil', under: 'air · rural air · widget', printed: '0.5000', unit: 'kilogram' }),
   ]
   openPanel('inventory')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
@@ -1139,12 +1160,12 @@ it('prints inventory amounts as the body prints them', () => {
   const fixture = fixtureOf(panelInventory)
   const body = fixture._meta['ecosemantic/panel'].body as PanelBodyInput
   body.rows = [
-    rowOf({ key: 'a', label: 'Carbon dioxide, fossil', under: 'air · widget', printed: '3.850', unit: 'kilogram' }),
+    rowOf({ key: 'a', label: 'Carbon dioxide, fossil', under: 'air · widget', printed: '3.85', unit: 'kilogram' }),
     rowOf({ key: 'b', label: 'Carbon dioxide, fossil', under: 'air · widget', printed: '6.583 × 10⁻¹⁹', unit: 'kilogram' }),
   ]
   openPanel('inventory')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
-  expect(texts('#view table.rows td.num')).toEqual(['3.850 kilogram', '6.583 × 10⁻¹⁹ kilogram'])
-  expect(texts('#view table.rows td.num .figure')).toEqual(['3.850', '6.583 × 10⁻¹⁹'])
+  expect(texts('#view table.rows td.num')).toEqual(['3.85 kilogram', '6.583 × 10⁻¹⁹ kilogram'])
+  expect(texts('#view table.rows td.num .figure')).toEqual(['3.85', '6.583 × 10⁻¹⁹'])
   expect(texts('#view table.rows td.num .unit')).toEqual(['kilogram', 'kilogram'])
 })
 
@@ -1283,7 +1304,7 @@ it('says no drawing and offers the page alone for an inventory without a panel o
   openPanel('inventory')(fixture.structuredContent, fixture._meta['ecosemantic/panel'])
   expect(texts('#view')).toEqual(['This server sends this panel no drawing'])
   expect(texts('#actions .primary')).toEqual(['Open in browser'])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('draws the inventory as ever with unknown panel, body and row fields', () => {
@@ -1295,8 +1316,8 @@ it('draws the inventory as ever with unknown panel, body and row fields', () => 
   body.rows[0].future = 'kept'
   openPanel('inventory')(fixture.structuredContent, panel)
   expect(Array.from(document.querySelectorAll('#view table.rows th[scope="row"]'), (th) => th.firstChild?.textContent)).toEqual(['Carbon dioxide, fossil', 'Methane, fossil'])
-  expect(texts('.headline-method')).toEqual(['per 1 unit widget\u00a0\u00b7 Base case\u00a0\u00b7 Every elementary flow\u00a0\u00b7 by compartment, then name\u00a0\u00b7 fixture'])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('.headline-method')).toEqual(['per 1 unit widget\u00a0\u00b7 Base case\u00a0\u00b7 Every elementary flow\u00a0\u00b7 by compartment, then name\u00a0\u00b7 Database: fixture'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('prints markup in the inventory body and place as text', () => {
@@ -1318,7 +1339,7 @@ it('prints markup in the inventory body and place as text', () => {
   expect(texts('#view table.rows .under')).toEqual([payload])
   expect(texts('#view table.rows td.num')).toEqual([payload + ' ' + payload])
   expect(texts('#view .note')).toEqual([payload])
-  expect(texts('#footer .place')).toEqual(['Answered by: ' + payload])
+  expect(texts('#footer .place')).toEqual(['Calculated on: ' + payload])
   expect(count('img')).toBe(0)
 })
 
@@ -1342,7 +1363,7 @@ it('hands each panel its recorded answer and says the place the server answered 
   for (const [name, fixture] of Object.entries(PANEL_FIXTURES)) {
     openPanel(name)
     handPanel(fixture)
-    expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+    expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   }
 })
 
@@ -1422,7 +1443,7 @@ it('says a result names no place without the panel metadata, and draws an unknow
   expect(texts('#footer .place')).toEqual(['This answer does not say where it comes from'])
   expect(texts('#actions button')).not.toContain('Add to a report')
   handPanel({ structuredContent: content, _meta: { 'ecosemantic/panel': { ...known, future: 'kept' } } })
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   expect(texts('#actions button')).toEqual(['Add to a report'])
 })
 
@@ -1464,7 +1485,7 @@ it('draws a place and sends a result holding markup as text, never as markup', (
     structuredContent: fixture.structuredContent,
     _meta: { 'ecosemantic/panel': { ...fixture._meta['ecosemantic/panel'], place: payload, result: payload, reports: true } },
   })
-  expect(texts('#footer .place')).toEqual(['Answered by: ' + payload])
+  expect(texts('#footer .place')).toEqual(['Calculated on: ' + payload])
   expect(count('#footer img')).toBe(0)
   fireEvent.click(document.querySelector('#actions button') as HTMLButtonElement)
   expect(sent.filter((one) => one.method === 'ui/message').map((one) => one.params)).toEqual([
@@ -3295,11 +3316,11 @@ it('keeps the place at the report foot after a write that reads the report again
   })
   const render = openReportSections()
   render(answer, panelReport._meta['ecosemantic/panel'])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   expect(texts('#footer button')).toEqual([])
   fireEvent.click(cardOf('scores').querySelector('[data-remove]') as HTMLButtonElement)
   await waitFor(() => expect(calls(sent).filter((one) => one.name === 'get_report')).toHaveLength(1))
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('opens the page from the image block button', () => {
@@ -3672,7 +3693,7 @@ it('draws the front of the recorded report with its opening, its contents and no
   expect(count('#view .card')).toBe(0)
   expect(texts('#actions .primary')).toEqual(['Sections'])
   expect(count('.primary')).toBe(1)
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
   expect(count('#footer button')).toBe(0)
 })
 
@@ -3987,7 +4008,7 @@ it('draws the front of the recorded unwritten report with its one group closed',
   ])
   expect((document.querySelector('#front .warnings details') as HTMLDetailsElement).open).toBe(false)
   expect(texts('#actions .primary')).toEqual(['Write what is missing'])
-  expect(texts('#footer .place')).toEqual(['Answered by: This computer'])
+  expect(texts('#footer .place')).toEqual(['Calculated on: This computer'])
 })
 
 it('prints markup in a title, a group, a name and a reason as text', () => {

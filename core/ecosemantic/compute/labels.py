@@ -9,7 +9,7 @@ import uuid
 from collections import Counter
 from collections.abc import Mapping, Sequence
 
-from ecosemantic.compute.words import WORDS, said
+from ecosemantic.compute.words import STAGE_MODULES, WORDS, said
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import slug
 from ecosemantic.ports.reports import Language, SourceRef
@@ -81,6 +81,23 @@ def stage_key(stage: str | None) -> str:
 def stage_label(stage: str | None, language: Language) -> str:
     """The label a stage's node states."""
     return said("no_stage", language) if stage is None else stage
+
+
+def explained_stages(stages: Sequence[str | None], language: Language) -> list[str]:
+    """The labels of a decomposition's stages for a reader of a chat: a stage named by a module
+    code, or by a range of them written with either dash, followed by what the code stands for,
+    and any other as its author wrote it. `D` is a code beside another one alone, being a letter
+    an author may count stages with. A report prints `stage_label`, the bare code its readers
+    look for."""
+    labels = [stage_label(stage, language) for stage in stages]
+    modules = [STAGE_MODULES.get(label.replace("\u2013", "-")) for label in labels]
+    coded = any(
+        module is not None and label != "D" for label, module in zip(labels, modules, strict=True)
+    )
+    return [
+        f"{label} · {module[language]}" if module is not None and coded else label
+        for label, module in zip(labels, modules, strict=True)
+    ]
 
 
 def separate_label(stage: str | None, language: Language) -> str:

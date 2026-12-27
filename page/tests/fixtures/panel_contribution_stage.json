@@ -14,7 +14,7 @@
                     "end": 0.6698795180722892,
                     "key": "frame_production",
                     "label": "Frame production",
-                    "printed": "1.668",
+                    "printed": "1.67",
                     "share": "40.12 %",
                     "start": 0.0
                   },
@@ -23,12 +23,12 @@
                     "end": 1.0,
                     "key": "assembly",
                     "label": "Assembly",
-                    "printed": "2.490",
+                    "printed": "2.49",
                     "share": "59.88 %",
                     "start": 0.0
                   }
                 ],
-                "heading": "By life-cycle stage (kg CO2-Eq)",
+                "heading": "By life-cycle stage (kg CO2-Eq, % of the total)",
                 "scale": {
                   "high": 2.49,
                   "low": 0.0,
@@ -66,11 +66,11 @@
         "facts": [
           "per 1 unit widget",
           "Base case",
-          "gwp: Climate change",
-          "fixture"
+          "Method: gwp Climate change",
+          "Database: fixture"
         ],
         "headline": {
-          "printed": "4.158",
+          "printed": "4.16",
           "unit": "kg CO2-Eq"
         },
         "notes": [],
@@ -79,7 +79,7 @@
             "key": "frame_production",
             "label": "Frame production",
             "level": 0,
-            "printed": "1.668",
+            "printed": "1.67",
             "separate": false,
             "share": "40.12 %",
             "under": "",
@@ -89,7 +89,7 @@
             "key": "assembly",
             "label": "Assembly",
             "level": 0,
-            "printed": "2.490",
+            "printed": "2.49",
             "separate": false,
             "share": "59.88 %",
             "under": "",
@@ -97,6 +97,7 @@
           }
         ],
         "rows_heading": "By life-cycle stage",
+        "rows_line": "",
         "title": "widget",
         "warnings": [],
         "words": {
@@ -124,7 +125,7 @@
         }
       },
       "place": "This computer",
-      "reports": "some",
+      "reports": true,
       "result": "the contribution by stage to the impact of widget (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9) by gwp > climate change > GWP100, case Base case"
     }
   },

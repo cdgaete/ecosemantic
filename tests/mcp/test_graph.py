@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
-import time
+import threading
 import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -1205,37 +1205,32 @@ async def test_a_slow_arrangement_leaves_the_event_loop_free(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     drawn = arrange
+    begun, released = threading.Event(), threading.Event()
 
-    def delayed(*args, **kwargs):
-        time.sleep(1.0)
+    def held(*args, **kwargs):
+        begun.set()
+        assert released.wait(20), "the event loop never ran while the arrangement was held"
         return drawn(*args, **kwargs)
 
-    monkeypatch.setattr("ecosemantic.mcp.graph.arrange", delayed)
-    gaps: list[float] = []
-    answered = asyncio.Event()
-
-    async def sample() -> None:
-        last = time.perf_counter()
-        while not answered.is_set():
-            await asyncio.sleep(0.01)
-            now = time.perf_counter()
-            gaps.append(now - last)
-            last = now
-
-    sampler = asyncio.create_task(sample())
+    monkeypatch.setattr("ecosemantic.mcp.graph.arrange", held)
     try:
         async with Client(full_server) as client:
-            out = await client.call_tool(
-                "graph_layout",
-                {"product_system_id": str(fixture_system_stored.id), "detail": "full"},
+            asked = asyncio.create_task(
+                client.call_tool(
+                    "graph_layout",
+                    {"product_system_id": str(fixture_system_stored.id), "detail": "full"},
+                )
             )
-        assert out.structured_content["value"]["map"]
+            # an arrangement on the loop would hold it here, and nothing below would run to
+            # release it: what is proved is an order of events, and no time
+            assert await asyncio.to_thread(begun.wait, 20)
+            assert await client.call_tool("list_product_systems", {})
+            assert not asked.done()
+            released.set()
+            out = await asked
     finally:
-        answered.set()
-        await sampler
-    # an arrangement on the loop holds it for its whole 1 s; the SDK's list of every tool, which
-    # each call makes, holds it 0.21-0.23 s under coverage
-    assert max(gaps) < 1.0
+        released.set()
+    assert out.structured_content["value"]["map"]
 
 
 async def test_an_unreadable_layout_names_release_all_and_no_path(

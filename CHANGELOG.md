@@ -4,6 +4,13 @@ Each release names what it adds, changes and removes, newest first.
 
 ## Unreleased
 
+## 0.6.1
+
+- The chat's panels say what each line is: the method and the database by those words, what a share is of beside its unit, a place by its name in place of its code, and *Calculated on* before the engine that answered. The details of a long name are drawn lighter, every word of it kept.
+- The chat's contribution panel opens a supply chain on *Where it comes from*: what the model's own steps take in and emit, each supplier once over every step that takes it, as bars that add up to the total. The chain itself is under *More*.
+- The chat's contribution panel says, before a supply chain's rows, that each includes the rows indented under it, so the rows do not add up, and draws a guide down each level.
+- The chat's contribution panel explains a life-cycle stage named by a module code of EN 15804: `A1 · Raw materials`, `A1-A3 · Production`, in the panel's language. A model, its hash and its reports keep the code as it is written.
+
 ## 0.6.0
 
 - **Changed:** every amount is positive, and words say which way it goes. An exchange is a `product` taken, a `waste` sent, or an `elementary` flow, and `avoided` marks a product the process replaces or a treatment it spares; a process with `treats_waste` takes a waste in as its reference. `create_exchange` and `update_exchange` take `avoided`, `create_exchange` the type `waste`, `create_process` and `update_process` `treats_waste`, and a write refuses an amount below zero. A product system written by an earlier release scores as it did, its reports and runs open, and `validate_product_system` does not pass it until each negative amount it names is written again in words.

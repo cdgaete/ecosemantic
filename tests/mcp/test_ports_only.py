@@ -512,7 +512,12 @@ async def test_an_impact_draws_its_panel_over_the_doubles(
         )
     body = (impact.meta or {})["ecosemantic/panel"]["body"]
     assert body["title"] == "cup"
-    assert body["facts"] == ["per 1 kilogram cup", "Base case", "gwp: Climate change", FIXTURE_DB]
+    assert body["facts"] == [
+        "per 1 kilogram cup",
+        "Base case",
+        "Method: gwp Climate change",
+        f"Database: {FIXTURE_DB}",
+    ]
     assert body["headline"] == {"printed": "1.49", "unit": "kg CO2-Eq"}
     assert body["charts"] == []
     assert body["warnings"] == []
@@ -546,8 +551,8 @@ async def test_contribution_inventory_and_comparison_draw_over_the_doubles(
     assert contribution_body["facts"] == [
         "per 1 kilogram cup",
         "Base case",
-        "gwp: Climate change",
-        FIXTURE_DB,
+        "Method: gwp Climate change",
+        f"Database: {FIXTURE_DB}",
     ]
     inventory_body = (inventory.meta or {})["ecosemantic/panel"]["body"]
     assert inventory_body["title"] == "cup"
@@ -556,9 +561,9 @@ async def test_contribution_inventory_and_comparison_draw_over_the_doubles(
         "Base case",
         "Every elementary flow",
         "by compartment, then name",
-        FIXTURE_DB,
+        f"Database: {FIXTURE_DB}",
     ]
     comparison_body = (comparison.meta or {})["ecosemantic/panel"]["body"]
     assert comparison_body["title"] == "Comparison of 2 cases"
     assert comparison_body["facts"][0] == "against cup (a)"
-    assert comparison_body["facts"][-1] == FIXTURE_DB
+    assert comparison_body["facts"][-1] == f"Database: {FIXTURE_DB}"

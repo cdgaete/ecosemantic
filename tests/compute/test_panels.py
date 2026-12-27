@@ -22,6 +22,7 @@ from ecosemantic.compute.panels import (
     inventory_body,
     per_line,
     warnings_of,
+    with_places,
 )
 from ecosemantic.compute.reports import (
     Comparison,
@@ -35,7 +36,13 @@ from ecosemantic.compute.stages import StagePart
 from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import Method
-from ecosemantic.model.refs import BackgroundRef, Database, ElementaryFlowRef, ForegroundRef
+from ecosemantic.model.refs import (
+    BackgroundRef,
+    Database,
+    ElementaryFlowRef,
+    ForegroundRef,
+    LinkedProcessRef,
+)
 from ecosemantic.ports.types import (
     AvoidedPart,
     CompartmentName,
@@ -415,8 +422,8 @@ def test_impact_body_prints_the_headline_and_its_facts() -> None:
     assert body.facts == [
         per,
         "Base case",
-        "EF v3.1: Climate change, GWP100",
-        FIXTURE_DATABASE.name,
+        "Method: EF v3.1 Climate change, GWP100",
+        f"Database: {FIXTURE_DATABASE.name}",
     ]
     assert body.warnings == []
     assert body.charts == []
@@ -453,8 +460,8 @@ def test_three_methods_make_rows_and_no_headline() -> None:
     assert body.facts == [
         "per 1 kilogram Copper cathode",
         "Base case",
-        FAMILY,
-        FIXTURE_DATABASE.name,
+        f"Method: {FAMILY}",
+        f"Database: {FIXTURE_DATABASE.name}",
     ]
     assert body.rows == [
         PanelRow(
@@ -869,8 +876,8 @@ def test_impact_body_speaks_spanish_for_its_facts_and_notes() -> None:
     assert simple.facts == [
         "por 1 kilogram Copper cathode",
         "Caso base",
-        "EF v3.1: Climate change, GWP100",
-        FIXTURE_DATABASE.name,
+        "Método: EF v3.1 Climate change, GWP100",
+        f"Base de datos: {FIXTURE_DATABASE.name}",
     ]
     two = impact_body(
         "Copper",
@@ -1230,7 +1237,7 @@ def test_seven_stages_draw_the_five_largest_in_the_life_cycle_s_order() -> None:
     result = contribution_result("stage", 33.5, stages=stages)
     body = contribution_body("Copper", "per 1 kilogram Copper cathode", result, [], "en")
     panel = body.charts[0].panels[0]
-    assert panel.heading == "By life-cycle stage (kg CO2-Eq)"
+    assert panel.heading == "By life-cycle stage (kg CO2-Eq, % of the total)"
     assert body.charts[0].total == ""
     assert body.words.total == "Total"
     assert body.rows_heading == "By life-cycle stage"
@@ -1253,6 +1260,15 @@ def test_seven_stages_draw_the_five_largest_in_the_life_cycle_s_order() -> None:
     assert panel.bars[0].share == "29.85 %"
     assert panel.bars[-1].share == "4.48 %"
     assert [row.label for row in body.rows] == names
+
+
+def test_a_stage_named_by_its_module_code_is_explained_to_a_chat_s_reader() -> None:
+    stages = [stage_of(name, value) for name, value in [("A1", 6.0), ("A3", 3.0), ("Mina", 1.0)]]
+    result = contribution_result("stage", 10.0, stages=stages)
+    explained = ["A1 · Raw materials", "A3 · Manufacturing", "Mina"]
+    body = contribution_body("Box", "per 1 kilogram Box", result, [], "en")
+    assert [bar.label for bar in body.charts[0].panels[0].bars] == explained
+    assert [row.label for row in body.rows] == explained
 
 
 def test_six_stages_with_no_cut_draw_all_six_and_no_rest() -> None:
@@ -1294,8 +1310,8 @@ def test_avoided_products_take_the_headline_below_zero_and_stand_apart_without_s
     assert body.facts == [
         "per 1 kilogram Glulam",
         "Base case",
-        "EF v3.1: Climate change, GWP100",
-        FIXTURE_DATABASE.name,
+        "Method: EF v3.1 Climate change, GWP100",
+        f"Database: {FIXTURE_DATABASE.name}",
     ]
     assert body.words.total == "Without avoided products"
     chart = body.charts[0]
@@ -1440,7 +1456,7 @@ def test_a_flow_twice_in_one_compartment_with_two_sub_compartments_gives_two_lab
     result = contribution_result("flow", 10.0, flows=flows)
     body = contribution_body("Copper", "per 1 kilogram Copper cathode", result, [], "en")
     panel = body.charts[0].panels[0]
-    assert panel.heading == "By elementary flow (kg CO2-Eq)"
+    assert panel.heading == "By elementary flow (kg CO2-Eq, % of the total)"
     assert body.rows_heading == "By elementary flow"
     assert [bar.label for bar in panel.bars] == [
         "Carbon dioxide (air, urban air)",
@@ -1491,10 +1507,26 @@ def test_a_tree_three_levels_deep_lists_each_node_with_its_level_and_a_note() ->
         "60.00 %",
         "40.00 %",
     ]
-    assert body.notes == ["The tree goes deeper than the levels shown."]
+    assert body.notes == []
+    assert body.rows_line == (
+        "Each row includes the rows indented under it, so the rows do not add up. "
+        "The tree goes deeper than the levels shown."
+    )
     spanish = contribution_body("Copper", "por 1 kilogram Copper cathode", result, [], "es")
     assert spanish.rows_heading == "A lo largo de la cadena de suministro"
-    assert spanish.notes == ["El árbol sigue más allá de los niveles mostrados."]
+    assert spanish.notes == []
+    assert spanish.rows_line == (
+        "Cada fila incluye las que tiene debajo con sangría, así que las filas no se suman. "
+        "El árbol sigue más allá de los niveles mostrados."
+    )
+
+
+def test_rows_that_nest_nothing_say_nothing_of_adding_up() -> None:
+    alone = TreeNode(name="Assembly", location=None, score=10.0, fraction=None, level=0)
+    path = contribution_result("path", 10.0, root=alone, truncated=False)
+    assert contribution_body("Copper", "per 1 kilogram Copper", path, [], "en").rows_line == ""
+    staged = contribution_result("stage", 10.0, stages=[stage_of("Use", 10.0)])
+    assert contribution_body("Copper", "per 1 kilogram Copper", staged, [], "en").rows_line == ""
 
 
 def test_a_remainder_node_with_an_empty_location_stands_alone_and_keeps_it() -> None:
@@ -1532,11 +1564,11 @@ def test_contribution_body_speaks_spanish_for_its_axes_and_notes() -> None:
     process_body = contribution_body("Copper", "por 1 kilogram Copper cathode", process, [], "es")
     assert process_body.facts[1] == "alt"
     assert process_body.rows_heading == "Por proceso"
-    assert process_body.charts[0].panels[0].heading == "Por proceso (kg CO2-Eq)"
+    assert process_body.charts[0].panels[0].heading == "Por proceso (kg CO2-Eq, % del total)"
     flow = contribution_result("flow", 4.0, flows=[flow_of(1, "Arsénico", 4.0, "water")])
     flow_body = contribution_body("Copper", "por 1 kilogram Copper cathode", flow, [], "es")
     assert flow_body.rows_heading == "Por flujo elemental"
-    assert flow_body.charts[0].panels[0].heading == "Por flujo elemental (kg CO2-Eq)"
+    assert flow_body.charts[0].panels[0].heading == "Por flujo elemental (kg CO2-Eq, % del total)"
     assert flow_body.rows[0].label == "Arsénico (water)"
     root = TreeNode(name="Ensamble", location=None, score=4.0, fraction=None, level=0)
     path = contribution_result("path", 4.0, root=root, truncated=False)
@@ -1651,8 +1683,8 @@ def test_comparison_body_draws_three_sources_with_the_reference_second_and_a_cre
     assert body.facts == [
         "against Beta",
         "per 1 kg widget",
-        "EF v3.1",
-        FIXTURE_DATABASE.name,
+        "Method: EF v3.1",
+        f"Database: {FIXTURE_DATABASE.name}",
     ]
     assert len(body.charts) == 2
     first = body.charts[0]
@@ -1708,7 +1740,7 @@ def test_comparison_body_joins_the_families_of_its_methods_in_order() -> None:
         warnings=[],
         demands=comparison_demands(sources),
     )
-    assert body.facts[2] == "EF v3.1, IPCC 2021"
+    assert body.facts[2] == "Method: EF v3.1, IPCC 2021"
 
 
 def test_comparison_body_leaves_the_family_fact_out_where_it_holds_none() -> None:
@@ -1722,7 +1754,7 @@ def test_comparison_body_leaves_the_family_fact_out_where_it_holds_none() -> Non
         warnings=[],
         demands=comparison_demands(sources),
     )
-    assert body.facts == ["per 1 kg widget", FIXTURE_DATABASE.name]
+    assert body.facts == ["per 1 kg widget", f"Database: {FIXTURE_DATABASE.name}"]
 
 
 def test_comparison_body_heads_a_column_with_no_unit_by_its_short_label_alone() -> None:
@@ -1789,7 +1821,7 @@ def test_comparison_body_prints_no_change_where_the_base_was_not_read() -> None:
         demands=comparison_demands(sources),
     )
     assert body.facts[0] == "per 1 kg widget"
-    assert body.facts[1] == "EF v3.1"
+    assert body.facts[1] == "Method: EF v3.1"
     assert body.notes == ["Alpha is not calculated: the store holds no product system"]
     bars = body.charts[0].panels[0].bars
     assert [bar.label for bar in bars] == ["Beta", "Gamma"]
@@ -1813,7 +1845,7 @@ def test_comparison_body_notes_a_second_database_and_a_missing_figure() -> None:
         warnings=[],
         demands=comparison_demands(sources),
     )
-    assert body.facts[-1] == f"{FIXTURE_DATABASE.name}, other-db"
+    assert body.facts[-1] == f"Database: {FIXTURE_DATABASE.name}, other-db"
     assert body.notes == [
         "A note.",
         "Beta holds no figure for Climate change, GWP100",
@@ -1866,7 +1898,7 @@ def test_comparison_body_states_what_every_read_source_is_per_only_when_alike() 
         warnings=[],
         demands=comparison_demands(different),
     )
-    assert apart.facts == ["against a", "EF v3.1", FIXTURE_DATABASE.name]
+    assert apart.facts == ["against a", "Method: EF v3.1", f"Database: {FIXTURE_DATABASE.name}"]
     other_unit = [panel_source("a"), panel_source("b", unit="lb")]
     apart_unit = comparison_body(
         comparison_value(other_unit, columns, rows),
@@ -1875,7 +1907,11 @@ def test_comparison_body_states_what_every_read_source_is_per_only_when_alike() 
         warnings=[],
         demands=comparison_demands(other_unit),
     )
-    assert apart_unit.facts == ["against a", "EF v3.1", FIXTURE_DATABASE.name]
+    assert apart_unit.facts == [
+        "against a",
+        "Method: EF v3.1",
+        f"Database: {FIXTURE_DATABASE.name}",
+    ]
     other_amount = [panel_source("a"), panel_source("b", quantity=2.0)]
     apart_amount = comparison_body(
         comparison_value(other_amount, columns, rows),
@@ -1884,7 +1920,11 @@ def test_comparison_body_states_what_every_read_source_is_per_only_when_alike() 
         warnings=[],
         demands=comparison_demands(other_amount),
     )
-    assert apart_amount.facts == ["against a", "EF v3.1", FIXTURE_DATABASE.name]
+    assert apart_amount.facts == [
+        "against a",
+        "Method: EF v3.1",
+        f"Database: {FIXTURE_DATABASE.name}",
+    ]
 
 
 def inventory_row_of(
@@ -1953,7 +1993,7 @@ def test_inventory_body_tells_apart_two_flows_alike_but_for_the_sub_compartment(
         "Base case",
         "Every elementary flow",
         "by compartment, then name",
-        FIXTURE_DATABASE.name,
+        f"Database: {FIXTURE_DATABASE.name}",
     ]
     assert [row.label for row in body.rows] == [
         "Carbon dioxide, fossil",
@@ -2045,7 +2085,7 @@ def test_inventory_body_names_each_way_the_list_is_narrowed_alone_and_together()
         "Every elementary flow",
         "largest amounts first",
         "more on the next page",
-        FIXTURE_DATABASE.name,
+        f"Database: {FIXTURE_DATABASE.name}",
     ]
 
 
@@ -2087,7 +2127,7 @@ def test_inventory_body_notes_an_empty_page_narrowed_and_not() -> None:
         "Caso base",
         "Todos los flujos elementales",
         "por compartimento y nombre",
-        FIXTURE_DATABASE.name,
+        f"Base de datos: {FIXTURE_DATABASE.name}",
     ]
     inputs = Listed(
         order="compartment",
@@ -2130,7 +2170,7 @@ def test_comparison_and_inventory_bodies_speak_spanish() -> None:
     )
     assert comparison.title == "Comparaci\u00f3n de 2 casos"
     assert comparison.facts[0] == "por 1 kg widget"
-    assert comparison.facts[1] == "EF v3.1"
+    assert comparison.facts[1] == "Método: EF v3.1"
     assert comparison.notes == [
         "Alfa est\u00e1 sin calcular: no existe",
         "Beta no tiene cifra de Climate change, GWP100",
@@ -2161,7 +2201,7 @@ def test_comparison_and_inventory_bodies_speak_spanish() -> None:
         "Salidas, air, con nombre carbon",
         "de mayor a menor cantidad",
         "hay m\u00e1s en la p\u00e1gina siguiente",
-        FIXTURE_DATABASE.name,
+        f"Base de datos: {FIXTURE_DATABASE.name}",
     ]
     assert inventory.notes == ["Ning\u00fan flujo coincide."]
     assert_no_english(comparison)
@@ -2342,7 +2382,11 @@ def test_comparison_body_omits_the_against_fact_where_the_base_holds_no_figure()
         warnings=[],
         demands=comparison_demands(sources),
     )
-    assert body.facts == ["per 1 kg widget", "EF v3.1", FIXTURE_DATABASE.name]
+    assert body.facts == [
+        "per 1 kg widget",
+        "Method: EF v3.1",
+        f"Database: {FIXTURE_DATABASE.name}",
+    ]
     assert body.notes == ["Alpha holds no figure for Climate change, GWP100"]
     assert [bar.share for bar in body.charts[0].panels[0].bars] == [""]
 
@@ -2368,3 +2412,155 @@ def test_a_histogram_whose_bounds_are_a_rounding_apart_gives_no_chart_and_the_no
     body = impact_body("Copper", "per 1 kilogram Copper cathode", result, "en")
     assert body.charts == []
     assert body.notes == ["All 100 draws give the same result"]
+
+
+def _step(name: str, score: float, level: int, children: list[TreeNode]) -> TreeNode:
+    """A node of the model's own process."""
+    return TreeNode(
+        ref=ForegroundRef(code=name.lower()),
+        name=name,
+        location=None,
+        score=score,
+        fraction=None,
+        level=level,
+        children=children,
+    )
+
+
+def _bought(
+    name: str, score: float, level: int, children: list[TreeNode] | None = None
+) -> TreeNode:
+    """A node of a background process."""
+    return TreeNode(
+        ref=BackgroundRef(database="fixture", id=name.lower()),
+        name=name,
+        location="GLO",
+        score=score,
+        fraction=None,
+        level=level,
+        children=children or [],
+    )
+
+
+def _folded(score: float, level: int) -> TreeNode:
+    """The node a tree folds the branches under its cut-off into."""
+    return TreeNode(
+        kind="remainder", name="remainder", location="", score=score, fraction=None, level=level
+    )
+
+
+def test_a_supply_chain_opens_on_what_its_steps_take_in_each_supplier_once() -> None:
+    mill = _bought("Mill", 0.5, 4)
+    moulding = _step(
+        "Moulding", 7.0, 1, [_bought("Resin", 5.0, 2, [mill]), _bought("Power", 2.0, 2)]
+    )
+    root = _step("Packing", 10.0, 0, [moulding, _bought("Board", 1.0, 1), _bought("Power", 2.0, 1)])
+    result = contribution_result("path", 10.0, root=root, truncated=False)
+    body = contribution_body("Box", "per 1 kilogram Box", result, [], "en")
+    panel = body.charts[0].panels[0]
+    assert panel.heading == "Where it comes from (kg CO2-Eq, % of the total)"
+    # the chain's own steps are opened, and the power of two of them is one bar
+    assert [(bar.label, bar.printed, bar.share) for bar in panel.bars] == [
+        ("Resin [GLO]", "5.00", "50.00 %"),
+        ("Power [GLO]", "4.00", "40.00 %"),
+        ("Board [GLO]", "1.00", "10.00 %"),
+    ]
+    assert body.rows_heading == "Along the supply chain"
+    assert [row.level for row in body.rows] == [0, 1, 2, 4, 2, 1, 1]
+    spanish = contribution_body("Caja", "por 1 kilogram Caja", result, [], "es")
+    assert spanish.charts[0].panels[0].heading == "De dónde viene (kg CO2-Eq, % del total)"
+
+
+def test_a_chain_s_folded_branches_and_smallest_suppliers_are_its_rest() -> None:
+    suppliers = [_bought(f"S{n}", float(n), 1) for n in range(1, 8)]
+    root = _step("Packing", 30.0, 0, [*suppliers, _folded(2.0, 1)])
+    result = contribution_result("path", 30.0, root=root, truncated=True)
+    bars = contribution_body("Box", "per 1 kilogram Box", result, [], "en").charts[0].panels[0].bars
+    # the five largest, then 1 and 2 with the 2 the tree folds
+    assert [(bar.label, bar.printed) for bar in bars] == [
+        ("S7 [GLO]", "7.00"),
+        ("S6 [GLO]", "6.00"),
+        ("S5 [GLO]", "5.00"),
+        ("S4 [GLO]", "4.00"),
+        ("S3 [GLO]", "3.00"),
+        ("Rest", "5.00"),
+    ]
+
+
+def test_a_step_the_tree_stops_at_and_a_linked_system_s_own_steps() -> None:
+    linked = TreeNode(
+        ref=LinkedProcessRef(product_system_id=uuid.UUID(int=7), at_hash="0" * 64, code="frame"),
+        name="Frame",
+        location=None,
+        score=4.0,
+        fraction=None,
+        level=1,
+        children=[_bought("Steel", 3.0, 2), _bought("Paint", 1.0, 2)],
+    )
+    root = _step("Assembly", 10.0, 0, [linked, _step("Casting", 6.0, 1, [])])
+    result = contribution_result("path", 10.0, root=root, truncated=True)
+    bars = contribution_body("Bike", "per 1 unit Bike", result, [], "en").charts[0].panels[0].bars
+    assert [(bar.label, bar.printed) for bar in bars] == [
+        ("Casting", "6.00"),
+        ("Steel [GLO]", "3.00"),
+        ("Paint [GLO]", "1.00"),
+    ]
+
+
+def test_a_chain_of_the_database_alone_opens_on_its_rows() -> None:
+    root = _bought("Power", 4.0, 0, [_bought("Coal", 3.0, 1), _folded(1.0, 1)])
+    result = contribution_result("path", 4.0, root=root, truncated=False)
+    body = contribution_body("Power", "per 1 megajoule Power", result, [], "en")
+    assert body.charts == []
+    assert len(body.rows) == 3
+
+
+def test_a_panel_says_what_its_method_and_database_are() -> None:
+    root = _step("Packing", 3.0, 0, [_bought("Board", 2.0, 1), _bought("Power", 1.0, 1)])
+    result = contribution_result("path", 3.0, root=root, truncated=False)
+    english = contribution_body("Box", "per 1 kilogram Box", result, [], "en")
+    assert english.facts == [
+        "per 1 kilogram Box",
+        "Base case",
+        "Method: EF v3.1 Climate change, GWP100",
+        "Database: fixture",
+    ]
+    spanish = contribution_body("Caja", "por 1 kilogram Caja", result, [], "es")
+    assert spanish.facts[2:] == ["Método: EF v3.1 Climate change, GWP100", "Base de datos: fixture"]
+
+
+def test_a_chart_with_shares_says_what_they_are_of() -> None:
+    root = _step("Packing", 3.0, 0, [_bought("Board", 2.0, 1), _bought("Power", 1.0, 1)])
+    result = contribution_result("path", 3.0, root=root, truncated=False)
+    body = contribution_body("Box", "per 1 kilogram Box", result, [], "en")
+    assert body.charts[0].panels[0].heading == "Where it comes from (kg CO2-Eq, % of the total)"
+    # a credit withholds every share, and nothing is said of them
+    root = _step("Packing", 1.0, 0, [_bought("Board", 2.0, 1), _bought("Power", -1.0, 1)])
+    result = contribution_result("path", 1.0, root=root, truncated=False)
+    body = contribution_body("Box", "per 1 kilogram Box", result, [], "en")
+    assert [bar.share for bar in body.charts[0].panels[0].bars] == ["", ""]
+    assert body.charts[0].panels[0].heading == "Where it comes from (kg CO2-Eq)"
+
+
+def test_a_place_is_named_where_the_database_names_its_code() -> None:
+    places = {
+        "GLO": "Global",
+        "US": "United States of America (the)",
+        "MISO": "Midcontinent Operator",
+    }
+    nodes = [
+        ("Board", "GLO"),
+        ("Power", "US"),
+        ("Power, Midcontinent Operator", "MISO"),
+        ("Ore", "Nowhere"),
+    ]
+    children = [_bought(name, 1.0, 1).model_copy(update={"location": code}) for name, code in nodes]
+    result = contribution_result("path", 4.0, root=_step("Box", 4.0, 0, children), truncated=False)
+    body = contribution_body("Box", "per 1 kilogram Box", with_places(result, places), [], "en")
+    assert [bar.label for bar in body.charts[0].panels[0].bars] == [
+        "Board [Global]",
+        "Power [United States of America]",
+        # the name says the place already, and one the database does not name stays its code
+        "Power, Midcontinent Operator [MISO]",
+        "Ore [Nowhere]",
+    ]

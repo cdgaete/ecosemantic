@@ -4,7 +4,7 @@
       "again": null,
       "body": null,
       "place": "This computer",
-      "reports": "some",
+      "reports": true,
       "result": null
     }
   }

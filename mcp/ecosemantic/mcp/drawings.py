@@ -25,6 +25,7 @@ from ecosemantic.compute.panels import (
     inventory_body,
     per_line,
     warnings_of,
+    with_places,
 )
 from ecosemantic.compute.reports import Comparison, HydratedReport
 from ecosemantic.compute.results import ContributionResult, ImpactResult, PinBehind
@@ -311,7 +312,9 @@ async def drawn(
         read = reads[0]
         per = per_line(await demand_lines(context, read.base, read.demand), "en")
         behind = await links_behind(read.base, context.storage)
-        return contribution_body(read.label, per, value, behind, "en")
+        named = await context.inventory.list_locations(value.database.name)
+        placed = with_places(value, {place.code: place.name for place in named})
+        return contribution_body(read.label, per, placed, behind, "en")
     if isinstance(value, Comparison):
         warnings = await _comparison_warnings(reads, context)
         families = _comparison_families(value, reads)

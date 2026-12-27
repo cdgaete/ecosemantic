@@ -14,7 +14,7 @@
                     "end": 1.0,
                     "key": "no_stage",
                     "label": "no stage",
-                    "printed": "1.796",
+                    "printed": "1.80",
                     "share": "",
                     "start": 0.13404050144648022
                   }
@@ -48,8 +48,8 @@
                     "credit": true,
                     "end": 0.0,
                     "key": "steel_production",
-                    "label": "steel production [GLO], taken by widget assembly, in words",
-                    "printed": "\u22120.2780",
+                    "label": "steel production [Global], taken by widget assembly, in words",
+                    "printed": "\u22120.278",
                     "share": "",
                     "start": 0.13404050144648022
                   },
@@ -57,8 +57,8 @@
                     "credit": true,
                     "end": 0.12054001928640307,
                     "key": "scrap_metal_to_landfill",
-                    "label": "scrap metal, to landfill [GLO], taken by widget assembly, in words",
-                    "printed": "\u22120.02800",
+                    "label": "scrap metal, to landfill [Global], taken by widget assembly, in words",
+                    "printed": "\u22120.0280",
                     "share": "",
                     "start": 0.13404050144648022
                   }
@@ -66,17 +66,17 @@
               }
             ],
             "ring": null,
-            "total": "1.796"
+            "total": "1.80"
           }
         ],
         "facts": [
           "per 1 unit widget",
           "Base case",
-          "gwp: Climate change",
-          "fixture"
+          "Method: gwp Climate change",
+          "Database: fixture"
         ],
         "headline": {
-          "printed": "1.490",
+          "printed": "1.49",
           "unit": "kg CO2-Eq"
         },
         "notes": [],
@@ -85,7 +85,7 @@
             "key": "no_stage",
             "label": "no stage",
             "level": 0,
-            "printed": "1.796",
+            "printed": "1.80",
             "separate": false,
             "share": "",
             "under": "",
@@ -93,9 +93,9 @@
           },
           {
             "key": "steel_production",
-            "label": "steel production [GLO]",
+            "label": "steel production [Global]",
             "level": 0,
-            "printed": "\u22120.2780",
+            "printed": "\u22120.278",
             "separate": true,
             "share": "",
             "under": "taken by widget assembly, in words",
@@ -103,9 +103,9 @@
           },
           {
             "key": "scrap_metal_to_landfill",
-            "label": "scrap metal, to landfill [GLO]",
+            "label": "scrap metal, to landfill [Global]",
             "level": 0,
-            "printed": "\u22120.02800",
+            "printed": "\u22120.0280",
             "separate": true,
             "share": "",
             "under": "taken by widget assembly, in words",
@@ -113,6 +113,7 @@
           }
         ],
         "rows_heading": "By life-cycle stage",
+        "rows_line": "",
         "title": "words",
         "warnings": [],
         "words": {
@@ -140,7 +141,7 @@
         }
       },
       "place": "This computer",
-      "reports": "some",
+      "reports": true,
       "result": "the contribution by stage to the impact of words (product system b14f8f6e-33c7-51de-ba68-cce27692fa75, hash 5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb) by gwp > climate change > GWP100, case Base case"
     }
   },

@@ -4,7 +4,7 @@
       "again": null,
       "body": null,
       "place": "This computer",
-      "reports": "some",
+      "reports": true,
       "result": null
     }
   },
@@ -98,7 +98,7 @@
           }
         ],
         "gates": [],
-        "id": "055d6cf0-dbe4-4468-8e73-89eaff22b7df",
+        "id": "c01edb42-dd3a-4228-853e-e0372552e701",
         "incomplete": [
           {
             "block_id": "about",
@@ -330,7 +330,7 @@
             "title": "Findings"
           }
         ],
-        "id": "055d6cf0-dbe4-4468-8e73-89eaff22b7df",
+        "id": "c01edb42-dd3a-4228-853e-e0372552e701",
         "images": {},
         "language": "en",
         "look": null,
@@ -411,7 +411,7 @@
           }
         ],
         "template": {
-          "id": "bf97dcdc-7031-42a9-be61-d46d43baa8c5",
+          "id": "d20d810a-8250-4b12-b952-9a088bb786da",
           "look": "plain",
           "name": "Firm report",
           "revision": 1,
@@ -465,7 +465,7 @@
           },
           "message": "created the report",
           "seq": 1,
-          "timestamp": "2026-12-25T21:31:56.879071Z"
+          "timestamp": "2026-12-27T04:50:32.929881Z"
         }
       ],
       "look": {

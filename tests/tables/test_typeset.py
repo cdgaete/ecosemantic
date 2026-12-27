@@ -4,6 +4,7 @@ only its working folder and the look's own fonts, and the shape of the brand it 
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import math
 import re
@@ -16,7 +17,7 @@ import uuid
 import xml.etree.ElementTree as ElementTree
 import zlib
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -1777,15 +1778,7 @@ def test_each_look_sets_a_draft_notice_s_lines_apart_and_its_broken_line_togethe
     notice_words = set(" ".join(DRAFT_SIX).split()) | {"Draft", "incomplete"}
     notice = [mark for mark in page_one if mark["word"] in notice_words]
     assert {mark["word"] for mark in notice} == notice_words
-    for index, first in enumerate(notice):
-        for second in notice[index + 1 :]:
-            overlap_x = min(first["x"] + first["width"], second["x"] + second["width"]) - max(
-                first["x"], second["x"]
-            )
-            overlap_y = min(first["y"], second["y"]) - max(
-                first["y"] - first["height"], second["y"] - second["height"]
-            )
-            assert overlap_x <= 0.05 or overlap_y <= 0.05, (look, first, second)
+    assert overlaps(notice, box_above) == [], look
 
 
 DRAFT_THIRTY_FOUR = tuple(f"Notice line {index} carries its word" for index in range(1, 35))
@@ -1830,15 +1823,7 @@ def test_a_draft_of_thirty_four_entries_keeps_every_word_of_page_one_whole(
         assert mark["x"] + mark["width"] <= A4_WIDTH + 0.05, (look, mark)
         assert mark["y"] - mark["height"] >= -0.05, (look, mark)
         assert mark["y"] <= A4_HEIGHT + 0.05, (look, mark)
-    for index, first in enumerate(marks):
-        for second in marks[index + 1 :]:
-            overlap_x = min(first["x"] + first["width"], second["x"] + second["width"]) - max(
-                first["x"], second["x"]
-            )
-            overlap_y = min(first["y"], second["y"]) - max(
-                first["y"] - first["height"], second["y"] - second["height"]
-            )
-            assert overlap_x <= 0.05 or overlap_y <= 0.05, (look, first, second)
+    assert overlaps(marks, box_above) == [], look
 
 
 @pytest.mark.parametrize("look", held_looks())
@@ -5495,7 +5480,7 @@ def test_awkward_reports_keep_labels_and_figures_on_their_page_body(
         if page not in mark_pages:
             continue
         boxes = [
-            (shape.left, shape.top, shape.right, shape.bottom)
+            (page, shape.left, shape.top, shape.right, shape.bottom)
             for shape in drawn
             if not pale(shape.fill)
             and shape.right - shape.left > 0.05
@@ -5505,18 +5490,7 @@ def test_awkward_reports_keep_labels_and_figures_on_their_page_body(
             and shape.right <= A4_WIDTH - right_margin + 0.2
             and shape.bottom <= A4_HEIGHT - bottom_margin + 0.2
         ]
-        for index, first in enumerate(boxes):
-            for second in boxes[index + 1 :]:
-                overlap_x = min(first[2], second[2]) - max(first[0], second[0])
-                overlap_y = min(first[3], second[3]) - max(first[1], second[1])
-                assert overlap_x <= 0.05 or overlap_y <= 0.05, (
-                    look,
-                    name,
-                    width,
-                    page,
-                    first,
-                    second,
-                )
+        assert overlaps(boxes, tuple) == [], (look, name, width)
 
 
 def two_method_points_report(language: Language = "es") -> HydratedReport:
@@ -6965,6 +6939,101 @@ def placed_words(folder: Path, report: HydratedReport, pattern: str = "[A-Za-z]+
     ]
 
 
+PageBox = tuple[int, float, float, float, float]
+
+
+def overlaps[Mark](
+    marks: Iterable[Mark], box: Callable[[Mark], PageBox]
+) -> list[tuple[Mark, Mark]]:
+    """Each two marks of one page whose boxes share more than 0.05 pt both ways, `box` giving a
+    mark's page, left, top, right and bottom. The marks are read down the page, each beside those
+    alone that reach below its top, so a report's thousands of words cost what its lines do."""
+    found: list[tuple[Mark, Mark]] = []
+    near: list[tuple[Mark, PageBox]] = []
+    placed = [(mark, box(mark)) for mark in marks]
+    for mark, held in sorted(placed, key=lambda one: (one[1][0], one[1][2])):
+        page, left, top, right, bottom = held
+        near = [one for one in near if one[1][0] == page and one[1][4] - top > 0.05]
+        found += [
+            (other, mark)
+            for other, (_page, other_left, _top, other_right, other_bottom) in near
+            if min(right, other_right) - max(left, other_left) > 0.05
+            and min(bottom, other_bottom) - top > 0.05
+        ]
+        near.append((mark, held))
+    return found
+
+
+def box_above(mark: Mapping) -> PageBox:
+    """The box of a placed word whose `y` is its foot."""
+    return (
+        mark["page"],
+        mark["x"],
+        mark["y"] - mark["height"],
+        mark["x"] + mark["width"],
+        mark["y"],
+    )
+
+
+def box_below(mark: Mapping) -> PageBox:
+    """The box of a placed word whose `y` is its head."""
+    return (
+        mark["page"],
+        mark["x"],
+        mark["y"],
+        mark["x"] + mark["width"],
+        mark["y"] + mark["height"],
+    )
+
+
+def box_to_descent(line: Mapping) -> PageBox:
+    """The box of a line of `text_boxes`, from its cap top to a fifth of its size below its
+    baseline."""
+    return (
+        line["page"],
+        float(line["x"]),
+        float(line["top"]),
+        float(line["x"]) + float(line["width"]),
+        float(line["baseline"]) + 0.2 * float(line["size"]),
+    )
+
+
+def test_overlaps_names_the_pairs_a_comparison_of_every_two_names() -> None:
+    random = np.random.default_rng(7)
+    boxes = [
+        (int(page), left / 20, top / 20, (left + width) / 20, (top + height) / 20)
+        for page, left, top, width, height in zip(
+            random.integers(1, 4, 400),
+            random.integers(0, 4000, 400),
+            random.integers(0, 4000, 400),
+            random.integers(-2, 400, 400),
+            random.integers(-2, 400, 400),
+            strict=True,
+        )
+    ]
+    expected = {
+        frozenset((first, second))
+        for first, second in itertools.combinations(range(len(boxes)), 2)
+        if boxes[first][0] == boxes[second][0]
+        and min(boxes[first][3], boxes[second][3]) - max(boxes[first][1], boxes[second][1]) > 0.05
+        and min(boxes[first][4], boxes[second][4]) - max(boxes[first][2], boxes[second][2]) > 0.05
+    }
+    found = overlaps(range(len(boxes)), lambda place: boxes[place])
+    assert len(found) == len(expected) > 100
+    assert {frozenset(pair) for pair in found} == expected
+
+
+def test_overlaps_takes_marks_that_touch_or_stand_on_two_pages_as_apart() -> None:
+    word = (1, 10.0, 10.0, 30.0, 20.0)
+    beside = (1, 30.0, 10.0, 50.0, 20.0)
+    below = (1, 10.0, 20.0, 30.0, 30.0)
+    turned_over = (2, 10.0, 10.0, 30.0, 20.0)
+    inside = (1, 29.0, 19.0, 29.5, 19.5)
+    apart = [word, beside, below, turned_over]
+    assert overlaps(apart, tuple) == []
+    assert overlaps([*apart, inside], tuple) == [(word, inside)]
+
+
 def page_sizes(folder: Path, report: HydratedReport) -> list[tuple[int, int]]:
     return [struct.unpack(">II", image[16:24]) for image in page_images(folder, report)]
 
@@ -6986,17 +7055,7 @@ def test_eight_stage_matrix_columns_take_landscape_with_no_word_off_or_over_anot
         assert mark["x"] + mark["width"] <= width + 0.2, (look, mark)
         assert mark["y"] >= -0.2, (look, mark)
         assert mark["y"] + mark["height"] <= height + 0.2, (look, mark)
-    for index, first in enumerate(marks):
-        for second in marks[index + 1 :]:
-            if first["page"] != second["page"]:
-                continue
-            overlap_x = min(first["x"] + first["width"], second["x"] + second["width"]) - max(
-                first["x"], second["x"]
-            )
-            overlap_y = min(first["y"] + first["height"], second["y"] + second["height"]) - max(
-                first["y"], second["y"]
-            )
-            assert overlap_x <= 0.05 or overlap_y <= 0.05, (look, first, second)
+    assert overlaps(marks, box_below) == [], look
     name = next(mark for mark in marks if mark["word"] == "Indicator")
     unit = next(mark for mark in marks if mark["word"] == "kg")
     assert unit["page"] == name["page"] and abs(unit["y"] - name["y"]) <= 2.0
@@ -7207,17 +7266,7 @@ def test_a_parameter_table_of_132_rows_breaks_by_whole_rows_with_its_head_on_eve
         width, _height = sizes[mark["page"] - 1]
         assert mark["x"] >= left - 0.2, (look, mark)
         assert mark["x"] + mark["width"] <= width - right + 0.2, (look, mark)
-    for index, first in enumerate(table_marks):
-        for second in table_marks[index + 1 :]:
-            if first["page"] != second["page"]:
-                continue
-            overlap_x = min(first["x"] + first["width"], second["x"] + second["width"]) - max(
-                first["x"], second["x"]
-            )
-            overlap_y = min(first["y"] + first["height"], second["y"] + second["height"]) - max(
-                first["y"], second["y"]
-            )
-            assert overlap_x <= 0.05 or overlap_y <= 0.05, (look, first, second)
+    assert overlaps(table_marks, box_below) == [], look
 
 
 @pytest.mark.parametrize("look", held_looks())
@@ -8938,17 +8987,7 @@ def assert_sheet_opening_clean(folder: Path, report: HydratedReport) -> list[dic
         assert y1 >= 27.0 - 1.0, (page, word, y1)
         assert y2 <= height - 27.0 + 1.0, (page, word, y2)
     marks = placed_words(folder, report, "[0-9A-Za-z,.%−-]+")
-    for index, first in enumerate(marks):
-        for second in marks[index + 1 :]:
-            if first["page"] != 1 or second["page"] != 1:
-                continue
-            overlap_x = min(first["x"] + first["width"], second["x"] + second["width"]) - max(
-                first["x"], second["x"]
-            )
-            overlap_y = min(first["y"], second["y"]) - max(
-                first["y"] - first["height"], second["y"] - second["height"]
-            )
-            assert overlap_x <= 0.05 or overlap_y <= 0.05, (first, second)
+    assert overlaps([mark for mark in marks if mark["page"] == 1], box_above) == []
     return marks
 
 
@@ -10174,23 +10213,7 @@ def test_no_briefing_text_on_page_one_overlaps_another_at_its_descent(
     folder = typeset_folder(report, LETTERHEAD, recorded_images(), tmp_path / "work")
     boxes = text_boxes(folder, report)
     page_one = [one for one in boxes if one["page"] == 1]
-    for index, first in enumerate(page_one):
-        first_box = (
-            float(first["x"]),
-            float(first["top"]),
-            float(first["x"]) + float(first["width"]),
-            float(first["baseline"]) + 0.2 * float(first["size"]),
-        )
-        for second in page_one[index + 1 :]:
-            second_box = (
-                float(second["x"]),
-                float(second["top"]),
-                float(second["x"]) + float(second["width"]),
-                float(second["baseline"]) + 0.2 * float(second["size"]),
-            )
-            overlap_x = min(first_box[2], second_box[2]) - max(first_box[0], second_box[0])
-            overlap_y = min(first_box[3], second_box[3]) - max(first_box[1], second_box[1])
-            assert overlap_x <= 0.05 or overlap_y <= 0.05, (first, second)
+    assert overlaps(page_one, box_to_descent) == []
     [title] = [one for one in page_one if one["text"] == "Finished widget"]
     [credit] = [one for one in page_one if one["text"] == "Fixture studio"]
     [image] = red_boxes(page_images(folder, report)[0])
@@ -10712,23 +10735,7 @@ def test_the_briefing_head_keeps_the_brand_s_name_beside_a_long_title(
             assert running["text"].endswith("…")
             assert float(running["x"]) >= name_right + 12.0 - 0.05
             assert abs(float(running["x"]) + float(running["width"]) - body_right) <= 1.0
-        for index, first in enumerate(head):
-            first_box = (
-                float(first["x"]),
-                float(first["top"]),
-                float(first["x"]) + float(first["width"]),
-                float(first["baseline"]) + 0.2 * float(first["size"]),
-            )
-            for second in head[index + 1 :]:
-                second_box = (
-                    float(second["x"]),
-                    float(second["top"]),
-                    float(second["x"]) + float(second["width"]),
-                    float(second["baseline"]) + 0.2 * float(second["size"]),
-                )
-                overlap_x = min(first_box[2], second_box[2]) - max(first_box[0], second_box[0])
-                overlap_y = min(first_box[3], second_box[3]) - max(first_box[1], second_box[1])
-                assert overlap_x <= 0.05 or overlap_y <= 0.05
+        assert overlaps(head, box_to_descent) == []
 
 
 @pytest.mark.parametrize("logo", [True, False], ids=["logo", "no logo"])
@@ -11483,15 +11490,7 @@ def test_twenty_stages_a_ninety_letter_name_on_letter_with_wide_margins_stay_cle
     for page, x1, y1, x2, y2, word in words:
         assert x1 >= -0.1 and x2 <= 612.1, (page, word, x1, x2)
         assert y1 >= -0.1 and y2 <= 792.1, (page, word, y1, y2)
-    by_page: dict[int, list[tuple[float, float, float, float, str]]] = {}
-    for page, x1, y1, x2, y2, word in words:
-        by_page.setdefault(page, []).append((x1, y1, x2, y2, word))
-    for page_words in by_page.values():
-        for index, first in enumerate(page_words):
-            for second in page_words[index + 1 :]:
-                overlap_x = min(first[2], second[2]) - max(first[0], second[0])
-                overlap_y = min(first[3], second[3]) - max(first[1], second[1])
-                assert overlap_x <= 0.05 or overlap_y <= 0.05, (first, second)
+    assert overlaps(words, lambda word: word[:5]) == []
 
 
 OTHER_LOOKS = ("declaration", "editorial", "plain", "sheet", "technical")

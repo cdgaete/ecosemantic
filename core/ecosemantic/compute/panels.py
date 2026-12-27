@@ -3,7 +3,7 @@ its charts, its rows and its notes, every number and word printed."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple, assert_never
 
 from pydantic import BaseModel
@@ -18,13 +18,14 @@ from ecosemantic.compute.charts import (
     bins_of,
     distribution_panel,
 )
-from ecosemantic.compute.headline import method_line, product_amount
+from ecosemantic.compute.headline import product_amount
 from ecosemantic.compute.labels import (
     column_labels,
     distinct_keys,
+    explained_stages,
     row_key,
+    short_label,
     stage_key,
-    stage_label,
 )
 from ecosemantic.compute.montecarlo import constant
 from ecosemantic.compute.reports import (
@@ -51,6 +52,7 @@ from ecosemantic.compute.words import (
 )
 from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import Method, Side, method_by_id
+from ecosemantic.model.refs import ElementaryFlowRef, ForegroundRef, LinkedProcessRef
 from ecosemantic.ports.reports import Language
 from ecosemantic.ports.types import (
     HISTOGRAM_BINS,
@@ -58,12 +60,14 @@ from ecosemantic.ports.types import (
     Cut,
     Decomposition,
     FlowHotspot,
+    Hotspot,
     InventoryOrder,
     InventoryRow,
     LinkedLoop,
     MonteCarloCategory,
     MonteCarloResult,
     Score,
+    TreeNode,
 )
 
 LARGEST = 5
@@ -92,7 +96,8 @@ class PanelRow(BaseModel):
 
 class Body(BaseModel):
     """What a chat's panel draws of a calculation: its title, facts, headline, warnings, charts,
-    words, rows and notes."""
+    words, rows and notes. `rows_line` says how the rows are read, before the first of them, and
+    is empty where each stands for itself."""
 
     title: str
     facts: list[str]
@@ -101,6 +106,7 @@ class Body(BaseModel):
     charts: list[BarsChart | DistributionChart]
     words: ReportWords
     rows_heading: str
+    rows_line: str
     rows: list[PanelRow]
     notes: list[str]
 
@@ -130,6 +136,64 @@ def _demand_text(line: DemandLine, language: Language) -> str:
     """One demanded item as a per sentence names it."""
     text = product_amount(line.amount, line.unit, line.product, language)
     return f"{text} {said('treated', language)}" if line.treated else text
+
+
+def _method_fact(methods: Sequence[Method], language: Language) -> str:
+    """What a panel says of the methods a result is read under: the one's family and label, or
+    the families of several."""
+    if len(methods) == 1:
+        label = short_label(methods[0])
+        family = methods[0].impact_method
+        said_of = label if label.startswith(family) else f"{family} {label}"
+    else:
+        said_of = ", ".join(dict.fromkeys(method.impact_method for method in methods))
+    return said("panel_method", language, method=said_of)
+
+
+def _database_fact(names: Iterable[str], language: Language) -> str:
+    """What a panel says of the databases a result stands on."""
+    return said("panel_database", language, database=", ".join(dict.fromkeys(names)))
+
+
+def _scored_heading(heading: str, unit: str, bars: Sequence[BarRow], language: Language) -> str:
+    """The heading of a chart of parts: its axis, its unit and, where the bars print shares, what
+    they are shares of."""
+    if any(bar.share for bar in bars):
+        return f"{heading} ({unit}, {said('panel_share_of_total', language)})"
+    return f"{heading} ({unit})"
+
+
+def with_places(result: ContributionResult, places: Mapping[str, str]) -> ContributionResult:
+    """The result with each process at the name its database gives its location in place of the
+    code. A code the database does not name stays, and so does one whose place the process's own
+    name says already."""
+
+    def worded(name: str, code: str | None) -> str | None:
+        place = None if code is None else places.get(code)
+        if place is None:
+            return code
+        place = place.removesuffix(" (the)")
+        return code if place in name else place
+
+    def node_of(node: TreeNode) -> TreeNode:
+        children = [node_of(child) for child in node.children]
+        if node.kind != "process":
+            return node.model_copy(update={"children": children})
+        location = worded(node.name, node.location)
+        return node.model_copy(update={"location": location, "children": children})
+
+    def rows[T: Hotspot | AvoidedPart](held: list[T] | None) -> list[T] | None:
+        if held is None:
+            return None
+        return [one.model_copy(update={"location": worded(one.name, one.location)}) for one in held]
+
+    return result.model_copy(
+        update={
+            "root": None if result.root is None else node_of(result.root),
+            "processes": rows(result.processes),
+            "avoided_products": rows(result.avoided_products),
+        }
+    )
 
 
 def per_line(lines: Sequence[DemandLine], language: Language) -> str:
@@ -320,8 +384,8 @@ def impact_body(
     facts = [
         per,
         _case_fact(len(result.variants), language),
-        methods[0].impact_method if several else method_line(methods[0]),
-        result.database.name,
+        _method_fact(methods, language),
+        _database_fact([result.database.name], language),
     ]
     headline: Figure | None = None
     if not several and not result.variants:
@@ -404,6 +468,7 @@ def impact_body(
         charts=charts,
         words=report_words(language),
         rows_heading="",
+        rows_line="",
         rows=rows,
         notes=notes,
     )
@@ -443,9 +508,11 @@ def _contribution_parts(result: ContributionResult, language: Language) -> list[
                 for item in rows_of(result.flows, result.by)
             ]
         case "stage":
+            staged = rows_of(result.stages, result.by)
+            labels = explained_stages([item.stage for item in staged], language)
             raw = [
-                _Part(stage_key(item.stage), stage_label(item.stage, language), item.score)
-                for item in rows_of(result.stages, result.by)
+                _Part(stage_key(item.stage), label, item.score)
+                for item, label in zip(staged, labels, strict=True)
             ]
         case "path":
             raise Invalid("a contribution by path holds no flat parts")
@@ -458,39 +525,120 @@ def _contribution_parts(result: ContributionResult, language: Language) -> list[
     ]
 
 
-def _chart_parts(parts: Sequence[_Part], cut: Cut | None) -> tuple[list[_Part], _Rest | None]:
-    """The parts a contribution chart draws and the rest of them, where it has any."""
+def _cut_out(cut: Cut) -> _Rest | None:
+    """What a cut leaves out of a list's parts, and none where it leaves out nothing."""
+    count = cut.below + cut.unlisted
+    if count == 0:
+        return None
+    burdens = cut.below_burdens + cut.unlisted_burdens
+    credits = cut.below_credits + cut.unlisted_credits
+    return _Rest(value=burdens + credits, count=count, burdens=burdens, credits=credits)
+
+
+def _chart_parts(parts: Sequence[_Part], out: _Rest | None) -> tuple[list[_Part], _Rest | None]:
+    """The parts a contribution chart draws, the largest in the order given, and the rest of
+    them, with what the list left out, where there is any."""
     ranked = sorted(range(len(parts)), key=lambda index: abs(parts[index].score), reverse=True)
     chosen = set(ranked[:LARGEST])
     drawn = [part for index, part in enumerate(parts) if index in chosen]
-    leftover = [part for index, part in enumerate(parts) if index not in chosen]
-    left_out = 0 if cut is None else cut.below + cut.unlisted
-    if len(leftover) == 1 and left_out == 0:
-        return list(parts), None
-    if not leftover and left_out == 0:
-        return drawn, None
-    values = [part.score for part in leftover]
-    if cut is not None:
-        values.extend(
-            [
-                cut.below_burdens,
-                cut.below_credits,
-                cut.unlisted_burdens,
-                cut.unlisted_credits,
-            ]
-        )
-    burdens = sum(part.score for part in leftover if part.score > 0)
-    credits = sum(part.score for part in leftover if part.score < 0)
-    if cut is not None:
-        burdens += cut.below_burdens + cut.unlisted_burdens
-        credits += cut.below_credits + cut.unlisted_credits
+    leftover = [part.score for index, part in enumerate(parts) if index not in chosen]
+    if out is None:
+        if len(leftover) == 1:
+            return list(parts), None
+        if not leftover:
+            return drawn, None
+        out = _Rest(value=0.0, count=0, burdens=0.0, credits=0.0)
     rest = _Rest(
-        value=sum(values),
-        count=len(leftover) + left_out,
-        burdens=burdens,
-        credits=credits,
+        value=sum(leftover) + out.value,
+        count=len(leftover) + out.count,
+        burdens=sum(score for score in leftover if score > 0) + out.burdens,
+        credits=sum(score for score in leftover if score < 0) + out.credits,
     )
     return drawn, rest
+
+
+def _chain_parts(root: TreeNode) -> tuple[list[_Part], _Rest | None]:
+    """What the steps of a supply chain take in and emit, largest first, each supplier once over
+    every step that takes it, and the branches the tree folds under those steps: together they
+    are the whole chain. The model's own processes, a linked system's among them, are the steps
+    and are opened; one the tree stops at stands for all that is under it."""
+    parts: dict[str, _Part] = {}
+    folded: list[float] = []
+
+    def read(node: TreeNode) -> None:
+        if isinstance(node.ref, ForegroundRef | LinkedProcessRef) and node.children:
+            for child in node.children:
+                read(child)
+            return
+        if node.kind == "remainder":
+            folded.append(node.score)
+            return
+        match node.ref:
+            case ElementaryFlowRef():
+                key = row_key(node.ref.id)
+            case None:
+                key = row_key(node.name)
+            case _:
+                key = process_key(node.ref)
+        held = parts.get(key)
+        score = node.score if held is None else held.score + node.score
+        parts[key] = _Part(key=key, label=located(node.name, node.location), score=score)
+
+    read(root)
+    ranked = sorted(parts.values(), key=lambda part: abs(part.score), reverse=True)
+    if not folded:
+        return ranked, None
+    return ranked, _Rest(
+        value=sum(folded),
+        count=len(folded),
+        burdens=sum(score for score in folded if score > 0),
+        credits=sum(score for score in folded if score < 0),
+    )
+
+
+def _part_bars(
+    drawn: Sequence[_Part], rest: _Rest | None, base: float, withheld: bool, language: Language
+) -> list[BarRow]:
+    """The bars of a decomposition's drawn parts, and of the rest after them where there is any."""
+    rows = [
+        BarRow(
+            key=part.key,
+            label=part.label,
+            value=part.score,
+            printed=printed_number(part.score, DIGITS, language),
+            share=_share_of(part.score, base, withheld, language),
+        )
+        for part in drawn
+    ]
+    if rest is None:
+        return rows
+    keys = distinct_keys([*(row.key for row in rows), "rest"])
+    rows.append(
+        BarRow(
+            key=keys[-1],
+            label=said("rest", language),
+            value=rest.value,
+            printed=printed_number(rest.value, DIGITS, language),
+            share=_share_of(rest.value, base, withheld, language),
+        )
+    )
+    return rows
+
+
+def _chain_charts(
+    root: TreeNode, base: float, unit: str, language: Language
+) -> list[BarsChart | DistributionChart]:
+    """The chart a supply chain opens on, what its steps take in and emit adding up to its total,
+    and none for a chain with no step to open."""
+    parts, folded = _chain_parts(root)
+    if not parts or (folded is None and len(parts) == 1):
+        return []
+    drawn, rest = _chart_parts(parts, folded)
+    scores = [part.score for part in parts] + ([] if folded is None else [folded.value])
+    rows = _part_bars(drawn, rest, base, shares_withheld(scores, base), language)
+    heading = _scored_heading(said("panel_comes_from", language), unit, rows, language)
+    panel = bar_panel(heading=heading, rows=rows, separate=[], language=language)
+    return [BarsChart(panels=[panel], total="", ring=None)]
 
 
 def _share_of(score: float, base: float, withheld: bool, language: Language) -> str:
@@ -546,7 +694,12 @@ def contribution_body(
     """What a panel draws of a contribution: its title, facts, headline, warnings, chart, rows
     and notes."""
     case = result.variant if result.variant is not None else said("base_case", language)
-    facts = [per, case, method_line(result.method), result.database.name]
+    facts = [
+        per,
+        case,
+        _method_fact([result.method], language),
+        _database_fact([result.database.name], language),
+    ]
     headline = Figure(
         printed=printed_number(result.total.value, DIGITS, language),
         unit=result.total.unit,
@@ -580,21 +733,24 @@ def contribution_body(
             )
             for index, node in enumerate(nodes, start=1)
         ]
-        notes = [said("tree_deeper", language)] if result.truncated else []
-        notes.extend(_input_note(result.method, language))
+        lines = [said("panel_rows_nest", language)] if any(row.level for row in rows) else []
+        if result.truncated:
+            lines.append(said("tree_deeper", language))
         return Body(
             title=title,
             facts=facts,
             headline=headline,
             warnings=warnings,
-            charts=[],
+            charts=_chain_charts(root, base, unit, language),
             words=report_words(language),
             rows_heading=axis,
+            rows_line=" ".join(lines),
             rows=rows,
-            notes=notes,
+            notes=_input_note(result.method, language),
         )
     parts = _contribution_parts(result, language)
-    drawn, rest = _chart_parts(parts, result.cut)
+    left_out = None if result.cut is None else _cut_out(result.cut)
+    drawn, rest = _chart_parts(parts, left_out)
     avoided = result.avoided_products if result.avoided_products is not None else []
     if avoided:
         if result.without_avoided is None:
@@ -642,27 +798,7 @@ def contribution_body(
         )
         for index, entry in enumerate(avoided)
     ]
-    drawn_rows = [
-        BarRow(
-            key=part.key,
-            label=part.label,
-            value=part.score,
-            printed=printed_number(part.score, DIGITS, language),
-            share=_share_of(part.score, base, withheld, language),
-        )
-        for part in drawn
-    ]
-    if rest is not None:
-        rest_keys = distinct_keys([*(row.key for row in drawn_rows), "rest"])
-        drawn_rows.append(
-            BarRow(
-                key=rest_keys[-1],
-                label=said("rest", language),
-                value=rest.value,
-                printed=printed_number(rest.value, DIGITS, language),
-                share=_share_of(rest.value, base, withheld, language),
-            )
-        )
+    drawn_rows = _part_bars(drawn, rest, base, withheld, language)
     separate_rows = [
         BarRow(
             key=row_keys[len(parts) + index],
@@ -675,7 +811,7 @@ def contribution_body(
     ]
     charts: list[BarsChart | DistributionChart] = []
     if drawn_rows or separate_rows:
-        heading = f"{axis} ({unit})"
+        heading = _scored_heading(axis, unit, drawn_rows, language)
         charts.append(
             BarsChart(
                 panels=[
@@ -711,6 +847,7 @@ def contribution_body(
         charts=charts,
         words=words,
         rows_heading=axis,
+        rows_line="",
         rows=[*part_rows, *avoided_rows],
         notes=notes,
     )
@@ -784,12 +921,10 @@ def comparison_body(
         facts.append(per)
     family_text = ", ".join(families)
     if family_text:
-        facts.append(family_text)
-    databases = ", ".join(
-        dict.fromkeys(source.database.name for source in sources if source.database is not None)
-    )
+        facts.append(said("panel_method", language, method=family_text))
+    databases = [source.database.name for source in sources if source.database is not None]
     if databases:
-        facts.append(databases)
+        facts.append(_database_fact(databases, language))
     notes = list(value.table.notes)
     for source in sources:
         if source.state == "ok":
@@ -861,6 +996,7 @@ def comparison_body(
         charts=charts,
         words=report_words(language),
         rows_heading="",
+        rows_line="",
         rows=[],
         notes=notes,
     )
@@ -923,7 +1059,7 @@ def inventory_body(
     ]
     if listed.more:
         facts.append(said("inventory_more", language))
-    facts.append(database)
+    facts.append(_database_fact([database], language))
     notes: list[str] = []
     if not items:
         narrowed = (
@@ -955,6 +1091,7 @@ def inventory_body(
         charts=[],
         words=report_words(language),
         rows_heading="",
+        rows_line="",
         rows=rows,
         notes=notes,
     )

@@ -91,7 +91,7 @@
   const foot = (panel, actions) => {
     const footer = document.getElementById("footer");
     const shown = actions.filter((action) => action !== null);
-    const place = panel === null ? "This answer does not say where it comes from" : `Answered by: ${panel.place}`;
+    const place = panel === null ? "This answer does not say where it comes from" : `Calculated on: ${panel.place}`;
     footer.innerHTML = `<span class="place">${esc(place)}</span>` +
       shown.map((action) => `<button type="button">${esc(action.words)}</button>`).join("");
     Array.from(footer.querySelectorAll("button")).forEach((button, index) => { button.onclick = shown[index].press; });
@@ -100,6 +100,12 @@
     if (body.headline === null) return "";
     return `<p class="headline-figure"><span class="headline-number">${esc(body.headline.printed)}</span>` +
       `<span class="headline-unit">${esc(body.headline.unit)}</span></p>`;
+  };
+  const named = (label) => {
+    const cuts = [label.indexOf("; "), label.lastIndexOf(" [")].filter((at) => at > 0);
+    if (cuts.length === 0) return esc(label);
+    const at = Math.min(...cuts);
+    return `${esc(label.slice(0, at))}<span class="detail">${esc(label.slice(at))}</span>`;
   };
   const factsOf = (body) => {
     if (body.facts.length === 0) return "";
@@ -135,10 +141,11 @@
       const share = hasShare ? `<td class="share">${esc(row.share)}</td>` : "";
       const unit = row.unit.length > 12 ? "unit long" : "unit";
       return `<tr${separate ? ' class="separate"' : ""}>` +
-        `<th scope="row" tabindex="-1" style="padding-left:${esc(row.level * 12)}px">${esc(row.label)}${under}</th>` +
+        `<th scope="row" tabindex="-1"${row.level > 0 ? ' class="nested"' : ""} style="--level:${esc(row.level)};padding-left:${esc(row.level * 12)}px">${named(row.label)}${under}</th>` +
         `<td class="num"><span class="figure">${esc(row.printed)}</span> <span class="${unit}">${esc(row.unit)}</span></td>${share}</tr>`;
     }).join("");
-    const caption = body.rows_heading === "" ? "" : `<caption>${esc(body.rows_heading)}</caption>`;
+    const line = body.rows_line === "" ? "" : `<span class="line">${esc(body.rows_line)}</span>`;
+    const caption = body.rows_heading === "" ? "" : `<caption><span class="heading">${esc(body.rows_heading)}</span>${line}</caption>`;
     return `<table class="rows">${caption}${cells}</table>`;
   };
   const notesOf = (body) => body.notes.map((note) => `<p class="note">${esc(note)}</p>`).join("");
@@ -233,7 +240,7 @@
         ? `<span class="zero-line" style="left:${percentText(panel.scale.zero)}"></span>`
         : "";
       return `<div class="bar-row${separate ? " bar-separate-row" : ""}" style="display:contents">` +
-        `<span class="label" style="${style}">${esc(bar.label)}</span>` +
+        `<span class="label" style="${style}">${named(bar.label)}</span>` +
         `<span class="bar" style="${style}"><span class="bar-track">${fill}</span>${zeroLine}</span>` +
         `<span class="value" style="${style}">${esc(bar.printed)}</span>` +
         (hasShare ? `<span class="share" style="${style}">${esc(bar.share)}</span>` : "") +

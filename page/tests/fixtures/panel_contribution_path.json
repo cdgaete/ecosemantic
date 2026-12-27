@@ -3,26 +3,88 @@
     "ecosemantic/panel": {
       "again": null,
       "body": {
-        "charts": [],
+        "charts": [
+          {
+            "form": "bars",
+            "panels": [
+              {
+                "bars": [
+                  {
+                    "credit": false,
+                    "end": 1.0,
+                    "key": "4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
+                    "label": "steel production [Global]",
+                    "printed": "3.06",
+                    "share": "73.54 %",
+                    "start": 0.0
+                  },
+                  {
+                    "credit": false,
+                    "end": 0.3270111183780248,
+                    "key": "4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
+                    "label": "electricity production [Global]",
+                    "printed": "1.00",
+                    "share": "24.05 %",
+                    "start": 0.0
+                  },
+                  {
+                    "credit": false,
+                    "end": 0.032701111837802485,
+                    "key": "7033761e_a295_5042_bedc_164a1623396b",
+                    "label": "Carbon dioxide, fossil [air]",
+                    "printed": "0.100",
+                    "share": "2.41 %",
+                    "start": 0.0
+                  }
+                ],
+                "heading": "Where it comes from (kg CO2-Eq, % of the total)",
+                "scale": {
+                  "high": 3.0580000000000003,
+                  "low": 0.0,
+                  "ticks": [
+                    {
+                      "at": 0.0,
+                      "printed": "0"
+                    },
+                    {
+                      "at": 0.3270111183780248,
+                      "printed": "1"
+                    },
+                    {
+                      "at": 0.6540222367560496,
+                      "printed": "2"
+                    },
+                    {
+                      "at": 0.9810333551340745,
+                      "printed": "3"
+                    }
+                  ],
+                  "zero": 0.0
+                },
+                "separate": []
+              }
+            ],
+            "ring": null,
+            "total": ""
+          }
+        ],
         "facts": [
           "per 1 unit widget",
           "Base case",
-          "gwp: Climate change",
-          "fixture"
+          "Method: gwp Climate change",
+          "Database: fixture"
         ],
         "headline": {
-          "printed": "4.158",
+          "printed": "4.16",
           "unit": "kg CO2-Eq"
         },
-        "notes": [
-          "The tree goes deeper than the levels shown."
-        ],
+        "notes": [],
         "rows": [
           {
             "key": "n1",
-            "label": "widget assembly [GLO]",
+            "label": "widget assembly [Global]",
             "level": 0,
-            "printed": "4.158",
+            "printed": "4.16",
             "separate": false,
             "share": "100.00 %",
             "under": "",
@@ -30,9 +92,9 @@
           },
           {
             "key": "n2",
-            "label": "frame production [GLO]",
+            "label": "frame production [Global]",
             "level": 1,
-            "printed": "1.668",
+            "printed": "1.67",
             "separate": false,
             "share": "40.12 %",
             "under": "",
@@ -40,9 +102,9 @@
           },
           {
             "key": "n3",
-            "label": "steel production [GLO]",
+            "label": "steel production [Global]",
             "level": 2,
-            "printed": "1.668",
+            "printed": "1.67",
             "separate": false,
             "share": "40.12 %",
             "under": "",
@@ -50,9 +112,9 @@
           },
           {
             "key": "n4",
-            "label": "electricity production [GLO]",
+            "label": "electricity production [Global]",
             "level": 3,
-            "printed": "1.200",
+            "printed": "1.20",
             "separate": false,
             "share": "28.86 %",
             "under": "",
@@ -62,7 +124,7 @@
             "key": "n5",
             "label": "Carbon dioxide, fossil [air]",
             "level": 3,
-            "printed": "0.3000",
+            "printed": "0.300",
             "separate": false,
             "share": "7.22 %",
             "under": "",
@@ -72,7 +134,7 @@
             "key": "n6",
             "label": "Methane, fossil [air]",
             "level": 3,
-            "printed": "0.1680",
+            "printed": "0.168",
             "separate": false,
             "share": "4.04 %",
             "under": "",
@@ -80,9 +142,9 @@
           },
           {
             "key": "n7",
-            "label": "steel production [GLO]",
+            "label": "steel production [Global]",
             "level": 1,
-            "printed": "1.390",
+            "printed": "1.39",
             "separate": false,
             "share": "33.43 %",
             "under": "",
@@ -90,9 +152,9 @@
           },
           {
             "key": "n8",
-            "label": "electricity production [GLO]",
+            "label": "electricity production [Global]",
             "level": 2,
-            "printed": "1.000",
+            "printed": "1.00",
             "separate": false,
             "share": "24.05 %",
             "under": "",
@@ -102,7 +164,7 @@
             "key": "n9",
             "label": "Carbon dioxide, fossil [air]",
             "level": 3,
-            "printed": "1.000",
+            "printed": "1.00",
             "separate": false,
             "share": "24.05 %",
             "under": "",
@@ -112,7 +174,7 @@
             "key": "n10",
             "label": "Carbon dioxide, fossil [air]",
             "level": 2,
-            "printed": "0.2500",
+            "printed": "0.250",
             "separate": false,
             "share": "6.01 %",
             "under": "",
@@ -122,7 +184,7 @@
             "key": "n11",
             "label": "Methane, fossil [air]",
             "level": 2,
-            "printed": "0.1400",
+            "printed": "0.140",
             "separate": false,
             "share": "3.37 %",
             "under": "",
@@ -130,9 +192,9 @@
           },
           {
             "key": "n12",
-            "label": "electricity production [GLO]",
+            "label": "electricity production [Global]",
             "level": 1,
-            "printed": "1.000",
+            "printed": "1.00",
             "separate": false,
             "share": "24.05 %",
             "under": "",
@@ -142,7 +204,7 @@
             "key": "n13",
             "label": "Carbon dioxide, fossil [air]",
             "level": 2,
-            "printed": "1.000",
+            "printed": "1.00",
             "separate": false,
             "share": "24.05 %",
             "under": "",
@@ -152,7 +214,7 @@
             "key": "n14",
             "label": "Carbon dioxide, fossil [air]",
             "level": 1,
-            "printed": "0.1000",
+            "printed": "0.100",
             "separate": false,
             "share": "2.41 %",
             "under": "",
@@ -160,6 +222,7 @@
           }
         ],
         "rows_heading": "Along the supply chain",
+        "rows_line": "Each row includes the rows indented under it, so the rows do not add up. The tree goes deeper than the levels shown.",
         "title": "widget",
         "warnings": [],
         "words": {
@@ -187,7 +250,7 @@
         }
       },
       "place": "This computer",
-      "reports": "some",
+      "reports": true,
       "result": "the contribution by path to the impact of widget (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9) by gwp > climate change > GWP100, case Base case"
     }
   },

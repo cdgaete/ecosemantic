@@ -223,6 +223,11 @@ WordKey = Literal[
     "panel_by_process",
     "panel_by_flow",
     "panel_along_supply_chain",
+    "panel_rows_nest",
+    "panel_comes_from",
+    "panel_method",
+    "panel_database",
+    "panel_share_of_total",
     "panel_input_under",
     "panel_input_note",
     "without_avoided_products",
@@ -360,6 +365,35 @@ WordKey = Literal[
     "workbook_to",
     "workbook_arrows",
 ]
+
+STAGE_MODULES: Mapping[str, Mapping[Language, str]] = {
+    "A1": {"en": "Raw materials", "es": "Materias primas"},
+    "A2": {"en": "Transport to the factory", "es": "Transporte a la fábrica"},
+    "A3": {"en": "Manufacturing", "es": "Fabricación"},
+    "A4": {"en": "Delivery", "es": "Entrega"},
+    "A5": {"en": "Installation", "es": "Instalación"},
+    "B1": {"en": "Use", "es": "Uso"},
+    "B2": {"en": "Maintenance", "es": "Mantenimiento"},
+    "B3": {"en": "Repair", "es": "Reparación"},
+    "B4": {"en": "Replacement", "es": "Sustitución"},
+    "B5": {"en": "Refurbishment", "es": "Rehabilitación"},
+    "B6": {"en": "Energy in use", "es": "Energía en uso"},
+    "B7": {"en": "Water in use", "es": "Agua en uso"},
+    "C1": {"en": "Deconstruction", "es": "Deconstrucción"},
+    "C2": {"en": "Transport of waste", "es": "Transporte de residuos"},
+    "C3": {"en": "Waste processing", "es": "Tratamiento de residuos"},
+    "C4": {"en": "Disposal", "es": "Eliminación"},
+    "D": {
+        "en": "Benefits and loads beyond the system",
+        "es": "Beneficios y cargas más allá del sistema",
+    },
+    "A1-A3": {"en": "Production", "es": "Producción"},
+    "A4-A5": {"en": "Construction", "es": "Construcción"},
+    "B1-B7": {"en": "Use", "es": "Uso"},
+    "C1-C4": {"en": "End of life", "es": "Fin de vida"},
+}
+"""What a life-cycle stage named by a module code of EN 15804, or by the codes of a whole stage of
+it, is, in the words of a reader who knows none of them."""
 
 WORDS: Mapping[WordKey, Mapping[Language, str]] = {
     "table": {"en": "Table", "es": "Tabla"},
@@ -1013,6 +1047,16 @@ WORDS: Mapping[WordKey, Mapping[Language, str]] = {
     "panel_along_supply_chain": {
         "en": "Along the supply chain",
         "es": "A lo largo de la cadena de suministro",
+    },
+    "panel_method": {"en": "Method: {method}", "es": "Método: {method}"},
+    "panel_database": {"en": "Database: {database}", "es": "Base de datos: {database}"},
+    "panel_share_of_total": {"en": "% of the total", "es": "% del total"},
+    "panel_comes_from": {"en": "Where it comes from", "es": "De dónde viene"},
+    "panel_rows_nest": {
+        "en": "Each row includes the rows indented under it, so the rows do not add up.",
+        "es": (
+            "Cada fila incluye las que tiene debajo con sangría, así que las filas no se suman."
+        ),
     },
     "panel_input_under": {
         "en": "taken in: a net subtracts it",

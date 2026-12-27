@@ -6,13 +6,16 @@ import pytest
 
 from ecosemantic.compute.labels import (
     column_labels,
+    explained_stages,
     full_label,
     short_hash,
     short_label,
     source_labels,
+    stage_label,
 )
+from ecosemantic.compute.words import STAGE_MODULES
 from ecosemantic.model.entities import Method
-from ecosemantic.ports.reports import SourceRef
+from ecosemantic.ports.reports import Language, SourceRef
 
 DATABASE = "ecoinvent-3.13-cutoff"
 UNIT = "kg CO2-Eq"
@@ -188,3 +191,46 @@ def test_two_sources_on_one_system_with_no_label_or_variant_are_told_apart_by_al
         "base": "copper cathode (base)",
         "other": "copper cathode (other)",
     }
+
+
+@pytest.mark.parametrize(
+    ("stage", "language", "label"),
+    [
+        ("A1", "en", "A1 · Raw materials"),
+        ("A1", "es", "A1 · Materias primas"),
+        ("A4", "en", "A4 · Delivery"),
+        ("A1-A3", "en", "A1-A3 · Production"),
+        # the dash is the author's own and stays
+        ("A1–A3", "es", "A1–A3 · Producción"),
+        ("C1-C4", "es", "C1-C4 · Fin de vida"),
+    ],
+)
+def test_a_stage_that_is_a_module_code_is_explained_beside_it(
+    stage: str, language: Language, label: str
+) -> None:
+    assert explained_stages([stage], language) == [label]
+
+
+@pytest.mark.parametrize("stage", ["Fundición", "a1", "A1 mine", "A1-A2", "Use", "E1"])
+def test_a_stage_in_the_author_s_own_words_stands_as_written(stage: str) -> None:
+    assert explained_stages([stage], "en") == [stage]
+
+
+def test_the_letter_d_is_a_module_beside_another_code_alone() -> None:
+    assert explained_stages(["A", "B", "C", "D"], "en") == ["A", "B", "C", "D"]
+    assert explained_stages(["A1-A3", "D"], "en") == [
+        "A1-A3 · Production",
+        "D · Benefits and loads beyond the system",
+    ]
+
+
+def test_no_stage_is_said_as_everywhere_else() -> None:
+    assert explained_stages([None], "en") == [stage_label(None, "en")]
+
+
+def test_every_module_has_a_name_in_both_languages() -> None:
+    codes = {"A1", "A2", "A3", "A4", "A5", *(f"B{n}" for n in range(1, 8)), "C1", "C2", "C3", "C4"}
+    assert set(STAGE_MODULES) == codes | {"D", "A1-A3", "A4-A5", "B1-B7", "C1-C4"}
+    assert all(
+        set(names) == {"en", "es"} and all(names.values()) for names in STAGE_MODULES.values()
+    )

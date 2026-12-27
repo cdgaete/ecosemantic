@@ -308,7 +308,12 @@ async def test_the_impact_panel_says_its_title_facts_and_headline(
     body = (result.meta or {})["ecosemantic/panel"]["body"]
     assert value["scores"][0]["value"] == pytest.approx(score)
     assert body["title"] == "widget"
-    assert body["facts"] == [per, "Base case", "gwp: Climate change", FIXTURE_DB]
+    assert body["facts"] == [
+        per,
+        "Base case",
+        "Method: gwp Climate change",
+        f"Database: {FIXTURE_DB}",
+    ]
     assert body["headline"] == {"printed": printed, "unit": "kg CO2-Eq"}
     assert body["warnings"] == []
     assert body["charts"] == []
@@ -665,8 +670,8 @@ async def test_the_contribution_panel_prints_what_its_structured_content_holds(
     assert body["facts"] == [
         "per 1 unit widget",
         "Base case",
-        "gwp: Climate change",
-        FIXTURE_DB,
+        "Method: gwp Climate change",
+        f"Database: {FIXTURE_DB}",
     ]
     assert body["headline"] == {
         "printed": printed_number(value["total"]["value"], DIGITS, "en"),
@@ -725,7 +730,7 @@ async def test_the_inventory_panel_prints_what_its_structured_content_holds(
         "Base case",
         "Every elementary flow",
         "by compartment, then name",
-        FIXTURE_DB,
+        f"Database: {FIXTURE_DB}",
     ]
     assert [row["label"] for row in body["rows"]] == [item["name"] for item in value["items"]]
     assert [row["printed"] for row in body["rows"]] == [
@@ -754,8 +759,8 @@ async def test_the_comparison_panel_prints_what_its_structured_content_holds(
     assert body["facts"] == [
         "against widget (a)",
         "per 1 unit widget",
-        "gwp",
-        FIXTURE_DB,
+        "Method: gwp",
+        f"Database: {FIXTURE_DB}",
     ]
     bars = body["charts"][0]["panels"][0]["bars"]
     assert [bar["printed"] for bar in bars] == [
@@ -796,15 +801,15 @@ async def test_compare_answers_with_a_body_for_unknown_methods_and_missing_versi
             assert len(body["charts"]) == charts, arguments
             if arguments["method_ids"] == ["m_0000000000"]:
                 assert body["notes"] == ["widget holds no figure for m_0000000000"]
-                assert "gwp" not in body["facts"]
+                assert "Method: gwp" not in body["facts"]
             elif arguments["method_ids"] == ["m_0000000000", GWP_ID]:
                 assert body["notes"] == ["widget holds no figure for m_0000000000"]
-                assert body["facts"].count("gwp") == 1
+                assert body["facts"].count("Method: gwp") == 1
             else:
                 assert any(
                     note.startswith("widget is not calculated: ") for note in body["notes"]
                 ), body["notes"]
-                assert "gwp" not in body["facts"]
+                assert "Method: gwp" not in body["facts"]
 
 
 async def test_the_inventory_panel_names_its_narrowing_and_reads_the_default_order(
@@ -825,7 +830,7 @@ async def test_the_inventory_panel_names_its_narrowing_and_reads_the_default_ord
         "Base case",
         "Outputs, air, named methane",
         "by compartment, then name",
-        FIXTURE_DB,
+        f"Database: {FIXTURE_DB}",
     ]
     assert [row["label"] for row in default_body["rows"]] == [
         item["name"] for item in default.structured_content["items"]
@@ -1030,8 +1035,8 @@ async def test_a_comparison_over_two_databases_resolves_its_method_from_the_one_
     body = await drawn(answer, {}, reads, replaced)
     assert body is not None
     assert body.title == "Comparison of 3 cases"
-    assert body.facts[2] == method.impact_method
-    assert body.facts[3] == "first, second"
+    assert body.facts[2] == f"Method: {method.impact_method}"
+    assert body.facts[3] == "Database: first, second"
     assert body.charts[0].panels[0].heading == f"Climate change ({method.unit})"
     assert inventory.listed == []
 
@@ -1110,7 +1115,7 @@ async def test_comparison_families_follow_column_order_and_are_named_once(
     ]
     body = await drawn(Answer[Comparison](value=value), {}, reads, replaced)
     assert body is not None
-    assert body.facts[1] == "water, gwp"
+    assert body.facts[1] == "Method: water, gwp"
     assert inventory.listed == []
 
 
