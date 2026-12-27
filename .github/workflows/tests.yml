@@ -57,6 +57,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.0.1
         with:
           python-version: ${{ matrix.python }}
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - if: matrix.resolution == 'locked'
         run: uv sync --frozen --all-packages --all-extras
       - if: matrix.resolution == 'lowest-direct'
@@ -90,6 +91,8 @@ jobs:
       - uses: astral-sh/setup-uv@v10.0.1
         with:
           python-version: ${{ matrix.python }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: uv sync --frozen --all-packages --all-extras
       - if: runner.os == 'Windows'
         run: uv run ty check app/ecosemantic/tray

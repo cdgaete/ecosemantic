@@ -58,6 +58,8 @@ bash scripts/check.sh
 (cd page && pnpm check && pnpm build)
 ```
 
+On Linux and macOS the tests of a report's PDF read its words with `pdftotext`, which poppler carries (`poppler-utils` on Debian and Ubuntu).
+
 ## The house rules
 
 - **No silent fallbacks.** A code path does the right thing or raises one of the typed errors in `engine/ecosemantic/errors/__init__.py`; it never substitutes a default and continues. No `try/except` around an internal call; a library's exception is translated where the library is called.

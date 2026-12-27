@@ -11,6 +11,7 @@ import shutil
 import string
 import struct
 import subprocess
+import sys
 import uuid
 import xml.etree.ElementTree as ElementTree
 import zlib
@@ -3473,11 +3474,15 @@ def long_opening(look: str) -> HydratedReport:
 def pdf_words(
     folder: Path, report: HydratedReport
 ) -> tuple[list[tuple[int, float, float, float, float, str]], int]:
-    """Each word the compiled PDF carries, with its page and box, and the page count."""
+    """Each word the compiled PDF carries, with its page and box, and the page count. The PDF is
+    compiled on every system; its words are read with poppler's `pdftotext` on all but Windows,
+    which packages none, the fonts and the Typst that place them being the same on each."""
     pdf, warnings = typst.compile_with_warnings(str(folder / "report.typ"), **bound(folder, report))
     assert warnings == [] and pdf.startswith(b"%PDF-")
+    if sys.platform == "win32":
+        pytest.skip("the PDF compiled; its words are read by pdftotext, on Linux and macOS")
     binary = shutil.which("pdftotext")
-    assert binary is not None
+    assert binary is not None, "install poppler, whose pdftotext reads a PDF's words"
     answer = subprocess.run([binary, "-bbox", "-", "-"], input=pdf, capture_output=True, check=True)
     html = answer.stdout.decode("utf-8")
     pages = re.findall(r'<page width="([0-9.]+)" height="([0-9.]+)">(.*?)</page>', html, re.S)

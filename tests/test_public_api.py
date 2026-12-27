@@ -38,7 +38,14 @@ def test_is_public_admits_a_listed_name_a_listed_module_and_its_names_alone() ->
 
 
 def _named(hint: object) -> Iterator[type]:
-    """Every class of the core a type hint names, at any depth."""
+    """Every class of the core a type hint names, at any depth, a generic model by its origin and
+    by what it is made of."""
+    generic = getattr(hint, "__pydantic_generic_metadata__", None)
+    if generic is not None and generic["origin"] is not None:
+        yield from _named(generic["origin"])
+        for inner in generic["args"]:
+            yield from _named(inner)
+        return
     for inner in typing.get_args(hint):
         yield from _named(inner)
     if inspect.isclass(hint) and hint.__module__.startswith("ecosemantic."):

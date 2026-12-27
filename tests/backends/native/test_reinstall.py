@@ -2,7 +2,6 @@
 
 import asyncio
 import dataclasses
-import shutil
 import threading
 from pathlib import Path
 
@@ -148,6 +147,7 @@ def test_a_job_keeps_the_build_it_started_on(tmp_path: Path, running: NativeStor
 async def test_a_database_taken_away_is_not_served_from_what_the_store_held(
     tmp_path: Path, running: NativeStore
 ) -> None:
-    shutil.rmtree(tmp_path / "databases" / "fixture")
+    # the pointer alone: Windows deletes no file of a build the store holds open
+    (tmp_path / "databases" / "fixture" / "current").unlink()
     with pytest.raises(NotFound, match="no database 'fixture'"):
         await NativeInventory(running).get_process(STEEL)
