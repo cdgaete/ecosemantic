@@ -497,29 +497,39 @@ def test_a_flat_list_shows_what_reaches_the_cutoff_up_to_its_length_and_signs_th
     total = sum(scores)
     shown, cut = listed(scores, total, top_n=2, cutoff=0.01)
     assert (shown, cut.cutoff, cut.below, cut.unlisted) == (2, 0.01, 2, 2)
-    assert cut.share == pytest.approx(0.006 / total)
-    assert cut.unlisted_share == pytest.approx(0.05 / total)
-    assert (cut.below_score, cut.unlisted_score) == (pytest.approx(0.002), pytest.approx(-0.01))
-    assert sum(scores[:shown]) + cut.below_score + cut.unlisted_score == pytest.approx(total)
+    assert (cut.below_burdens, cut.below_credits) == (pytest.approx(0.004), pytest.approx(-0.002))
+    assert (cut.unlisted_burdens, cut.unlisted_credits) == (
+        pytest.approx(0.02),
+        pytest.approx(-0.03),
+    )
+    left = cut.below_burdens + cut.below_credits + cut.unlisted_burdens + cut.unlisted_credits
+    assert sum(scores[:shown]) + left == pytest.approx(total)
     shown, cut = listed(scores, total, top_n=10, cutoff=0.01)
-    assert (shown, cut.below, cut.unlisted, cut.unlisted_share) == (4, 2, 0, 0.0)
-    assert (cut.below_score, cut.unlisted_score) == (pytest.approx(0.002), 0)
-    assert sum(scores[:shown]) + cut.below_score + cut.unlisted_score == pytest.approx(total)
+    assert (shown, cut.below, cut.unlisted, cut.unlisted_burdens, cut.unlisted_credits) == (
+        4,
+        2,
+        0,
+        0,
+        0,
+    )
     shown, cut = listed(scores, total, top_n=10, cutoff=0.0)
-    assert (shown, cut.below, cut.share, cut.unlisted) == (6, 0, 0.0, 0)
-    assert (cut.below_score, cut.unlisted_score) == (0, 0)
+    assert (shown, cut.below, cut.below_burdens, cut.below_credits, cut.unlisted) == (6, 0, 0, 0, 0)
 
 
 def test_a_total_of_0_lists_its_largest_parts_without_shares() -> None:
     scores = [28.0, -16.0, -12.0]
     shown, cut = listed(scores, 0.0, top_n=2, cutoff=0.01)
     assert (shown, cut.below, cut.unlisted) == (2, 0, 1)
-    assert (cut.share, cut.unlisted_share) == (None, None)
-    assert (cut.below_score, cut.unlisted_score) == (0, -12.0)
+    assert (cut.below_burdens, cut.below_credits) == (0, 0)
+    assert (cut.unlisted_burdens, cut.unlisted_credits) == (0, -12.0)
     shown, cut = listed(scores, 0.0, top_n=10, cutoff=0.01)
     assert (shown, cut.below, cut.unlisted) == (3, 0, 0)
-    assert (cut.share, cut.unlisted_share) == (None, None)
-    assert (cut.below_score, cut.unlisted_score) == (0, 0)
+    assert (cut.below_burdens, cut.below_credits, cut.unlisted_burdens, cut.unlisted_credits) == (
+        0,
+        0,
+        0,
+        0,
+    )
 
 
 def _sampled(samples: list[float] | None) -> MonteCarloResult:

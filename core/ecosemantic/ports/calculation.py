@@ -7,6 +7,7 @@ from typing import Protocol, runtime_checkable
 
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import DemandItem
+from ecosemantic.model.separate import Separate
 from ecosemantic.ports.types import (
     Activity,
     FlowHotspots,
@@ -63,7 +64,11 @@ class CalculationPort(Protocol):
     ) -> Tree: ...
 
     async def own_parts(
-        self, system: System, demand: list[DemandItem], method: Method
+        self,
+        system: System,
+        demand: list[DemandItem],
+        method: Method,
+        separate: Separate,
     ) -> OwnParts: ...
 
     async def supply(self, system: System, demand: list[DemandItem]) -> list[Activity]: ...

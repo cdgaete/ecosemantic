@@ -11,7 +11,8 @@ from collections.abc import Iterator, Mapping
 from pydantic import BaseModel
 
 from ecosemantic.errors import Invalid
-from ecosemantic.geometry import COLUMN_GAP, Link, LinkText, Placement
+from ecosemantic.geometry import COLUMN_GAP, LinkText, Placement
+from ecosemantic.model.arrows import Link
 
 TRACK_MARGIN = 24.0
 TRACK_SPACING = 12.0

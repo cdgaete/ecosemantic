@@ -8,13 +8,30 @@ import pytest
 
 from ecosemantic.conformance.data import CODES, FIXTURE_DB, FLOW_IDS
 from ecosemantic.conformance.systems import fixture_system, split_system
-from ecosemantic.engine.background import Background
+from ecosemantic.engine.background import Background, Factors, Rows
 from ecosemantic.engine.calculation import NOISE_FLOOR, Calculation
+from ecosemantic.engine.split import split
 from ecosemantic.errors import Invalid, NotFound
+from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Exchange, Method, ProductSystem, method_id
-from ecosemantic.model.refs import BackgroundRef, DemandItem, ElementaryFlowRef, ForegroundRef
+from ecosemantic.model.refs import (
+    BackgroundRef,
+    DemandItem,
+    ElementaryFlowRef,
+    ForegroundRef,
+    SystemRef,
+)
+from ecosemantic.model.separate import Separate
 from tests.conftest import needs_pardiso
-from tests.engine.conftest import GWP_METHOD, WATER_METHOD, WIDGET
+from tests.engine.conftest import (
+    GWP_METHOD,
+    SMALL,
+    SMALL_GWP,
+    WATER_METHOD,
+    WIDGET,
+    exchange,
+    holder,
+)
 
 
 def host() -> ProductSystem:
@@ -315,3 +332,280 @@ def test_the_demand_is_placed_on_the_foreground_and_on_the_background(
     assert d_fg.tolist() == [1.0, 0.0]
     assert d_bg[calculation.background.position("activity", CODES["steel"])] == 2.0
     assert d_bg.sum() == 2.0
+
+
+def flows_background() -> Background:
+    """A background that holds the three flows alone, its one dataset taken by nothing."""
+    return Background.compile(
+        SMALL,
+        activities=["unused"],
+        flows=["co2", "so2", "crude"],
+        methods=[SMALL_GWP],
+        technosphere=Rows(
+            rows=["unused"],
+            columns=["unused"],
+            amounts=[1.0],
+            flipped=[False],
+            uncertainties=[None],
+        ),
+        biosphere=Rows(rows=[], columns=[], amounts=[], flipped=[], uncertainties=[]),
+        factors=Factors(
+            categories=[SMALL_GWP.id] * 3,
+            flows=["co2", "so2", "crude"],
+            values=[1.0, 1.0, 1.0],
+        ),
+    )
+
+
+def a_flow(name: str) -> ElementaryFlowRef:
+    return ElementaryFlowRef(database=SMALL.elementary_flows, id=name)
+
+
+def supply_of(foreground, calculation: Calculation, demand: list[DemandItem]) -> dict[str, float]:
+    found = calculation.supply(foreground, demand)
+    return dict(
+        zip(
+            found.coords["process"].labels.tolist(),
+            found.values().tolist(),
+            strict=True,
+        )
+    )
+
+
+def flows_of(calculation: Calculation, solution) -> dict[str, float]:
+    found = calculation.inventory(solution).amounts
+    return dict(zip(found.coords["flow"].labels.tolist(), found.values().tolist(), strict=True))
+
+
+def cogeneration() -> ProductSystem:
+    """Heijungs and Suh's cogeneration plant, its heat replacing a boiler's, every amount
+    positive."""
+    plant = holder(
+        "plant",
+        exchange("production", "plant", 10.0),
+        exchange("product", "fuel", 2.0, ForegroundRef(code="fuel")),
+        exchange("elementary", "co2", 1.0, a_flow("co2")),
+        exchange("elementary", "so2", 0.1, a_flow("so2")),
+        exchange("product", "heat", 18.0, ForegroundRef(code="boiler"), avoided=True),
+    )
+    fuel = holder(
+        "fuel",
+        exchange("production", "fuel", 100.0),
+        exchange("elementary", "co2", 10.0, a_flow("co2")),
+        exchange("elementary", "so2", 2.0, a_flow("so2")),
+        exchange("elementary", "crude", 50.0, a_flow("crude")),
+    )
+    boiler = holder(
+        "boiler",
+        exchange("production", "boiler", 90.0),
+        exchange("product", "fuel", 5.0, ForegroundRef(code="fuel")),
+        exchange("elementary", "co2", 3.0, a_flow("co2")),
+    )
+    return ProductSystem(
+        id=uuid.uuid4(),
+        name="cogeneration",
+        database=SMALL,
+        processes=[plant, fuel, boiler],
+        reference_process="plant",
+    )
+
+
+def test_heijungs_and_suh_cogeneration() -> None:
+    calculation = Calculation(flows_background())
+    system = cogeneration()
+    foreground = calculation.foreground(system, {})
+    demand = [DemandItem(ref=ForegroundRef(code="plant"), amount=1000.0)]
+    assert supply_of(foreground, calculation, demand) == pytest.approx(
+        {"plant": 100.0, "fuel": 1.0, "boiler": -20.0}
+    )
+    solution = calculation.solve(foreground, demand)
+    assert flows_of(calculation, solution) == pytest.approx(
+        {"co2": 50.0, "so2": 12.0, "crude": 50.0}
+    )
+
+
+def waste_as_fuel() -> ProductSystem:
+    """Heijungs and Suh's plant that burns the waste of its own fuel, the treatment's burden
+    spared, every amount positive."""
+    plant = holder(
+        "plant",
+        exchange("production", "plant", 10.0),
+        exchange("product", "fuel", 2.0, ForegroundRef(code="fuel")),
+        exchange("elementary", "co2", 1.0, a_flow("co2")),
+        exchange("waste", "scrap", 1.0, ForegroundRef(code="incinerator"), avoided=True),
+    )
+    fuel = holder(
+        "fuel",
+        exchange("production", "fuel", 100.0),
+        exchange("elementary", "co2", 10.0, a_flow("co2")),
+        exchange("waste", "scrap", 50.0, ForegroundRef(code="incinerator")),
+    )
+    incinerator = holder(
+        "incinerator",
+        exchange("production", "scrap", 1.0),
+        exchange("elementary", "co2", 0.8, a_flow("co2")),
+        treats_waste=True,
+    )
+    return ProductSystem(
+        id=uuid.uuid4(),
+        name="waste as fuel",
+        database=SMALL,
+        processes=[plant, fuel, incinerator],
+        reference_process="plant",
+    )
+
+
+def test_heijungs_and_suh_waste_as_fuel() -> None:
+    calculation = Calculation(flows_background())
+    system = waste_as_fuel()
+    foreground = calculation.foreground(system, {})
+    demand = [DemandItem(ref=ForegroundRef(code="plant"), amount=1000.0)]
+    supply = supply_of(foreground, calculation, demand)
+    assert supply == pytest.approx({"plant": 100.0, "fuel": 2.0, "incinerator": 0.0})
+    assert flows_of(calculation, calculation.solve(foreground, demand))["co2"] == pytest.approx(
+        120.0
+    )
+
+
+def a_treatment(words: bool = True) -> ProductSystem:
+    """A treatment of its own that takes fuel and emits 3.0307 kg CO2 a unit treated, written
+    with its word or with a production of -1."""
+    treatment = holder(
+        "treatment",
+        exchange("production", "scrap", 1.0 if words else -1.0),
+        exchange("product", "fuel", 2.0, ForegroundRef(code="fuel")),
+        exchange("elementary", "co2", 3.0307, a_flow("co2")),
+        treats_waste=words,
+    )
+    fuel = holder(
+        "fuel",
+        exchange("production", "fuel", 100.0),
+        exchange("elementary", "co2", 10.0, a_flow("co2")),
+    )
+    return ProductSystem(
+        id=uuid.uuid4(),
+        name="treatment",
+        database=SMALL,
+        processes=[treatment, fuel],
+        reference_process="treatment",
+    )
+
+
+def test_a_treatment_asked_for_one_treats_one() -> None:
+    calculation = Calculation(flows_background())
+    system = a_treatment()
+    foreground = calculation.foreground(system, {})
+    one = [DemandItem(ref=ForegroundRef(code="treatment"), amount=1.0)]
+    score = float(calculation.scores(calculation.solve(foreground, one), [SMALL_GWP]).values()[0])
+    assert score == pytest.approx(3.2307)
+    supply = supply_of(foreground, calculation, one)
+    assert supply["treatment"] == pytest.approx(1.0) and supply["fuel"] == pytest.approx(0.02)
+    thousand = [DemandItem(ref=ForegroundRef(code="treatment"), amount=1000.0)]
+    assert float(
+        calculation.scores(calculation.solve(foreground, thousand), [SMALL_GWP]).values()[0]
+    ) == pytest.approx(3230.7)
+    assert supply_of(foreground, calculation, thousand)["treatment"] == pytest.approx(1000.0)
+
+
+def test_a_treatment_is_a_burden_in_every_surface_it_reaches() -> None:
+    calculation = Calculation(flows_background())
+    system = a_treatment()
+    foreground = calculation.foreground(system, {})
+    one = [DemandItem(ref=ForegroundRef(code="treatment"), amount=1.0)]
+    solution = calculation.solve(foreground, one)
+    parts = calculation.by_process(solution, SMALL_GWP)
+    assert parts.foreground.values().tolist() == pytest.approx([3.0307, 0.2])
+    assert calculation.by_flow(solution, SMALL_GWP).values().tolist() == pytest.approx(
+        [3.2307, 0.0, 0.0]
+    )
+    assert calculation.inventory(solution).amounts.values().tolist() == pytest.approx(
+        [3.2307, 0.0, 0.0]
+    )
+    own = split(calculation, system, {}, one, SMALL_GWP, Separate())
+    assert [part.score for part in own.parts] == pytest.approx([3.0307, 0.2])
+    assert own.total == pytest.approx(3.2307)
+    tree = calculation.paths(foreground, one[0], SMALL_GWP, 4, 200, 0.0)
+    assert tree.root.amount == pytest.approx(1.0)
+    assert tree.root.score == pytest.approx(3.2307)
+    children = {child.label: (child.amount, child.score) for child in tree.root.children}
+    assert children["fuel"] == pytest.approx((2.0, 0.2))
+    assert children["co2"] == pytest.approx((3.0307, 3.0307))
+
+
+def test_a_waste_sent_through_a_link_is_a_burden() -> None:
+    treatment = a_treatment().model_copy(update={"hash": content_hash(a_treatment())})
+    plant = holder(
+        "plant",
+        exchange("production", "plant", 1.0),
+        exchange(
+            "waste",
+            "scrap",
+            1.0,
+            SystemRef(product_system_id=treatment.id, at_hash=treatment.hash),
+        ),
+        exchange("elementary", "co2", 0.5, a_flow("co2")),
+    )
+    system = ProductSystem(
+        id=uuid.uuid4(),
+        name="linked",
+        database=SMALL,
+        processes=[plant],
+        reference_process="plant",
+    )
+    calculation = Calculation(flows_background())
+    foreground = calculation.foreground(system, {treatment.id: treatment})
+    demand = [DemandItem(ref=ForegroundRef(code="plant"), amount=1.0)]
+    supply = supply_of(foreground, calculation, demand)
+    assert supply["plant"] == pytest.approx(1.0) and supply[f"{treatment.id}/treatment"] > 0
+    assert supply[f"{treatment.id}/treatment"] == pytest.approx(1.0)
+    solution = calculation.solve(foreground, demand)
+    assert float(calculation.scores(solution, [SMALL_GWP]).values()[0]) == pytest.approx(3.7307)
+
+
+def test_a_treatment_written_in_words_and_in_signs_roots_its_tree_at_its_total() -> None:
+    calculation = Calculation(flows_background())
+    for words in (True, False):
+        foreground = calculation.foreground(a_treatment(words), {})
+        for asked in (1.0, 3.0):
+            demand = [DemandItem(ref=ForegroundRef(code="treatment"), amount=asked)]
+            tree = calculation.paths(foreground, demand[0], SMALL_GWP, 4, 200, 0.0)
+            assert tree.root.score == pytest.approx(tree.total)
+            expected = 3.2307 * asked
+            assert tree.total == pytest.approx(expected if words else -expected)
+
+
+def treating_background(flipped: bool) -> Background:
+    """A background whose one dataset is a treatment taking a waste in, its reference stated as a
+    negative output or as an input."""
+    return Background.compile(
+        SMALL,
+        activities=["sink"],
+        flows=["co2"],
+        methods=[SMALL_GWP],
+        technosphere=Rows(
+            rows=["sink"],
+            columns=["sink"],
+            amounts=[-1.0 if not flipped else 1.0],
+            flipped=[flipped],
+            uncertainties=[None],
+        ),
+        biosphere=Rows(
+            rows=["co2"],
+            columns=["sink"],
+            amounts=[1.0],
+            flipped=[False],
+            uncertainties=[None],
+        ),
+        factors=Factors(categories=[SMALL_GWP.id], flows=["co2"], values=[1.0]),
+    )
+
+
+def test_a_background_treatment_asked_for_two_is_twice_its_burden() -> None:
+    for flipped in (False, True):
+        calculation = Calculation(treating_background(flipped))
+        demand = [DemandItem(ref=BackgroundRef(database=SMALL.name, id="sink"), amount=2.0)]
+        solution = calculation.solve(None, demand)
+        assert solution.activity_supply.values().tolist() == pytest.approx([2.0])
+        parts = calculation.by_process(solution, SMALL_GWP)
+        assert parts.background.values().tolist() == pytest.approx([2.0])
+        assert float(calculation.scores(solution, [SMALL_GWP]).values()[0]) == pytest.approx(2.0)

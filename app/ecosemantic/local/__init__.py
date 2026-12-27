@@ -17,6 +17,7 @@ from ecosemantic.backends.filesystem.installs import FilesystemInstalls, uploads
 from ecosemantic.backends.filesystem.reports import FilesystemReportRecords
 from ecosemantic.backends.filesystem.runs import FilesystemRuns
 from ecosemantic.backends.filesystem.systems import FilesystemSystemRecords
+from ecosemantic.backends.filesystem.templates import FilesystemTemplates
 from ecosemantic.backends.native.calculation import NativeCalculation
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.search import NativeSearch
@@ -40,6 +41,7 @@ from ecosemantic.ports.records import SystemRecords
 from ecosemantic.ports.reports import ReportRecords
 from ecosemantic.ports.run import RunLauncher, RunPort
 from ecosemantic.ports.search import SearchPort
+from ecosemantic.ports.templates import TemplatePort
 from ecosemantic.ports.types import Account, CredentialKind
 from ecosemantic.runs.supervisor import LocalLauncher
 
@@ -131,6 +133,7 @@ def bound_context(
     *,
     reports: ReportRecords,
     brand: BrandPort,
+    templates: TemplatePort,
     release: Callable[[], None] = _released,
     actor: Actor | None = None,
     view_url: str | None = None,
@@ -168,6 +171,7 @@ def bound_context(
         installer=installer,
         reports=report_port,
         brand=brand,
+        templates=templates,
         systems_dir=systems_dir,
         data_dir=data_dir,
         uploads_dir=uploads_dir,
@@ -198,10 +202,12 @@ def build_context(
     records = FilesystemSystemRecords(systems)
     reports = FilesystemReportRecords(systems)
     brand = FilesystemBrand(systems)
+    templates = FilesystemTemplates(systems)
     runs = FilesystemRuns(systems)
     installs = FilesystemInstalls(data)
     records.sweep()
     reports.sweep()
+    templates.sweep()
     runs.sweep()
     installs.sweep()
     return bound_context(
@@ -219,6 +225,7 @@ def build_context(
         uploads_dir(data),
         reports=reports,
         brand=brand,
+        templates=templates,
         release=ports.close,
         actor=actor,
         view_url=view_url,

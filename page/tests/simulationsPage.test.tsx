@@ -46,3 +46,34 @@ it('formats posted and finished timestamps as relative times with ISO tooltips',
   expect(finished.tagName).toBe('TIME')
   expect(finished.textContent).toBe(formatAgo(run.value.finished_at))
 })
+
+it('names what a simulation leaves out in its method cell only where it leaves some', async () => {
+  const listed = (separate: { avoided_products: boolean; stages: string[] }) => ({
+    value: [{ ...run.value, separate }],
+    hint: null,
+    view_url: null,
+  })
+  vi.mocked(api.runs).mockResolvedValueOnce(
+    listed({ avoided_products: false, stages: [] }) as unknown as Awaited<ReturnType<typeof api.runs>>,
+  )
+  const rendered = renderAt(`/systems/${doc.id}/simulations`, <SimulationsPage view={view} />)
+  expect(await screen.findByText('gwp')).toBeInTheDocument()
+  rendered.unmount()
+  vi.mocked(api.runs).mockResolvedValueOnce(
+    listed({ avoided_products: false, stages: ['use', 'end of life'] }) as unknown as Awaited<ReturnType<typeof api.runs>>,
+  )
+  const stages = renderAt(`/systems/${doc.id}/simulations`, <SimulationsPage view={view} />)
+  expect(await screen.findByText('gwp, without use, end of life')).toBeInTheDocument()
+  stages.unmount()
+  vi.mocked(api.runs).mockResolvedValueOnce(
+    listed({ avoided_products: true, stages: [] }) as unknown as Awaited<ReturnType<typeof api.runs>>,
+  )
+  const avoided = renderAt(`/systems/${doc.id}/simulations`, <SimulationsPage view={view} />)
+  expect(await screen.findByText('gwp, without avoided products')).toBeInTheDocument()
+  avoided.unmount()
+  vi.mocked(api.runs).mockResolvedValueOnce(
+    listed({ avoided_products: true, stages: ['use'] }) as unknown as Awaited<ReturnType<typeof api.runs>>,
+  )
+  renderAt(`/systems/${doc.id}/simulations`, <SimulationsPage view={view} />)
+  expect(await screen.findByText('gwp, without use, avoided products')).toBeInTheDocument()
+})

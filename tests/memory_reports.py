@@ -7,6 +7,7 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator
 
+from ecosemantic.ports.images import ReportImage, report_image
 from ecosemantic.ports.posted import no_record
 from ecosemantic.ports.reports import (
     REPORT_NOUN,
@@ -16,6 +17,7 @@ from ecosemantic.ports.reports import (
     held_report,
     listed,
     moved_report,
+    no_report_image,
     no_report_version,
     version_in_log,
 )
@@ -27,6 +29,7 @@ class MemoryReportRecords:
     def __init__(self) -> None:
         self._reports: dict[uuid.UUID, StoredReport] = {}
         self._versions: dict[tuple[uuid.UUID, int], ReportDocument] = {}
+        self._images: dict[tuple[uuid.UUID, str], bytes] = {}
         self._watchers: set[asyncio.Queue[uuid.UUID]] = set()
 
     def _announce(self, report_id: uuid.UUID) -> None:
@@ -62,6 +65,8 @@ class MemoryReportRecords:
         del self._reports[report_id]
         for kept in [key for key in self._versions if key[0] == report_id]:
             del self._versions[kept]
+        for pictured in [key for key in self._images if key[0] == report_id]:
+            del self._images[pictured]
 
     async def version(self, report_id: uuid.UUID, seq: int) -> ReportDocument:
         stored = self._reports.get(report_id)
@@ -72,6 +77,19 @@ class MemoryReportRecords:
         if document is None:
             raise no_report_version(report_id, seq)
         return document
+
+    async def put_image(self, report_id: uuid.UUID, content: bytes) -> ReportImage:
+        self._held(report_id)
+        image = report_image(content)
+        self._images[(report_id, image.sha256)] = content
+        return image
+
+    async def image(self, report_id: uuid.UUID, sha256: str) -> bytes:
+        self._held(report_id)
+        held = self._images.get((report_id, sha256))
+        if held is None:
+            raise no_report_image(report_id, sha256)
+        return held
 
     def changes(self) -> AsyncIterator[uuid.UUID]:
         queue: asyncio.Queue[uuid.UUID] = asyncio.Queue()

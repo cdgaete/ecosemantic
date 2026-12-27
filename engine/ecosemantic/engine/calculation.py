@@ -19,7 +19,10 @@ from ecosemantic.engine.paths import PathTree, Walked, walk
 from ecosemantic.engine.solver import DEFAULT_SOLVER, Solver, SolverName
 from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import Method, ProductSystem
-from ecosemantic.model.refs import DemandItem, ForegroundRef, LinkedProcessRef
+from ecosemantic.model.refs import (
+    DemandItem,
+    ForegroundRef,
+)
 
 NOISE_FLOOR = 1e-34
 
@@ -74,46 +77,6 @@ class Inventory:
     dropped: int
 
 
-@dataclass(frozen=True)
-class ActivityScore:
-    """A background activity an own process takes, by its label, and that input's share of the
-    score."""
-
-    label: str
-    score: float
-
-
-@dataclass(frozen=True)
-class LinkedScore:
-    """A linked system's column an own process takes, and that input's share of the score."""
-
-    ref: LinkedProcessRef
-    position: int
-    score: float
-
-
-@dataclass(frozen=True)
-class OwnScore:
-    """One of the product system's own processes, by the ref a result names it: its foreground
-    column, its direct emissions characterised, the inputs carrying the scores upstream of it,
-    and the sum of both."""
-
-    ref: ForegroundRef
-    position: int
-    direct: float
-    inputs: tuple[ActivityScore | LinkedScore, ...]
-    score: float
-
-
-@dataclass(frozen=True)
-class OwnScores:
-    """The score of a demand and each of the product system's own processes' part of it, in
-    column order; the parts sum to the total."""
-
-    total: float
-    parts: tuple[OwnScore, ...]
-
-
 class Calculation:
     """Exact results over one background: its technosphere factorised once by the named solver,
     and per category the direct impact of each activity and the cradle-to-gate intensities, each
@@ -142,7 +105,7 @@ class Calculation:
             self._loops = loops_of(self.technosphere)
         return self._loops
 
-    def _factors(self, position: int) -> np.ndarray:
+    def factors(self, position: int) -> np.ndarray:
         """The characterisation factor of every flow under one category."""
         return np.asarray(self.characterization[[position]].toarray()).ravel()
 
@@ -155,7 +118,7 @@ class Calculation:
             )
         return self._direct[position]
 
-    def _intensity_rows(self, positions: Sequence[int]) -> np.ndarray:
+    def intensity_rows(self, positions: Sequence[int]) -> np.ndarray:
         """The cradle-to-gate intensity of every activity under each category, one row each; the
         categories not yet held are solved together, one right-hand side each."""
         missing = sorted({p for p in positions if p not in self._intensities})
@@ -169,10 +132,12 @@ class Calculation:
     def placed(
         self, foreground: Foreground | None, demand: Sequence[DemandItem]
     ) -> tuple[np.ndarray, np.ndarray]:
-        """The demand on foreground processes and on background activities."""
+        """The demand on foreground processes and on background activities as the matrix holds
+        it: a unit asked of a process that treats waste is a unit of waste taken in, -1."""
         background = self.background
         d_fg = np.zeros(len(foreground.columns) if foreground is not None else 0)
         d_bg = np.zeros(len(background.coords["activity"]))
+        treating = background.treating_mask()
         for item in demand:
             if isinstance(item.ref, ForegroundRef):
                 if foreground is None:
@@ -181,11 +146,14 @@ class Calculation:
                         "and the calculation has no product system"
                     )
                 host = foreground.product_system.id
-                d_fg[foreground.column_of(host, item.ref.code, "the demand")] += item.amount
+                column = foreground.column_of(host, item.ref.code, "the demand")
+                treats = foreground.columns[column].process.treats_waste
+                d_fg[column] += (-1.0 if treats else 1.0) * item.amount
                 continue
             if item.ref.database != background.database.name:
                 raise Invalid(f"the demand names database {item.ref.database!r}")
-            d_bg[background.dataset_at(item.ref.id, "the demand")] += item.amount
+            at = background.dataset_at(item.ref.id, "the demand")
+            d_bg[at] += (-1.0 if treating[at] else 1.0) * item.amount
         return d_fg, d_bg
 
     def _process_coord(self, foreground: Foreground | None) -> nb.StoredCoord:
@@ -230,7 +198,7 @@ class Calculation:
         """The score of each foreground process and each background activity: its direct
         emissions characterised, times its supply."""
         [position] = self.background.positions([method])
-        factors = self._factors(position)
+        factors = self.factors(position)
         background = self._direct_impacts(position) * solution.activity_supply.data
         fg = solution.foreground
         own = np.zeros(0) if fg is None else np.asarray(factors @ fg.direct).ravel()
@@ -244,13 +212,13 @@ class Calculation:
     def by_flow(self, solution: Solution, method: Method) -> nb.SparseArray:
         """Each flow's characterised amount over "flow"."""
         [position] = self.background.positions([method])
-        values = self._factors(position) * solution.inventory.data
+        values = self.factors(position) * solution.inventory.data
         return _over("flow", self.background.coords["flow"], values)
 
     def intensities(self, methods: Sequence[Method]) -> nb.SparseArray:
         """The cradle-to-gate score of one unit of every activity's product under each method,
         over ("category", "activity")."""
-        rows = self._intensity_rows(self.background.positions(methods))
+        rows = self.intensity_rows(self.background.positions(methods))
         coords = {
             "category": nb.StoredCoord(np.array([method.id for method in methods])),
             "activity": self.background.coords["activity"],
@@ -309,8 +277,8 @@ class Calculation:
         if not isinstance(item.ref, ForegroundRef):
             raise Invalid("paths start at one foreground process")
         [position] = self.background.positions([method])
-        factors = self._factors(position)
-        background_intensity = self._intensity_rows([position])[0]
+        factors = self.factors(position)
+        background_intensity = self.intensity_rows([position])[0]
         foreground_intensity = foreground.solve_transposed(
             np.asarray(factors @ foreground.direct).ravel()
             + np.asarray(foreground.uses.T @ background_intensity).ravel()
@@ -318,6 +286,8 @@ class Calculation:
         solution = self.solve(foreground, [item])
         total = float(factors @ solution.inventory.data)
         root = foreground.column_of(foreground.product_system.id, item.ref.code, "the paths")
+        d_fg, _ = self.placed(foreground, [item])
+        diagonal = np.asarray(foreground.technosphere.diagonal())
         walked = Walked(
             foreground_intensity=foreground_intensity,
             background_intensity=background_intensity,
@@ -327,73 +297,11 @@ class Calculation:
             direct=foreground.direct.tocsc(),
             technosphere=self.technosphere.tocsc(),
             biosphere=self.biosphere.tocsc(),
+            process_diagonal=diagonal,
+            activity_diagonal=np.asarray(self.technosphere.diagonal()),
             process_labels=foreground.labels,
             activity_labels=self.background.coords["activity"].labels,
             flow_labels=self.background.coords["flow"].labels,
         )
-        return walk(walked, root, item.amount, total, max_level, max_nodes, cutoff)
-
-    def own_scores(
-        self, foreground: Foreground, demand: Sequence[DemandItem], method: Method
-    ) -> OwnScores:
-        """Each of the product system's own processes' part of a score, with the background
-        activities and the linked systems it takes, and the total the parts sum to."""
-        d_fg, d_bg = self.placed(foreground, demand)
-        if d_bg.any():
-            raise Invalid(
-                "a split by stage takes demand items on the product system's own processes"
-            )
-        [position] = self.background.positions([method])
-        factors = self._factors(position)
-        background_intensity = self._intensity_rows([position])[0]
-        own = np.asarray(factors @ foreground.direct).ravel()
-        cumulative = foreground.solve_transposed(
-            own + np.asarray(foreground.uses.T @ background_intensity).ravel()
-        )
-        levels = foreground.solve(d_fg)
-        technosphere = foreground.technosphere.tocsc()
-        uses = foreground.uses.tocsc()
-        activity_labels = self.background.coords["activity"].labels
-        parts: list[OwnScore] = []
-        for j, column in enumerate(foreground.columns):
-            if column.at_hash is not None:
-                continue
-            taken: list[ActivityScore | LinkedScore] = []
-            start, end = int(uses.indptr[j]), int(uses.indptr[j + 1])
-            for row, amount in zip(uses.indices[start:end], uses.data[start:end], strict=True):
-                taken.append(
-                    ActivityScore(
-                        label=str(activity_labels[int(row)]),
-                        score=float(amount * levels[j] * background_intensity[int(row)]),
-                    )
-                )
-            start, end = int(technosphere.indptr[j]), int(technosphere.indptr[j + 1])
-            for linked, amount in zip(
-                technosphere.indices[start:end], technosphere.data[start:end], strict=True
-            ):
-                taken_column = foreground.columns[int(linked)]
-                if int(linked) == j or taken_column.at_hash is None:
-                    continue
-                taken.append(
-                    LinkedScore(
-                        ref=LinkedProcessRef(
-                            product_system_id=taken_column.system,
-                            at_hash=taken_column.at_hash,
-                            code=taken_column.process.code,
-                        ),
-                        position=int(linked),
-                        score=float(-amount * levels[j] * cumulative[int(linked)]),
-                    )
-                )
-            direct = float(own[j] * levels[j])
-            parts.append(
-                OwnScore(
-                    ref=ForegroundRef(code=column.process.code),
-                    position=j,
-                    direct=direct,
-                    inputs=tuple(taken),
-                    score=direct + sum(entry.score for entry in taken),
-                )
-            )
-        solution = self.solve(foreground, demand)
-        return OwnScores(total=float(factors @ solution.inventory.data), parts=tuple(parts))
+        asked = float(d_fg[root]) * float(np.sign(diagonal[root]))
+        return walk(walked, root, asked, total, max_level, max_nodes, cutoff)

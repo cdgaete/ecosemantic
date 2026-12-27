@@ -26,6 +26,7 @@ from ecosemantic.conformance.data import (
     LOOP_PROCESSES,
     METHODS,
     PROCESSES,
+    TREATMENTS,
     WIDE_NORMALS,
 )
 from ecosemantic.engine.background import Background
@@ -78,7 +79,7 @@ def _flows() -> tuple[BaseFlow, ...]:
 
 
 def fixture_rows() -> BaseRows:
-    """The fixture's twelve processes, four flows and two methods as base bundle rows."""
+    """The fixture's fourteen processes, four flows and two methods as base bundle rows."""
     datasets = tuple(
         BaseDataset(
             code=CODES[key],
@@ -91,7 +92,12 @@ def fixture_rows() -> BaseRows:
             url=None,
             classifications=CLASSIFICATIONS.get(key, ()),
             exchanges=(
-                BaseExchange(kind="production", input=CODES[key], amount=1.0, uncertainty=None),
+                BaseExchange(
+                    kind="production",
+                    input=CODES[key],
+                    amount=-1.0 if key in TREATMENTS else 1.0,
+                    uncertainty=None,
+                ),
                 *(
                     BaseExchange(
                         kind="technosphere",

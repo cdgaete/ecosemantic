@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 
+from ecosemantic.compute.edits import positive_at_base
 from ecosemantic.compute.parameters import refuse_double_spread, require_centred
 from ecosemantic.errors import Conflict, Invalid
 from ecosemantic.model.canonical import content_hash, is_content_hash
@@ -156,6 +157,7 @@ def sidecar_of(product_system: ProductSystem, entry: LogEntry, identities: Ident
             notes=product_system.notes,
             database=product_system.database,
             hash=entry.result_hash,
+            treats_waste=product_system.treats_waste,
             protected=product_system.protected,
             copied_from=product_system.copied_from,
             processes=[ActivityRecord(id=a.id, code=a.code) for a in product_system.processes],
@@ -327,7 +329,9 @@ def returned(
             f"{before.name!r} moved since the export at entry #{exported_at}: {writes}; "
             f"it is at entry #{last}"
         )
-    after = read_jsonld(exported_root, sidecar_of(head.product_system, head.entry, head.identities))
+    after = positive_at_base(
+        read_jsonld(exported_root, sidecar_of(head.product_system, head.entry, head.identities))
+    )
     refuse_double_spread(after)
     _refuse_drifted_spreads(before, after)
     if changes_nothing(before, after):

@@ -24,9 +24,19 @@ export function ExplorerColumns({
         detail !== null && !taken && '@5xl:grid-cols-[240px_minmax(0,1fr)_minmax(0,1fr)]',
       )}
     >
-      <div className={cn(COLUMN, 'border-r px-2 py-2', open ? 'hidden @3xl:block' : 'block')}>{tree}</div>
-      {taken ? null : <div className={cn(COLUMN, 'px-3 py-2 @3xl:border-r', detail === null ? 'block' : 'hidden @5xl:block')}>{table}</div>}
-      {detail === null ? null : <div className={cn(COLUMN, 'px-3 py-2')}>{detail}</div>}
+      <div className={cn(COLUMN, 'border-r px-2 pb-2', open ? 'hidden @3xl:block' : 'block')}>
+        <div className="pt-2">{tree}</div>
+      </div>
+      {taken ? null : (
+        <div className={cn(COLUMN, 'px-3 pb-2 @3xl:border-r', detail === null ? 'block' : 'hidden @5xl:block')}>
+          <div className="pt-2">{table}</div>
+        </div>
+      )}
+      {detail === null ? null : (
+        <div className={cn(COLUMN, 'px-3 pb-2')}>
+          <div className="pt-2">{detail}</div>
+        </div>
+      )}
     </div>
   )
 }

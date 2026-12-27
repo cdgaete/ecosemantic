@@ -7,6 +7,7 @@ import pytest
 from ecosemantic.errors import Invalid, NotFound
 from ecosemantic.model.entities import Method
 from ecosemantic.ports.classifications import (
+    category_of,
     classification_tree,
     method_tree,
     ordered_schemes,
@@ -316,3 +317,13 @@ def test_the_indicators_of_a_category_are_ordered_by_name() -> None:
     [category] = gwp.categories
     names = [indicator.indicator for indicator in category.indicators]
     assert names == ["GWP100", "GWP20"]  # names compare as strings, so 100 comes before 20
+
+
+def test_the_category_is_what_the_publisher_files_a_process_under() -> None:
+    stored = [f"{ISIC}: {ISIC_REST_3510}", f"{CATEGORY}: 22: Utilities/2211: Electric Power/MIXED"]
+    assert category_of(stored) == "22: Utilities/2211: Electric Power/MIXED"
+
+
+def test_a_process_of_code_schemes_alone_is_filed_under_no_category() -> None:
+    assert category_of([f"{ISIC}: {ISIC_REST_3510}", f"{BY_PRODUCT}: allocatable product"]) is None
+    assert category_of([]) is None

@@ -29,11 +29,82 @@ describe('formatShare', () => {
 })
 
 describe('cutNotice', () => {
-  it('says no share where the total is 0', () => {
-    const notice = cutNotice({ cutoff: 0.01, below: 2, share: null, below_score: -0.02, unlisted: 1, unlisted_share: null, unlisted_score: 0.03 })
-    expect(notice).toBe(
-      '2 items under the 1.0 % cut-off are not shown, together no share of a total of 0. 1 item that reaches the 1.0 % cut-off is past the end of the list, together no share of a total of 0.',
-    )
+  it('answers null for no cut and for a list that leaves nothing out', () => {
+    expect(cutNotice(undefined, 4.553687, 'process', 50)).toBeNull()
+    expect(
+      cutNotice(
+        { cutoff: 0.01, below: 0, below_burdens: 0, below_credits: 0, unlisted: 0, unlisted_burdens: 0, unlisted_credits: 0 },
+        4.553687,
+        'process',
+        50,
+      ),
+    ).toBeNull()
+  })
+
+  it('names many processes under the cut-off, splitting their net share into burdens and credits', () => {
+    expect(
+      cutNotice(
+        { cutoff: 0.01, below: 1853, below_burdens: 0.970401, below_credits: -0.032699, unlisted: 0, unlisted_burdens: 0, unlisted_credits: 0 },
+        4.553687,
+        'process',
+        50,
+      ),
+    ).toBe('1,853 processes under the 1.0 % cut-off are not shown, net 20.6 % of the total: 21.3 % burdens and -0.7 % credits.')
+  })
+
+  it('names the one part under the cut-off in the singular', () => {
+    expect(
+      cutNotice(
+        { cutoff: 0.01, below: 1, below_burdens: 0.970401, below_credits: -0.032699, unlisted: 0, unlisted_burdens: 0, unlisted_credits: 0 },
+        4.553687,
+        'process',
+        50,
+      ),
+    ).toBe('1 process under the 1.0 % cut-off is not shown, net 20.6 % of the total: 21.3 % burdens and -0.7 % credits.')
+  })
+
+  it('names many more parts that reach the cut-off past the list, with the list length', () => {
+    expect(
+      cutNotice(
+        { cutoff: 0, below: 0, below_burdens: 0, below_credits: 0, unlisted: 1814, unlisted_burdens: 0.296, unlisted_credits: -0.001 },
+        4.553687,
+        'process',
+        50,
+      ),
+    ).toBe('1,814 more processes reach the 0.0 % cut-off past the first 50, net 6.5 % of the total: 6.5 % burdens and > -0.1 % credits.')
+  })
+
+  it('names one more flow that reaches the cut-off past the list, stating its credits alone as one share', () => {
+    expect(
+      cutNotice(
+        { cutoff: 0, below: 0, below_burdens: 0, below_credits: 0, unlisted: 1, unlisted_burdens: 0, unlisted_credits: -0.032699 },
+        4.553687,
+        'flow',
+        20,
+      ),
+    ).toBe('1 more flow reaches the 0.0 % cut-off past the first 20, together -0.7 % of the total.')
+  })
+
+  it('says no share of a total of 0 even where credits lie among the left-out parts', () => {
+    expect(
+      cutNotice(
+        { cutoff: 0.01, below: 2, below_burdens: 0.01, below_credits: -0.03, unlisted: 0, unlisted_burdens: 0, unlisted_credits: 0 },
+        0,
+        'process',
+        50,
+      ),
+    ).toBe('2 processes under the 1.0 % cut-off are not shown, together no share of a total of 0.')
+  })
+
+  it('states one share where a group holds burdens alone', () => {
+    expect(
+      cutNotice(
+        { cutoff: 0.01, below: 1853, below_burdens: 0.970401, below_credits: 0, unlisted: 0, unlisted_burdens: 0, unlisted_credits: 0 },
+        4.553687,
+        'process',
+        50,
+      ),
+    ).toBe('1,853 processes under the 1.0 % cut-off are not shown, together 21.3 % of the total.')
   })
 })
 

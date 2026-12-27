@@ -3,6 +3,7 @@
   "hint": null,
   "items": [
     {
+      "category": null,
       "location": "GLO",
       "name": "steel production",
       "ref": {
@@ -11,7 +12,8 @@
         "kind": "background"
       },
       "reference_product": "steel",
-      "relevance": 3.9351396179796168,
+      "relevance": 4.270224443586292,
+      "treats_waste": false,
       "unit": "kilogram"
     }
   ],

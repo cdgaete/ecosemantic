@@ -82,7 +82,7 @@ def test_a_write_to_a_linked_system_names_the_systems_whose_links_fell_behind(
     assert consequences(before, renamed, linking, _at(before, linking)).links_behind == []
 
 
-def test_a_write_names_a_positive_input_to_a_treatment_when_the_treatments_are_known(
+def test_a_write_names_a_product_to_a_treatment_when_the_treatments_are_known(
     product_system: ProductSystem,
 ) -> None:
     ref = next(
@@ -93,10 +93,10 @@ def test_a_write_names_a_positive_input_to_a_treatment_when_the_treatments_are_k
     )
     assert isinstance(ref, BackgroundRef)
     named = consequences(product_system, product_system, [], {}, treatments=frozenset({ref}))
-    [issue] = [i for i in named.issues if i.case == "treatments_take_waste"]
-    assert issue.code == "treatment_runs_backwards"
+    [issue] = [i for i in named.issues if i.case == "words_agree"]
+    assert issue.code == "words_disagree" and "type waste" in issue.message
     unknown = consequences(product_system, product_system, [], {})
-    assert "treatments_take_waste" not in {i.case for i in unknown.issues}
+    assert "words_agree" not in {i.case for i in unknown.issues}
 
 
 def test_a_write_names_a_link_to_a_system_on_another_database_when_the_pins_are_given(

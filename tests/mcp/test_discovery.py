@@ -16,6 +16,7 @@ from ecosemantic.local import build_context
 from ecosemantic.mcp import discovery
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.discovery import NO_DATABASE, list_factors
+from ecosemantic.mcp.envelopes import families_hint
 from ecosemantic.model.entities import method_id
 from ecosemantic.package.background import read_background
 from ecosemantic.package.manifest import Caveat
@@ -187,7 +188,8 @@ async def test_get_background_process_and_flow(server: FastMCP) -> None:
             )
         ).structured_content["value"]
         assert steel["name"] == "steel production"
-        assert {e["type"] for e in steel["exchanges"]} == {"product", "elementary"}
+        assert steel["treats_waste"] is False
+        assert {e["type"] for e in steel["exchanges"]} == {"production", "product", "elementary"}
         flow = (
             await client.call_tool(
                 "get_elementary_flow",
@@ -195,6 +197,41 @@ async def test_get_background_process_and_flow(server: FastMCP) -> None:
             )
         ).structured_content["value"]
         assert flow["compartment"] == "natural resource"
+
+
+async def test_a_search_hit_and_a_dataset_say_whether_it_treats_waste(server: FastMCP) -> None:
+    async with Client(server) as client:
+        treatment = (
+            await client.call_tool(
+                "search_processes",
+                {"database": FIXTURE_DB, "query": "scrap metal"},
+            )
+        ).structured_content
+        board = (
+            await client.call_tool(
+                "search_processes",
+                {"database": FIXTURE_DB, "query": "fibreboard"},
+            )
+        ).structured_content
+        landfill = (
+            await client.call_tool(
+                "get_background_process",
+                {"database": FIXTURE_DB, "process_id": CODES["landfill"], "exchanges": True},
+            )
+        ).structured_content["value"]
+    assert [(h["ref"]["id"], h["treats_waste"]) for h in treatment["items"]] == [
+        (CODES["landfill"], True)
+    ]
+    assert [(h["ref"]["id"], h["treats_waste"]) for h in board["items"]] == [
+        (CODES["board"], False)
+    ]
+    assert landfill["treats_waste"] is True
+    reference = landfill["exchanges"][0]
+    assert (reference["type"], reference["side"], reference["amount"]) == (
+        "production",
+        "input",
+        1.0,
+    )
 
 
 async def test_get_background_process_names_each_supplier_s_location(server: FastMCP) -> None:
@@ -206,7 +243,7 @@ async def test_get_background_process_names_each_supplier_s_location(server: Fas
             )
         ).structured_content["value"]
     assert [(e["type"], e["supplier"], e["supplier_location"]) for e in steel["exchanges"]] == [
-        ("product", None, None),
+        ("production", None, None),
         ("product", "electricity production", "GLO"),
         ("elementary", None, None),
         ("elementary", None, None),
@@ -294,12 +331,20 @@ async def test_list_vocabulary_names_the_impact_methods(server: FastMCP) -> None
         ]
 
 
-async def test_an_empty_method_search_names_the_vocabulary(server: FastMCP) -> None:
+async def test_an_empty_method_search_names_the_families_to_search(server: FastMCP) -> None:
     async with Client(server) as client:
         out = (
             await client.call_tool("search_methods", {"database": FIXTURE_DB, "query": "nothing"})
         ).structured_content
-        assert out["items"] == [] and "list_vocabulary" in out["hint"]
+        assert out["items"] == []
+        assert out["hint"] == (
+            f"no method matches 'nothing'; the impact method families of {FIXTURE_DB!r} are "
+            "gwp; water: search one of these names"
+        )
+
+
+def test_an_empty_method_search_says_when_a_database_holds_no_method() -> None:
+    assert families_hint("bare", []) == "'bare' holds no impact method"
 
 
 async def test_search_elementary_flows_filters_by_the_port_vocabulary(server: FastMCP) -> None:
@@ -445,6 +490,21 @@ async def test_search_tools_refuse_a_query_of_no_term_with_a_filter(server: Fast
             payload = json.loads(str(caught.value))
             assert payload["error"] == "invalid"
             assert "a search needs at least one term" in payload["message"]
+
+
+@pytest.mark.parametrize("query", ["", "*"])
+async def test_a_method_search_of_no_term_names_the_families_to_search(
+    server: FastMCP, query: str
+) -> None:
+    async with Client(server) as client:
+        with pytest.raises(ToolError) as caught:
+            await client.call_tool("search_methods", {"database": FIXTURE_DB, "query": query})
+    payload = json.loads(str(caught.value))
+    assert payload["error"] == "invalid"
+    assert payload["message"] == (
+        f"a search needs at least one term; the impact method families of {FIXTURE_DB!r} are "
+        "gwp; water: search one of these names"
+    )
 
 
 async def test_a_familys_weighting_sets_are_named(context: ServerContext) -> None:

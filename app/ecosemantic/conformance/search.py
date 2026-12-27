@@ -34,7 +34,15 @@ class SearchConformance:
             if not page.has_more:
                 break
             cursor = page.next_cursor
-        assert seen == {CODES[c] for c in CODES if c != "lorry"}
+        assert seen == {CODES[c] for c in CODES if c not in ("lorry", "landfill", "board")}
+
+    async def test_hits_say_whether_each_process_treats_waste(self, search) -> None:
+        treatment = await search.processes(FIXTURE_DB, "scrap metal")
+        assert [(h.ref.id, h.treats_waste) for h in treatment.items] == [(CODES["landfill"], True)]
+        board = await search.processes(FIXTURE_DB, "fibreboard")
+        assert [(h.ref.id, h.treats_waste) for h in board.items] == [(CODES["board"], False)]
+        steel = await search.processes(FIXTURE_DB, "steel")
+        assert next(h for h in steel.items if h.ref.id == CODES["steel"]).treats_waste is False
 
     async def test_flows_and_methods(self, search) -> None:
         elementary_flows = await search.elementary_flows(FIXTURE_DB, "fossil", compartment="air")
@@ -87,6 +95,10 @@ class SearchConformance:
         page = await search.processes(FIXTURE_DB, "", classifications=UNDER_24)
         assert [h.name for h in page.items] == BASIC_METALS
         assert [h.relevance for h in page.items] == [0.0, 0.0, 0.0]
+
+    async def test_a_process_its_source_files_under_no_category_says_none(self, search) -> None:
+        page = await search.processes(FIXTURE_DB, "", classifications=UNDER_24)
+        assert [h.category for h in page.items] == [None, None, None]
 
     async def test_a_filter_narrows_a_classification(self, search) -> None:
         page = await search.processes(FIXTURE_DB, "steel", classifications=UNDER_24)

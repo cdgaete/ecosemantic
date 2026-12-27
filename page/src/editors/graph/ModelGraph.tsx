@@ -19,10 +19,12 @@ import { useMinWidth } from '@/window/useMinWidth'
 import { buildGraph, changedCards, changedSuppliers, droppedCards, edgeText, hotFrom, stageNodes, tetherEdges, STAGE_PREFIX, type GraphNode, type Outlines, type OwnShown, type Supplies } from './build'
 import { CanvasToolbar } from './CanvasToolbar'
 import { FlowEdge, type FlowEdgeData } from './FlowEdge'
-import { atRest, clearArea, clearCentre, detailAt, framing, READABLE_ZOOM, revealFor, viewportFor, type Bounds, type Point, type Viewport, type ZoomLimits } from './layout'
+import { atRest, clearArea, clearCentre, detailAt, FIT_MARGIN, framing, LEAST_ROOM, NO_RESERVE, READABLE_ZOOM, revealFor, viewportFor, type Bounds, type Point, type Reserve, type Size, type Viewport, type ZoomLimits } from './layout'
 import { LinkedNode } from './LinkedNode'
 import { ProcessNode } from './ProcessNode'
-import { StageBox, StageTabs, TetherEdge } from './StageBox'
+import { StageBox, StageLabels, TetherEdge } from './StageBox'
+import { StageLabelMeasure } from './StageLabelMeasure'
+import { labelReach, labelledRegion, placeRows, wayAt, type DrawnStageLabel } from './stageLabels'
 import { ViewTools } from './ViewTools'
 
 const nodeTypes: NodeTypes = { process: ProcessNode, linked: LinkedNode, stage: StageBox }
@@ -43,6 +45,7 @@ const TAP_SLOP = 4
 const HANDLES_CLICK = 'a, button, input, select, textarea, [role="button"], [role="slider"]'
 const QUIET_MS = 10_000
 const ZOOM = { min: 0.2, max: 1 }
+const WHOLE = { min: 0, max: ZOOM.max }
 const READABLE = { min: READABLE_ZOOM, max: ZOOM.max }
 
 function minimapCard({ id, ...rest }: MiniMapNodeProps) {
@@ -73,6 +76,8 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
   const narrow = !useMinWidth(768)
   const frame = useRef<HTMLDivElement>(null)
   const clearance = useClearance((s) => s.clearance)
+  const sheetOpen = useUi((s) => s.sheetOpen)
+  const sheetTop = useSheetTop((s) => s.sheetTop)
   const width = useStore((s) => s.width)
   const height = useStore((s) => s.height)
   const asVariant = useSystemAs(system.id, variant)
@@ -97,6 +102,52 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
   const scaledShown = scaledView && scaledAvailable
   const [nodes, setNodes] = useState<GraphNode[]>([])
   const boxes = useMemo(() => (arranged === null ? [] : stageNodes(arranged.stages, split)), [arranged, split])
+  const [labelSizes, setLabelSizes] = useState<Map<string, { full: number; pill: Size }>>(() => new Map())
+  const measureLabels = useCallback((sizes: Map<string, { full: number; pill: Size }>) => {
+    setLabelSizes((current) => {
+      if (current.size === sizes.size) {
+        for (const [stage, size] of sizes) {
+          const before = current.get(stage)
+          if (before !== undefined && before.full === size.full && before.pill.width === size.pill.width && before.pill.height === size.pill.height) continue
+          return sizes
+        }
+        return current
+      }
+      return sizes
+    })
+  }, [])
+  const stageItems = useMemo(
+    () =>
+      (arranged?.stages ?? []).map((stage) => {
+        const box = boxes.find((one) => one.data.stage === stage.stage)
+        return { stage: stage.stage, text: box?.data.label ?? stage.stage, share: box?.data.share ?? null }
+      }),
+    [arranged, boxes],
+  )
+  const stageLabels = useMemo((): DrawnStageLabel[] => {
+    if (arranged === null) return []
+    const labels: DrawnStageLabel[] = []
+    for (const stage of arranged.stages) {
+      const size = labelSizes.get(stage.stage)
+      const box = boxes.find((one) => one.data.stage === stage.stage)
+      if (size === undefined || box === undefined) return []
+      labels.push({
+        stage: stage.stage,
+        region: labelledRegion(stage),
+        full: size.full,
+        pill: size.pill,
+        colour: box.data.colour,
+        line: box.data.line,
+        text: box.data.label,
+        share: box.data.share,
+      })
+    }
+    return labels
+  }, [arranged, boxes, labelSizes])
+  const labelTop = useMemo(() => {
+    const ys = (arranged?.stages ?? []).flatMap((stage) => stage.regions.map((region) => region.y))
+    return ys.length === 0 ? 0 : Math.min(...ys)
+  }, [arranged])
   const supplies = useMemo(
     () => new Map<string, Supplies>((arranged?.shared_suppliers ?? []).map((one) => [one.code, { processes: one.processes, stages: one.stages }])),
     [arranged],
@@ -148,6 +199,7 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
     })
   }
   const [following, setFollowing] = useState(true)
+  const [minZoom, setMinZoom] = useState(ZOOM.min)
   const overview = useRef(false)
   const pause = useCallback(() => {
     overview.current = false
@@ -158,26 +210,51 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
     setFollowing(true)
   }, [system.id])
   useEffect(() => {
+    setMinZoom(ZOOM.min)
+  }, [system.id])
+  useEffect(() => {
     setExpanded((current) => (current.size === 0 ? current : new Set<string>()))
   }, [system.id])
+  const fitClearance = useCallback((): Clearance => {
+    if (!narrow || !sheetOpen || sheetTop === null) return clearance
+    const frameTop = frame.current?.getBoundingClientRect().top ?? 0
+    const bottom = height - (sheetTop - frameTop - ISLAND_GAP)
+    if (bottom <= clearance.bottom) return clearance
+    if (height - clearance.top - bottom - 2 * FIT_MARGIN < LEAST_ROOM) return clearance
+    return { ...clearance, bottom }
+  }, [narrow, sheetOpen, sheetTop, clearance, height])
   const fitOf = useCallback(
-    (target: Bounds, anchor: Bounds | null, zoom: ZoomLimits = READABLE): Viewport => viewportFor({ target, anchor, canvas: { width, height }, clearance, zoom }),
-    [width, height, clearance],
+    (target: Bounds, anchor: Bounds | null, zoom: ZoomLimits = READABLE, reserve: Reserve = NO_RESERVE): Viewport | null =>
+      viewportFor({ target, anchor, canvas: { width, height }, clearance: fitClearance(), zoom, reserve }),
+    [width, height, fitClearance],
   )
   const fitAll = useCallback(
-    (animate: boolean, zoom: ZoomLimits) => {
-      const cards = flow.getNodes().filter((node) => node.type !== 'stage')
-      if (cards.length === 0) return
-      const target = flow.getNodesBounds(cards)
-      const side = reference !== null && cards.some((node) => node.id === reference) ? flow.getNodesBounds([reference]) : null
-      void flow.setViewport(fitOf(target, side ?? target, zoom), animate ? MOVE : {})
+    (animate: boolean, zoom: ZoomLimits): Viewport | null => {
+      const all = flow.getNodes()
+      if (all.length === 0) return null
+      const target = flow.getNodesBounds(all)
+      const side = reference !== null && all.some((node) => node.id === reference) ? flow.getNodesBounds([reference]) : null
+      const anchor = side ?? target
+      let view = fitOf(target, anchor, zoom)
+      if (view === null) return null
+      if (stageLabels.length > 0 && wayAt(stageLabels, view.zoom) === 'rows') {
+        for (let pass = 0; pass < 2; pass++) {
+          const reach = labelReach(placeRows(stageLabels, view.zoom, labelTop), target, view.zoom)
+          view = fitOf(target, anchor, zoom, reach)
+          if (view === null) return null
+        }
+      }
+      void flow.setViewport(view, animate ? MOVE : {})
+      return view
     },
-    [flow, reference, fitOf],
+    [flow, reference, fitOf, stageLabels, labelTop],
   )
   const fit = useCallback(() => {
     overview.current = true
-    if (following) fitAll(true, ZOOM)
-    else setFollowing(true)
+    if (following) {
+      const view = fitAll(true, WHOLE)
+      if (view !== null) setMinZoom(Math.min(ZOOM.min, view.zoom))
+    } else setFollowing(true)
   }, [following, fitAll])
   const follow = useCallback(() => setFollowing(true), [])
   const seq = latest?.seq ?? null
@@ -220,16 +297,29 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
       const both = [...changed, ...suppliers]
       const room = { width: width - clearance.left - clearance.right, height: height - clearance.top - clearance.bottom }
       const chosen = building && changed.length > 0 ? framing(flow.getNodesBounds(changed), flow.getNodesBounds(both), room) : 'whole'
-      if (chosen === 'whole') fitAll(!first, overview.current ? ZOOM : READABLE)
-      else void flow.setViewport(fitOf(flow.getNodesBounds(chosen === 'suppliers' ? both : changed), null), MOVE)
+      if (chosen === 'whole') {
+        const whole = overview.current
+        const view = fitAll(!first, whole ? WHOLE : READABLE)
+        if (whole && view !== null) setMinZoom(Math.min(ZOOM.min, view.zoom))
+      } else {
+        const view = fitOf(flow.getNodesBounds(chosen === 'suppliers' ? both : changed), null)
+        if (view !== null) void flow.setViewport(view, MOVE)
+      }
     })
     return () => window.cancelAnimationFrame(frame)
   }, [following, measured, arrangement, nodes.length, system.id, flow, clearance, building, changed, suppliers, width, height, fitOf, fitAll])
+  const zoomTo = useCallback(
+    (code: string) => {
+      pause()
+      const view = fitOf(flow.getNodesBounds([code]), null)
+      if (view !== null) void flow.setViewport(view, MOVE)
+    },
+    [flow, pause, fitOf],
+  )
   const focus = useCallback(() => {
     if (reference === null) return
-    pause()
-    void flow.setViewport(fitOf(flow.getNodesBounds([reference]), null), MOVE)
-  }, [flow, reference, pause, fitOf])
+    zoomTo(reference)
+  }, [reference, zoomTo])
   const reorganise = useCallback(() => void layout.refetch(), [layout])
   const show = useCallback(
     (code: string) => {
@@ -242,8 +332,6 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
     },
     [placed, flow, pause, width, height, clearance],
   )
-  const sheetOpen = useUi((s) => s.sheetOpen)
-  const sheetTop = useSheetTop((s) => s.sheetTop)
   const here = processOfPath(location.pathname)
   const revealedCode = here !== null && here.systemId === system.id ? here.code : null
   const revealKey = narrow && sheetOpen && revealedCode !== null ? `${system.id}:${revealedCode}` : null
@@ -281,14 +369,16 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
   useEffect(() => {
     const listen = (event: Event) => {
       const command = (event as CustomEvent<CanvasCommand>).detail
-      if (typeof command === 'object') show(command.show)
-      else if (command === 'fit') fit()
+      if (typeof command === 'object') {
+        if ('zoom' in command) zoomTo(command.zoom)
+        else show(command.show)
+      } else if (command === 'fit') fit()
       else if (command === 'focus') focus()
       else reorganise()
     }
     window.addEventListener(CANVAS_EVENT, listen)
     return () => window.removeEventListener(CANVAS_EVENT, listen)
-  }, [fit, focus, reorganise, show])
+  }, [fit, focus, reorganise, show, zoomTo])
   const leaveSheet = useLeaveSheet()
   const press = useRef<Point | null>(null)
   const dragged = useRef(false)
@@ -323,7 +413,8 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
     const cards = changedCards(built.nodes)
     if (cards.length === 0) return
     pause()
-    void flow.setViewport(fitOf(flow.getNodesBounds(cards), null), MOVE)
+    const view = fitOf(flow.getNodesBounds(cards), null)
+    if (view !== null) void flow.setViewport(view, MOVE)
   }, [chosenSeq, latest, built.nodes, flow, pause, fitOf])
   const notes = [
     ...(scaling === null ? [] : [scaling]),
@@ -344,6 +435,7 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
   }
   return (
     <div ref={frame} className="relative h-full" onPointerDown={pressAt} onPointerMove={moveTo} onClick={clickGraph}>
+      <StageLabelMeasure items={stageItems} onMeasured={measureLabels} />
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -370,11 +462,11 @@ function Graph({ system, latest, outlines, owns, split, band, calculate }: Graph
         onNodeDragStart={pause}
         nodesConnectable={false}
         colorMode={theme}
-        minZoom={ZOOM.min}
+        minZoom={minZoom}
         proOptions={{ hideAttribution: true }}
       >
         <Background />
-        <StageTabs boxes={boxes} />
+        <StageLabels labels={stageLabels} top={labelTop} />
         {minimap ? (
           <InSlot name="minimap">
             <MiniMap

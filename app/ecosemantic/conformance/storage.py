@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from ecosemantic.errors import Conflict, Invalid, NotFound
-from ecosemantic.model.entities import Actor, ProductSystem
-from ecosemantic.model.refs import ForegroundRef, SystemRef
+from ecosemantic.model.entities import Actor, Exchange, Process, ProductSystem
+from ecosemantic.model.refs import BackgroundRef, ForegroundRef, SystemRef
 from ecosemantic.package.log import verify_chain
 from ecosemantic.package.package import unzip_package
 from ecosemantic.ports.storage import no_product_system, no_version
@@ -19,6 +20,59 @@ from ecosemantic.ports.types import Layout, Outcome, RequestDraft, Spot
 
 AGENT = Actor(kind="agent", id="claude")
 PERSON = Actor(kind="person", name="Carlos")
+
+
+def _treating(product_system: ProductSystem) -> ProductSystem:
+    """The fixture with a treatment of its own, a waste sent to it and an avoided product."""
+    out = product_system.model_copy(deep=True)
+    supplier = next(
+        e.input
+        for process in out.processes
+        for e in process.exchanges
+        if isinstance(e.input, BackgroundRef)
+    )
+    sink = Process(
+        id=uuid.uuid4(),
+        code="sink",
+        name="scrap treatment",
+        unit="kilogram",
+        location="GLO",
+        reference_product="scrap",
+        treats_waste=True,
+        exchanges=[
+            Exchange(
+                id=uuid.uuid4(),
+                type="production",
+                name="scrap",
+                amount=1.0,
+                unit="kilogram",
+            )
+        ],
+    )
+    out.processes.append(sink)
+    yarn = out.process("yarn")
+    yarn.exchanges.append(
+        Exchange(
+            id=uuid.uuid4(),
+            type="waste",
+            name="scrap sent",
+            amount=1.0,
+            unit="kilogram",
+            input=ForegroundRef(code="sink"),
+        )
+    )
+    yarn.exchanges.append(
+        Exchange(
+            id=uuid.uuid4(),
+            type="product",
+            name="cotton avoided",
+            amount=0.5,
+            unit="kilogram",
+            input=supplier,
+            avoided=True,
+        )
+    )
+    return out
 
 
 class StorageConformance:
@@ -391,6 +445,40 @@ class PackageConformance:
         assert await storage.return_package(product_system.id, exported, PERSON) is None
         assert [entry.seq for entry in await storage.log(product_system.id)] == [1]
         assert (await storage.get_product_system(product_system.id)).hash == stored.hash
+
+    async def test_a_treating_system_returns_whole_and_keeps_its_versions(
+        self, storage, product_system: ProductSystem, tmp_path: Path
+    ) -> None:
+        system = _treating(product_system)
+        entry = await storage.put_product_system(system, AGENT, "created")
+        stored = await storage.get_product_system(system.id)
+        assert stored.model_dump(exclude={"hash"}) == system.model_dump(exclude={"hash"})
+        assert [e.seq for e in await storage.log(system.id)] == [1]
+        original = await storage.get_version(system.id, stored.hash)
+        assert original.model_dump() == stored.model_dump()
+        zipped = tmp_path / "treating.zip"
+        await storage.export_package(system.id, zipped)
+        exported = tmp_path / "exported"
+        unzip_package(zipped, exported)
+        assert await storage.return_package(system.id, exported, PERSON) is None
+        assert [e.seq for e in await storage.log(system.id)] == [entry.seq]
+        process_file = exported / "processes" / f"{stored.processes[0].id}.json"
+        document = json.loads(process_file.read_text(encoding="utf-8"))
+        document["exchanges"][4]["amount"] = 0.2
+        process_file.write_text(json.dumps(document), encoding="utf-8")
+        changed = await storage.return_package(system.id, exported, PERSON)
+        assert changed is not None and changed.seq == 2
+        assert [(c.entity, c.field, c.after) for c in changed.changes] == [
+            ("exchange", "amount", 0.2)
+        ]
+        current = await storage.get_product_system(system.id)
+        assert current.hash == changed.result_hash
+        assert (await storage.get_version(system.id, current.hash)).model_dump() == (
+            current.model_dump()
+        )
+        assert (await storage.get_version(system.id, stored.hash)).model_dump() == (
+            stored.model_dump()
+        )
 
     async def test_a_return_that_changes_nothing_writes_no_entry_out_of_id_order(
         self, storage, product_system: ProductSystem, tmp_path: Path

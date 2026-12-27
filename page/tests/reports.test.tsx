@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -12,6 +12,7 @@ import type {
   Answer,
   ListedReport,
   ReportAnswer,
+  TemplateSummary,
 } from '@/api/types'
 import { FakeSource } from './fakeSource'
 import report from './fixtures/report.json'
@@ -33,6 +34,7 @@ vi.mock('@/api/client', async (importOriginal) => {
       deleteReport: vi.fn(async () => listed.value[0]),
       restoreReport: vi.fn(),
       createReport: vi.fn(),
+      reportTemplates: vi.fn(async () => ({ value: [], hint: null, view_url: null })),
     },
   }
 })
@@ -52,6 +54,7 @@ beforeEach(() => {
   vi.mocked(api.reports).mockImplementation(async (deleted = false) => (deleted ? deletedListed : listed))
   vi.mocked(api.report).mockResolvedValue(held)
   vi.mocked(api.deleteReport).mockResolvedValue(listed.value[0])
+  vi.mocked(api.reportTemplates).mockResolvedValue({ value: [], hint: null, view_url: null })
 })
 
 describe('the reports the store holds', () => {
@@ -61,7 +64,7 @@ describe('the reports the store holds', () => {
     expect(link.getAttribute('href')).toBe(reading)
     expect(screen.getByRole('heading', { name: 'Reports – 1 report' })).toBeInTheDocument()
     const row = within(link.closest('li')!)
-    expect(row.getByText('5 blocks in 1 group · written by Carlos')).toBeInTheDocument()
+    expect(row.getByText('14 blocks in 2 groups · written by Carlos')).toBeInTheDocument()
     expect(row.getByText('widget')).toBeInTheDocument()
     expect(row.queryByTitle(/^Sources moved/)).toBeNull()
   })
@@ -99,6 +102,146 @@ describe('the reports the store holds', () => {
     expect(screen.getByTestId('place')).toHaveTextContent('/reports')
   })
 
+  it('offers the templates held under Template of a new report and sends the one chosen', async () => {
+    vi.mocked(api.reportTemplates).mockResolvedValue({
+      value: [
+        {
+          id: 'tpl-firm',
+          name: 'Firm report',
+          description: '',
+          language: 'en',
+          look: 'editorial',
+          revision: 2,
+          retired: false,
+          updated_at: '2026-12-12T13:05:27.970449Z',
+          updated_by: { id: null, kind: 'person', name: 'Carlos' },
+          groups: [],
+        },
+      ],
+      hint: null,
+      view_url: null,
+    })
+    vi.mocked(api.createReport).mockResolvedValue({
+      value: { ...held.value.document, id: 'made-up-report', title: 'A second look', sources: [], groups: [] },
+      logged: held.value.log[0],
+      view_url: null,
+      hint: null,
+    })
+    renderAt('/reports', <Screens />)
+    const template = await screen.findByLabelText('Template')
+    expect(within(template).getAllByRole('option').map((option) => option.textContent)).toEqual(['None', 'Firm report'])
+    expect(template).toHaveValue('')
+    expect(screen.getAllByText('Template')).toHaveLength(1)
+    fireEvent.change(template, { target: { value: 'tpl-firm' } })
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A second look' } })
+    fireEvent.click(screen.getByRole('button', { name: 'New report' }))
+    await waitFor(() =>
+      expect(api.createReport).toHaveBeenCalledWith({
+        actor: 'Carlos',
+        title: 'A second look',
+        description: '',
+        template: 'tpl-firm',
+      }),
+    )
+  })
+
+  it('sends no template where None stands and draws no Template select while none is held', async () => {
+    vi.mocked(api.createReport).mockResolvedValue({
+      value: { ...held.value.document, id: 'made-up-report', title: 'A second look', sources: [], groups: [] },
+      logged: held.value.log[0],
+      view_url: null,
+      hint: null,
+    })
+    renderAt('/reports', <Screens />)
+    expect(await screen.findByLabelText('Title')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Template')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A second look' } })
+    fireEvent.click(screen.getByRole('button', { name: 'New report' }))
+    await waitFor(() =>
+      expect(api.createReport).toHaveBeenCalledWith({ actor: 'Carlos', title: 'A second look', description: '' }),
+    )
+  })
+
+  it('sends no template when the one chosen retires before the report is made', async () => {
+    const firm: TemplateSummary = {
+      id: 'tpl-firm',
+      name: 'Firm report',
+      description: '',
+      language: 'en',
+      look: 'editorial',
+      revision: 2,
+      retired: false,
+      updated_at: '2026-12-12T13:05:27.970449Z',
+      updated_by: { id: null, kind: 'person', name: 'Carlos' },
+      groups: [],
+    }
+    const brief = { ...firm, id: 'tpl-brief', name: 'Brief report' }
+    vi.mocked(api.reportTemplates).mockResolvedValue({ value: [firm, brief], hint: null, view_url: null })
+    vi.mocked(api.createReport).mockResolvedValue({
+      value: { ...held.value.document, id: 'made-up-report', title: 'A second look', sources: [], groups: [] },
+      logged: held.value.log[0],
+      view_url: null,
+      hint: null,
+    })
+    function Retire() {
+      const client = useQueryClient()
+      return (
+        <button type="button" onClick={() => client.setQueryData(keys.reportTemplates, { value: [brief], hint: null, view_url: null })}>
+          Retire it
+        </button>
+      )
+    }
+    renderAt(
+      '/reports',
+      <>
+        <Screens />
+        <Retire />
+      </>,
+    )
+    const template = await screen.findByLabelText('Template')
+    fireEvent.change(template, { target: { value: 'tpl-firm' } })
+    expect(template).toHaveValue('tpl-firm')
+    fireEvent.click(screen.getByRole('button', { name: 'Retire it' }))
+    await waitFor(() => expect(screen.getByLabelText('Template')).toHaveValue(''))
+    expect(within(screen.getByLabelText('Template')).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'None',
+      'Brief report',
+    ])
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A second look' } })
+    fireEvent.click(screen.getByRole('button', { name: 'New report' }))
+    await waitFor(() =>
+      expect(api.createReport).toHaveBeenCalledWith({ actor: 'Carlos', title: 'A second look', description: '' }),
+    )
+  })
+
+  it('prints the templates listing error in the form and leaves the report without a template', async () => {
+    vi.mocked(api.reportTemplates).mockRejectedValue(
+      new ApiError(500, { error: 'server', message: 'the templates could not be read', details: {} }),
+    )
+    vi.mocked(api.createReport).mockResolvedValue({
+      value: { ...held.value.document, id: 'made-up-report', title: 'A second look', sources: [], groups: [] },
+      logged: held.value.log[0],
+      view_url: null,
+      hint: null,
+    })
+    renderAt('/reports', <Screens />)
+    const form = (await screen.findByRole('button', { name: 'New report' })).closest('form') as HTMLElement
+    expect(await within(form).findByText('the templates could not be read')).toBeInTheDocument()
+    expect(within(form).queryByLabelText('Template')).toBeNull()
+    fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'A second look' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'New report' }))
+    await waitFor(() =>
+      expect(api.createReport).toHaveBeenCalledWith({ actor: 'Carlos', title: 'A second look', description: '' }),
+    )
+  })
+
+  it('prints no templates listing error when the listing answers', async () => {
+    renderAt('/reports', <Screens />)
+    const form = (await screen.findByRole('button', { name: 'New report' })).closest('form') as HTMLElement
+    expect(await within(form).findByLabelText('Title')).toBeInTheDocument()
+    expect(within(form).queryByText('the templates could not be read')).toBeNull()
+  })
+
   it('says so while no report is held', async () => {
     vi.mocked(api.reports).mockResolvedValue({ ...listed, value: [] })
     renderAt('/reports', <Screens />)
@@ -110,7 +253,7 @@ describe('the reports the store holds', () => {
     renderAt('/reports', <Screens />)
     fireEvent.click(await screen.findByRole('button', { name: 'Remove the report' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    await waitFor(() => expect(api.deleteReport).toHaveBeenCalledWith(listed.value[0].id, { actor: 'Carlos', base: 1 }))
+    await waitFor(() => expect(api.deleteReport).toHaveBeenCalledWith(listed.value[0].id, { actor: 'Carlos', base: listed.value[0].seq }))
     expect(await screen.findByText('Removed the report Widget study')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(api.restoreReport).toHaveBeenCalledWith(listed.value[0].id, { actor: 'Carlos', base: 2 }))

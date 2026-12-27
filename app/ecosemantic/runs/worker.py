@@ -20,6 +20,7 @@ from ecosemantic.compute.parameters import materialize
 from ecosemantic.compute.totals import with_totals
 from ecosemantic.engine.solver import DEFAULT_SOLVER, SOLVERS, SolverName
 from ecosemantic.errors import EcoSemanticError, error_payload, failure_payload
+from ecosemantic.model.separate import counted_model
 from ecosemantic.package.resolver import InventoryResolver
 from ecosemantic.package.systems import StoredSystems
 from ecosemantic.ports.calculation import CalculationPort
@@ -78,7 +79,8 @@ async def carry_run(
     try:
         stored = await storage.get_version(run.product_system_id, run.at_hash)
         linked = await linked_documents(stored, storage.get_version)
-        system = System.of(materialize(stored), linked)
+        counted, counted_linked = counted_model(materialize(stored), linked, run.separate)
+        system = System.of(counted, counted_linked)
         result: MonteCarloResult = with_totals(
             await calculation.monte_carlo(
                 system,

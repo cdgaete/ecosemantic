@@ -117,7 +117,7 @@ function laidOut(label: string, rect: () => DOMRect): void {
 
 describe('window', () => {
   beforeEach(() => {
-    useUi.setState({ pinned: [], details: null, lastDetails: null, canvasSystemId: null, inspector: 'open', inspectorWidth: null, resultWidth: null, timelineOpen: true, toolsOffset: null, origins: { explorer: null, results: null }, sheetOpen: false, navOpen: false })
+    useUi.setState({ pinned: [], details: null, lastDetails: null, canvasSystemId: null, inspector: 'open', inspectorWidth: null, resultWidth: null, resultWidened: false, timelineOpen: true, toolsOffset: null, origins: { explorer: null, results: null }, sheetOpen: false, navOpen: false })
   })
 
   afterEach(() => {
@@ -373,6 +373,45 @@ describe('window', () => {
     expect(useUi.getState().resultWidth).toBeNull()
     expect(useUi.getState().inspectorWidth).toBe(600)
     expect(drawer.style.width).toBe('')
+  })
+
+  it('widens the result over the graph and returns it to the width dragged', async () => {
+    window.innerWidth = 1440
+    useUi.setState({ resultWidth: 700 })
+    renderAt(result, <App router={false} />)
+    const drawer = await screen.findByRole('region', { name: 'Result' })
+    expect(drawer.style.width).toBe('700px')
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Widen the result' }))
+    expect(useUi.getState().resultWidened).toBe(true)
+    expect(drawer.style.width).toBe('')
+    expect(drawer.className).toContain('col-start-2')
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Return to width' }))
+    expect(drawer.style.width).toBe('700px')
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Widen the result' }))
+    vi.spyOn(drawer, 'getBoundingClientRect').mockReturnValue({ left: 708, right: 1428, top: 0, bottom: 900, width: 720, height: 900, x: 708, y: 0, toJSON: () => ({}) })
+    const edge = within(drawer).getByRole('separator', { name: 'Resize the result drawer' })
+    fireEvent.pointerDown(edge, { clientX: 708 })
+    fireEvent.pointerMove(window, { clientX: 508 })
+    fireEvent.pointerUp(window)
+    expect(useUi.getState().resultWidened).toBe(false)
+  })
+
+  it('draws no widen button on the narrow sheet', async () => {
+    window.innerWidth = 1440
+    renderAt(result, <App router={false} />)
+    const drawer = await screen.findByRole('region', { name: 'Result' })
+    expect(within(drawer).getByRole('button', { name: 'Widen the result' })).toBeInTheDocument()
+    act(() => resizePage(700))
+    expect(within(drawer).queryByRole('button', { name: 'Widen the result' })).not.toBeInTheDocument()
+  })
+
+  it('leaves room for the widen button in the tab strip only', async () => {
+    window.innerWidth = 1440
+    renderAt(result, <App router={false} />)
+    const drawer = await screen.findByRole('region', { name: 'Result' })
+    const body = within(drawer).getByRole('navigation', { name: 'Pages' }).closest('[class~="@container"]')
+    expect(body?.className).toContain('[&_nav[aria-label=Pages]]:pr-9')
+    expect(body?.className.split(/\s+/)).not.toContain('pr-9')
   })
 
   it('says the width of the result drawer on its edge, at its own width', async () => {
@@ -1141,7 +1180,7 @@ describe('window', () => {
 
 describe('the narrow frame', () => {
   beforeEach(() => {
-    useUi.setState({ pinned: [], details: null, lastDetails: null, canvasSystemId: null, inspector: 'open', inspectorWidth: null, resultWidth: null, timelineOpen: true, toolsOffset: null, origins: { explorer: null, results: null }, sheetOpen: false, toolsOpen: false, navOpen: false, chosenEntry: null, since: {}, seen: {} })
+    useUi.setState({ pinned: [], details: null, lastDetails: null, canvasSystemId: null, inspector: 'open', inspectorWidth: null, resultWidth: null, resultWidened: false, timelineOpen: true, toolsOffset: null, origins: { explorer: null, results: null }, sheetOpen: false, toolsOpen: false, navOpen: false, chosenEntry: null, since: {}, seen: {} })
   })
 
   afterEach(() => {

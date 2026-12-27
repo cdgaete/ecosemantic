@@ -161,3 +161,35 @@ def test_a_named_build_enters_the_hash_and_the_base_pin(product_system: ProductS
     assert canonical(builds[0])[-1] == [{"reference_process": "tshirt", "fingerprint": "a" * 64}]
     assert len({content_hash(product_system), *(content_hash(b) for b in builds)}) == 3
     assert len({base_pin(product_system), *(base_pin(b) for b in builds)}) == 3
+
+
+def test_a_system_holding_no_word_keeps_its_hash(product_system: ProductSystem) -> None:
+    assert content_hash(product_system) == (
+        "2f178baeaa6f8d9a396361689a71bc0fbcfd88d88da41f5d6dc7bb6e95bc5c93"
+    )
+    assert base_pin(product_system) == (
+        "2d2be1ef9b3e7d0f2b12a6ce3fdebaba7f8008253ac9bf82fb85636875dcfd95"
+    )
+
+
+def test_each_word_moves_the_hash_and_the_base_pin(product_system: ProductSystem) -> None:
+    before = (content_hash(product_system), base_pin(product_system))
+    avoided = product_system.model_copy(deep=True)
+    avoided.process("yarn").exchanges[2].avoided = True
+    treating = product_system.model_copy(deep=True)
+    treating.process("fabric").treats_waste = True
+    moved = {(content_hash(s), base_pin(s)) for s in (avoided, treating)}
+    assert before not in moved
+    assert len(moved) == 2
+
+
+def test_a_word_is_projected_only_where_it_is_set(product_system: ProductSystem) -> None:
+    processes, exchanges, _, _, _ = canonical(product_system)
+    assert not any("avoided" in e for e in exchanges)
+    assert not any("treats_waste" in a for a in processes)
+    marked = product_system.model_copy(deep=True)
+    marked.process("yarn").exchanges[2].avoided = True
+    marked.process("fabric").treats_waste = True
+    processes, exchanges, _, _, _ = canonical(marked)
+    assert [e["name"] for e in exchanges if "avoided" in e] == ["polyester fibre"]
+    assert [a["code"] for a in processes if "treats_waste" in a] == ["fabric"]

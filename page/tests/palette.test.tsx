@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderAt } from './render'
 import { App, Screens } from '@/App'
 import { api } from '@/api/client'
-import type { Answer, ListedReport, SystemRead } from '@/api/types'
+import type { Answer, ListedReport, ServerInfo, SystemRead, TemplateSummary } from '@/api/types'
 import { paths } from '@/lib/paths'
 import { useUi } from '@/store/ui'
 import { shortHash } from '@/lib/format'
@@ -19,6 +19,8 @@ import requests from './fixtures/requests.json'
 import elementaryFlow from './fixtures/elementary_flow.json'
 import agents from './fixtures/agents.json'
 import reports from './fixtures/reports.json'
+import reportTemplates from './fixtures/report_templates.json'
+import server from './fixtures/server.json'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -36,6 +38,8 @@ vi.mock('@/api/client', async (importOriginal) => {
       agents: vi.fn(async () => agents),
       runs: vi.fn(async () => runs),
       reports: vi.fn(async () => reports),
+      reportTemplates: vi.fn(async () => reportTemplates),
+      server: vi.fn(async () => server),
     },
   }
 })
@@ -43,19 +47,23 @@ vi.mock('@/api/client', async (importOriginal) => {
 const base = `/systems/${system.value.id}`
 const nothing = (): void => undefined
 const listedReports = reports as unknown as Answer<ListedReport[]>
+const listedTemplates = reportTemplates as unknown as Answer<TemplateSummary[]>
+const SERVED = { ...server, person: { id: 'ana', name: 'Ana Torres' }, account: 'https://bridge.test' }
 
 describe('palette', () => {
   beforeEach(() => {
     useUi.setState({ pinned: [], details: null, lastDetails: null, canvasSystemId: null, inspector: 'open', sheetOpen: false, navOpen: false, paletteOpen: false })
+    vi.mocked(api.reportTemplates).mockImplementation(async () => reportTemplates as Answer<TemplateSummary[]>)
   })
 
   afterEach(() => {
     vi.mocked(api.systems).mockImplementation(async () => systems)
     vi.mocked(api.system).mockImplementation(async () => system as unknown as SystemRead)
+    vi.mocked(api.server).mockImplementation(async () => server as unknown as ServerInfo)
   })
 
   it('lists every menu item that can run by the path to it, and none that is disabled', () => {
-    const all = menus({ systemId: null, resultOpen: false, openRequests: 0, theme: 'dark', inspector: 'open', inspectorShown: true, openInspector: nothing, closeInspector: nothing, toggleWidened: nothing, openNavigation: nothing, importFile: nothing, downloadResult: nothing, pinResult: nothing, setTheme: nothing, newRequest: nothing, reorganise: nothing, resetLayout: nothing })
+    const all = menus({ systemId: null, resultOpen: false, resultWidened: false, toggleResultWidened: nothing, openRequests: 0, theme: 'dark', inspector: 'open', inspectorShown: true, openInspector: nothing, closeInspector: nothing, toggleWidened: nothing, openNavigation: nothing, importFile: nothing, downloadResult: nothing, pinResult: nothing, setTheme: nothing, newRequest: nothing, reorganise: nothing, resetLayout: nothing, openAccount: null })
     const labels = leaves(all).map((item) => item.label)
     expect(labels).toContain('View › Theme › Light')
     expect(labels).toContain('View › Theme › ✓ Dark')
@@ -159,5 +167,38 @@ describe('palette', () => {
     const group = await screen.findByRole('group', { name: 'Reports' })
     fireEvent.click(within(group).getByRole('option', { name: held.title }))
     expect(go).toHaveBeenCalledWith(paths.report(held.id))
+  })
+
+  it('finds a report template by a word of its name and goes to it', async () => {
+    const go = vi.fn()
+    const held = listedTemplates.value[0]
+    useUi.setState({ paletteOpen: true })
+    renderAt(base, <Palette menus={[]} go={go} />)
+    fireEvent.change(screen.getByPlaceholderText('Go to a process, a database, a page or a command…'), { target: { value: 'brief' } })
+    const group = await screen.findByRole('group', { name: 'Report templates' })
+    fireEvent.click(within(group).getByRole('option', { name: held.name }))
+    expect(go).toHaveBeenCalledWith(paths.template(held.id))
+  })
+
+  it('lists the six account destinations from File while the server names an account and a signed-in person', async () => {
+    vi.mocked(api.server).mockResolvedValue(SERVED as unknown as ServerInfo)
+    renderAt(base, <Screens />)
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Activity' })).toBeInTheDocument())
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const box = await screen.findByPlaceholderText('Go to a process, a database, a page or a command…')
+    fireEvent.change(box, { target: { value: 'account' } })
+    for (const label of ['Profile', 'Organisations', 'Engines', 'Connected apps', 'Security', 'Setup guide']) {
+      expect(await screen.findByRole('option', { name: `File › Account › ${label}` })).toBeInTheDocument()
+    }
+  })
+
+  it('lists no account destination from File while the server names an account but no person is signed in', async () => {
+    vi.mocked(api.server).mockResolvedValue({ ...server, person: null, account: 'https://bridge.test' } as unknown as ServerInfo)
+    renderAt(base, <Screens />)
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Activity' })).toBeInTheDocument())
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const box = await screen.findByPlaceholderText('Go to a process, a database, a page or a command…')
+    fireEvent.change(box, { target: { value: 'account' } })
+    await waitFor(() => expect(screen.queryByRole('option', { name: /^File › Account/ })).toBeNull())
   })
 })

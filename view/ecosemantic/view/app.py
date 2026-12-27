@@ -35,6 +35,7 @@ from ecosemantic.view.olca import routes as olca_routes
 from ecosemantic.view.reports import routes as report_routes
 from ecosemantic.view.stream import routes as stream_routes
 from ecosemantic.view.tables import routes as tables_routes
+from ecosemantic.view.templates import routes as template_routes
 
 UNBUILT = (
     "<!doctype html><title>EcoSemantic</title>"
@@ -169,6 +170,7 @@ def build_view(
         *home_routes(context),
         *tables_routes(server, context),
         *report_routes(server, context),
+        *template_routes(server, context),
         *brand_routes(context),
         *routes,
         Route(

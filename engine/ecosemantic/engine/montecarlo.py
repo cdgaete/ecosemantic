@@ -171,35 +171,38 @@ def _range(rows: Exchanges) -> tuple[np.ndarray, np.ndarray]:
 def _check_ranges(foreground: Foreground, own: Exchanges) -> None:
     """Invalid when a loop can use as much of its products as it makes within the ranges stated on
     its amounts: each input taken at the end of its range that uses most, each production at the
-    end that makes least. A loop without a credit that delivers at that corner delivers
-    everywhere in the ranges; a loop holding a credit is not decided."""
+    end that makes least, both in the sign the matrix holds them at. A loop without a credit that
+    delivers at that corner delivers everywhere in the ranges; a loop holding a credit is not
+    decided."""
     k = len(foreground.columns)
+    entries = foreground.entries["own"]
     low, high = _range(own)
-    production_span = np.zeros((k, 2))
-    use_span = np.zeros((k, k, 2))
+    signs = np.sign(foreground.production)
+    block = np.zeros((k, k))
+    made = np.zeros(k)
+    used = np.zeros((k, k))
     for at in range(own.amount.size):
         i, j = int(own.row[at]), int(own.column[at])
-        if own.flip[at]:
-            use_span[i, j] += (low[at], high[at])
+        first, second = (-high[at], -low[at]) if own.flip[at] else (low[at], high[at])
+        corner = min(signs[i] * first, signs[i] * second)
+        block[i, j] += corner
+        if entries.production[at]:
+            made[j] += corner
         else:
-            production_span[j] += (low[at], high[at])
-    signs = np.sign(foreground.production)
+            used[i, j] += corner
     for owned in foreground.owned_loops:
         if owned.loop.credit:
             continue
         members = [foreground.index_of[(owned.system, code)] for code in owned.loop.codes]
-        used = np.max(signs[members][:, None, None] * use_span[np.ix_(members, members)], axis=2)
-        made = np.min(signs[members][:, None] * production_span[members], axis=1)
-        block = -used
-        block[np.diag_indices(len(members))] = made - np.diag(used)
-        if verdict(block) == "delivers":
+        looped = block[np.ix_(members, members)]
+        if verdict(looped) == "delivers":
             continue
         if len(members) == 1:
-            sign = signs[members[0]]
+            j = members[0]
             raise Invalid(
-                f"{foreground.label(members[0])} can use as much of its own product as it makes "
-                f"within the stated ranges: {sign * used[0, 0]:g} used against "
-                f"{sign * made[0]:g} made; narrow the ranges so it always makes more than it uses"
+                f"{foreground.label(j)} can use as much of its own product as it makes "
+                f"within the stated ranges: {-used[j, j]:g} used against {made[j]:g} made; "
+                "narrow the ranges so it always makes more than it uses"
             )
         raise Invalid(
             f"{', '.join(foreground.label(m) for m in members)} feed each other, and within the "

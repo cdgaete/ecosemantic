@@ -2,6 +2,7 @@ import type {
   Actor,
   Answer,
   Arrangement,
+  AvoidedPart,
   BackgroundExchange,
   BackgroundProcess,
   BackgroundRef,
@@ -19,6 +20,10 @@ import type {
   Database,
   DatabaseSummary,
   DemandItem,
+  Draft,
+  DraftGroup,
+  DraftLine,
+  DraftPart,
   Drawn,
   DrawnCount,
   ElementaryFlow,
@@ -35,12 +40,16 @@ import type {
   GroupHeading,
   Hotspot,
   HydratedGate,
+  HydratedGraph,
+  HydratedHeadline,
+  HydratedImage,
   HydratedNarrative,
   HydratedReport,
   HydratedSection,
   HydratedSource,
   HydratedTable,
   ImpactResult,
+  IncompleteBlock,
   InventoryListing,
   InventoryRow,
   LabelledMethod,
@@ -73,6 +82,9 @@ import type {
   ParameterOverride,
   PlaceholderPart,
   Placement,
+  PlacedArrow,
+  PlacedStage,
+  PrintedFact,
   Process,
   ProcessHit,
   ProductSystem,
@@ -84,6 +96,7 @@ import type {
   ReportLogEntry,
   ReportMethod,
   ReportSummary,
+  ReportWords,
   Request,
   Region,
   Run,
@@ -93,8 +106,14 @@ import type {
   Score,
   SectionItem,
   SharedSupplier,
+  SourceBoundary,
   SourceRef,
   StageInput,
+  StageArrow,
+  StageDrawing,
+  StageGraph,
+  StageLayout,
+  StageNode,
   StagePart,
   StageProcess,
   StageRegions,
@@ -102,6 +121,7 @@ import type {
   SystemCard,
   SystemRead,
   SystemRef,
+  TakenAway,
   TableColumn,
   TableRow,
   Term,
@@ -137,6 +157,7 @@ import byProcess from './fixtures/contributions_process.json'
 import byFlow from './fixtures/contributions_flow.json'
 import byPath from './fixtures/contributions_path.json'
 import byStage from './fixtures/contributions_stage.json'
+import byWords from './fixtures/contributions_words.json'
 import inventory from './fixtures/inventory.json'
 import backgroundProcess from './fixtures/background_process.json'
 import notFound from './fixtures/error_not_found.json'
@@ -190,6 +211,7 @@ const EXCHANGE_KEYS = {
   formula: true,
   comment: true,
   uncertainty: true,
+  avoided: true,
 } satisfies Record<keyof Exchange, true>
 
 const PROCESS_KEYS = {
@@ -199,6 +221,7 @@ const PROCESS_KEYS = {
   unit: true,
   location: true,
   reference_product: true,
+  treats_waste: true,
   comment: true,
   metadata: true,
   exchanges: true,
@@ -268,6 +291,7 @@ const SYSTEM_CARD_KEYS = {
   description: true,
   database: true,
   hash: true,
+  treats_waste: true,
   protected: true,
   copied_from: true,
   view_url: true,
@@ -279,7 +303,7 @@ const ANSWER_KEYS = { value: true, hint: true, view_url: true } satisfies Record
 const REPORT_ANSWER_KEYS = { value: true, hint: true, view_url: true, history_url: true, pdf_url: true } satisfies Record<keyof ReportAnswer, true>
 const LISTING_KEYS = { items: true, has_more: true, next_cursor: true, hint: true, view_url: true } satisfies Record<keyof Listing<unknown>, true>
 const METHOD_LISTING_KEYS = { ...LISTING_KEYS, weighting_sets: true } satisfies Record<keyof MethodListing, true>
-const INVENTORY_LISTING_KEYS = { ...LISTING_KEYS, database: true, credit_loops: true, linked_credit_loops: true, treatments_run_backwards: true, floor: true, dropped: true, variant: true } satisfies Record<keyof InventoryListing, true>
+const INVENTORY_LISTING_KEYS = { ...LISTING_KEYS, database: true, credit_loops: true, linked_credit_loops: true, floor: true, dropped: true, variant: true } satisfies Record<keyof InventoryListing, true>
 const SYSTEM_READ_KEYS = { kind: true, value: true, hint: true, view_url: true, open_requests: true, uncertain_reads: true } satisfies Record<keyof SystemRead, true>
 
 const METHOD_KEYS = {
@@ -298,7 +322,7 @@ const LABELLED_METHOD_KEYS = { ...METHOD_KEYS, short_label: true } satisfies Rec
 
 const SCORE_KEYS = { value: true, unit: true, method_id: true } satisfies Record<keyof Score, true>
 
-const VARIANT_SCORES_KEYS = { name: true, scores: true, deltas: true, totals: true, total_deltas: true, credit_loops: true, linked_credit_loops: true, treatments_run_backwards: true, uncertainty: true, paired_deltas: true } satisfies Record<keyof VariantScores, true>
+const VARIANT_SCORES_KEYS = { name: true, scores: true, deltas: true, totals: true, total_deltas: true, credit_loops: true, linked_credit_loops: true, uncertainty: true, paired_deltas: true } satisfies Record<keyof VariantScores, true>
 const PAIRED_DELTA_KEYS = { delta_abs: true, delta_pct: true, delta_ci95: true } satisfies Record<keyof PairedDelta, true>
 const DRAWN_COUNT_KEYS = { there: true, carried: true, drawn: true, held: true } satisfies Record<keyof DrawnCount, true>
 const DRAWN_KEYS = { parameters: true, foreground: true, background: true } satisfies Record<keyof Drawn, true>
@@ -310,7 +334,7 @@ const WEIGHTING_FACTOR_KEYS = { method_id: true, normalisation: true, weighting:
 const WEIGHTING_SET_KEYS = { impact_method: true, name: true, unit: true, factors: true } satisfies Record<keyof WeightingSet, true>
 const MONTE_CARLO_RESULT_KEYS = { database: true, n: true, stopped: true, gating_method: true, constant: true, indistinguishable_from_zero: true, scope: true, drawn: true, credit_loops: true, dropped_draws: true, dropped_loops: true, dropped_background: true, linked_credit_loops: true, dropped_linked_loops: true, categories: true, totals: true } satisfies Record<keyof MonteCarloResult, true>
 
-const IMPACT_RESULT_KEYS = { product_system: true, database: true, methods: true, scores: true, demand: true, totals: true, credit_loops: true, linked_credit_loops: true, links_behind: true, treatments_run_backwards: true, variants: true, uncertainty: true, product_system_id: true, at_hash: true } satisfies Record<keyof ImpactResult, true>
+const IMPACT_RESULT_KEYS = { product_system: true, database: true, methods: true, scores: true, demand: true, totals: true, credit_loops: true, linked_credit_loops: true, links_behind: true, credit_inside: true, variants: true, uncertainty: true, product_system_id: true, at_hash: true } satisfies Record<keyof ImpactResult, true>
 
 const MONTE_CARLO_CONFIG_KEYS = { n_min: true, n_max: true, rel_se_target: true, seed: true, scope: true, n: true } satisfies Record<keyof MonteCarloConfig, true>
 const DEMAND_ITEM_KEYS = { ref: true, amount: true } satisfies Record<keyof DemandItem, true>
@@ -323,7 +347,8 @@ const RUN_STATE_KEYS = {
   methods: true,
   weighting_sets: true,
   config: true,
-  treatments_run_backwards: true,
+ 
+  separate: true,
   status: true,
   progress: true,
   error: true,
@@ -383,6 +408,19 @@ const STAGE_PROCESS_KEYS = {
 
 const STAGE_PART_KEYS = { stage: true, score: true, fraction: true, processes: true } satisfies Record<keyof StagePart, true>
 
+const AVOIDED_PART_KEYS = {
+  taken_by: true,
+  taken_by_name: true,
+  stage: true,
+  exchange_id: true,
+  type: true,
+  ref: true,
+  name: true,
+  location: true,
+  score: true,
+  counted: true,
+} satisfies Record<keyof AvoidedPart, true>
+
 const CONTRIBUTION_RESULT_KEYS = {
   database: true,
   by: true,
@@ -390,17 +428,26 @@ const CONTRIBUTION_RESULT_KEYS = {
   total: true,
   credit_loops: true,
   linked_credit_loops: true,
-  treatments_run_backwards: true,
+  credit_inside: true,
   variant: true,
   product_system_id: true,
   at_hash: true,
 } satisfies Record<Exclude<keyof ContributionResult, ContributionRow>, true>
 
-type ContributionRow = 'processes' | 'root' | 'truncated' | 'flows' | 'stages' | 'cut'
+type ContributionRow =
+  | 'processes'
+  | 'root'
+  | 'truncated'
+  | 'flows'
+  | 'stages'
+  | 'cut'
+  | 'avoided_products'
+  | 'without_avoided'
+  | 'avoided_total'
 
 const CONTRIBUTION_ROW_OF = { process: 'processes', path: 'root', flow: 'flows', stage: 'stages' } as const satisfies Record<ContributionResult['by'], ContributionRow>
 
-const CUT_KEYS = { cutoff: true, below: true, share: true, below_score: true, unlisted: true, unlisted_share: true, unlisted_score: true } satisfies Record<keyof Cut, true>
+const CUT_KEYS = { cutoff: true, below: true, below_burdens: true, below_credits: true, unlisted: true, unlisted_burdens: true, unlisted_credits: true } satisfies Record<keyof Cut, true>
 
 const INVENTORY_ROW_KEYS = {
   flow: true,
@@ -471,8 +518,10 @@ const PROCESS_HIT_KEYS = {
   ref: true,
   name: true,
   reference_product: true,
+  treats_waste: true,
   location: true,
   unit: true,
+  category: true,
   relevance: true,
 } satisfies Record<keyof ProcessHit, true>
 
@@ -504,6 +553,7 @@ const BACKGROUND_PROCESS_KEYS = {
   ref: true,
   name: true,
   reference_product: true,
+  treats_waste: true,
   location: true,
   unit: true,
   classifications: true,
@@ -562,12 +612,14 @@ const ERROR_ENVELOPE_KEYS = { error: true, message: true, details: true } satisf
 
 const SOURCE_REF_KEYS = {
   alias: true,
+  label: true,
   product_system_id: true,
   content_hash: true,
   variant: true,
   quantity: true,
   role: true,
   metadata: true,
+  reported_separately: true,
 } satisfies Record<keyof SourceRef, true>
 
 const GROUP_HEADING_KEYS = { id: true, title: true, number: true } satisfies Record<keyof GroupHeading, true>
@@ -589,6 +641,7 @@ const NAMED_GROUP_KEYS = {
   id: true,
   title: true,
   description: true,
+  place: true,
   blocks: true,
 } satisfies Record<keyof NamedGroup, true>
 
@@ -596,10 +649,15 @@ const REPORT_DOCUMENT_KEYS = {
   id: true,
   title: true,
   description: true,
+  language: true,
   look: true,
+  settings: true,
+  template: true,
   cover: true,
   sources: true,
   groups: true,
+  images: true,
+  title_pins: true,
 } satisfies Record<keyof ReportDocument, true>
 
 const REPORT_COVER_KEYS = {
@@ -627,10 +685,18 @@ const HYDRATED_SOURCE_KEYS = {
   database: true,
   state: true,
   reason: true,
+  reported_separately: true,
+  avoided: true,
+  avoided_label: true,
+  stages_out: true,
+  counted: true,
+  counts_avoided: true,
+  separates_avoided: true,
+  decided: true,
 } satisfies Record<keyof HydratedSource, true>
 
-const TABLE_COLUMN_KEYS = { key: true, label: true, short_label: true, unit: true } satisfies Record<keyof TableColumn, true>
-const TABLE_ROW_KEYS = { key: true, label: true, cells: true, printed: true, terms: true } satisfies Record<keyof TableRow, true>
+const TABLE_COLUMN_KEYS = { key: true, label: true, short_label: true, unit: true, separate: true } satisfies Record<keyof TableColumn, true>
+const TABLE_ROW_KEYS = { key: true, label: true, cells: true, printed: true, terms: true, unit: true, method_id: true, family: true, separate: true } satisfies Record<keyof TableRow, true>
 
 const HYDRATED_TABLE_KEYS = {
   form: true,
@@ -638,15 +704,28 @@ const HYDRATED_TABLE_KEYS = {
   id: true,
   title: true,
   state: true,
+  causes: true,
   reason: true,
   method_id: true,
   total: true,
   columns: true,
   rows: true,
   missing: true,
+  notes: true,
+  lead: true,
+  listed: true,
+  drawn: true,
+  unprinted: true,
+  separate: true,
 } satisfies Record<keyof HydratedTable, true>
 
-const GATE_FINDING_KEYS = { check: true, outcome: true, detail: true } satisfies Record<keyof GateFinding, true>
+const GATE_FINDING_KEYS = {
+  check: true,
+  check_label: true,
+  outcome: true,
+  outcome_label: true,
+  detail: true,
+} satisfies Record<keyof GateFinding, true>
 
 const HYDRATED_GATE_KEYS = {
   form: true,
@@ -659,7 +738,7 @@ const HYDRATED_GATE_KEYS = {
 } satisfies Record<keyof HydratedGate, true>
 
 const MOVED_FIGURE_KEYS = { key: true, pinned: true, current: true, unit: true, grade: true } satisfies Record<keyof MovedFigure, true>
-const MOVED_SOURCE_KEYS = { alias: true, pinned_hash: true, current_hash: true } satisfies Record<keyof MovedSource, true>
+const MOVED_SOURCE_KEYS = { alias: true, pinned_hash: true, current_hash: true, counts_other_stages: true } satisfies Record<keyof MovedSource, true>
 
 const NARRATIVE_BLOCK_KEYS = {
   kind: true,
@@ -667,16 +746,19 @@ const NARRATIVE_BLOCK_KEYS = {
   title: true,
   width: true,
   body: true,
+  prompt: true,
   declared_ranks: true,
   declared_signs: true,
   pinned: true,
   pinned_hashes: true,
+  pinned_sources: true,
 } satisfies Record<keyof NarrativeBlock, true>
 
 const NARRATIVE_CHECK_KEYS = {
   rendered: true,
   terms: true,
   missing: true,
+  causes: true,
   bare_numbers: true,
   claim_errors: true,
   staleness: true,
@@ -690,11 +772,90 @@ const HYDRATED_NARRATIVE_KEYS = {
   kind: true,
   id: true,
   title: true,
+  prompt: true,
   check: true,
   runs: true,
   parts: true,
   moved: true,
 } satisfies Record<keyof HydratedNarrative, true>
+
+const PRINTED_FACT_KEYS = { label: true, value: true } satisfies Record<keyof PrintedFact, true>
+
+const HYDRATED_HEADLINE_KEYS = {
+  form: true,
+  kind: true,
+  id: true,
+  title: true,
+  state: true,
+  causes: true,
+  reason: true,
+  method_id: true,
+  value: true,
+  unit: true,
+  printed: true,
+  per: true,
+  separate: true,
+  taken: true,
+  case: true,
+  method: true,
+  facts: true,
+} satisfies Record<keyof HydratedHeadline, true>
+
+const STAGE_NODE_KEYS = { key: true, label: true, named: true, score: true, share: true, printed: true, listed: true, separate: true } satisfies Record<keyof StageNode, true>
+const STAGE_ARROW_KEYS = { provider: true, consumer: true } satisfies Record<keyof StageArrow, true>
+
+const STAGE_GRAPH_KEYS = {
+  nodes: true,
+  arrows: true,
+  product: true,
+  avoided: true,
+  processes: true,
+  linked: true,
+  shares: true,
+  total: true,
+  unit: true,
+} satisfies Record<keyof StageGraph, true>
+
+const PLACED_STAGE_KEYS = {
+  key: true,
+  x: true,
+  y: true,
+  width: true,
+  height: true,
+  band: true,
+  lines: true,
+} satisfies Record<keyof PlacedStage, true>
+
+const PLACED_ARROW_KEYS = { provider: true, consumer: true, points: true } satisfies Record<keyof PlacedArrow, true>
+const STAGE_DRAWING_KEYS = { height: true, stages: true, arrows: true } satisfies Record<keyof StageDrawing, true>
+const STAGE_LAYOUT_KEYS = { form: true, why: true, roomy: true, close: true } satisfies Record<keyof StageLayout, true>
+
+const HYDRATED_GRAPH_KEYS = {
+  form: true,
+  kind: true,
+  id: true,
+  title: true,
+  state: true,
+  causes: true,
+  reason: true,
+  method_id: true,
+  graph: true,
+  layout: true,
+  counts: true,
+  note: true,
+  supplies: true,
+} satisfies Record<keyof HydratedGraph, true>
+
+const HYDRATED_IMAGE_KEYS = {
+  form: true,
+  kind: true,
+  id: true,
+  title: true,
+  alt: true,
+  credit: true,
+  image: true,
+  awaiting: true,
+} satisfies Record<keyof HydratedImage, true>
 
 const CITED_FIGURE_KEYS = {
   key: true,
@@ -736,6 +897,7 @@ const FIGURE_RUN_KEYS = {
 
 const HYDRATED_REPORT_KEYS = {
   document: true,
+  words: true,
   look: true,
   seq: true,
   log: true,
@@ -744,12 +906,38 @@ const HYDRATED_REPORT_KEYS = {
   values: true,
   figures: true,
   methods: true,
+  opening: true,
   sections: true,
   about: true,
   check: true,
+  draft: true,
 } satisfies Record<keyof HydratedReport, true>
 
-const LOOK_STATE_KEYS = { name: true, held: true, looks: true } satisfies Record<keyof LookState, true>
+const REPORT_WORDS_KEYS = {
+  table: true,
+  figure: true,
+  contents: true,
+  sources: true,
+  version: true,
+  draft_version: true,
+  continued: true,
+  appendix: true,
+  total: true,
+  stage: true,
+  amount: true,
+  share: true,
+  supplies: true,
+  base: true,
+  case: true,
+  change: true,
+  central: true,
+  median: true,
+  reported: true,
+  variation: true,
+  running: true,
+} satisfies Record<keyof ReportWords, true>
+
+const LOOK_STATE_KEYS = { name: true, held: true, looks: true, under: true, settings: true } satisfies Record<keyof LookState, true>
 
 const SECTION_ITEM_KEYS = {
   id: true,
@@ -760,15 +948,39 @@ const SECTION_ITEM_KEYS = {
   chart: true,
   table: true,
   width: true,
+  gap: true,
+  layout: true,
 } satisfies Record<keyof SectionItem, true>
 
 const HYDRATED_SECTION_KEYS = {
   id: true,
   number: true,
+  appendix: true,
   title: true,
   description: true,
   items: true,
 } satisfies Record<keyof HydratedSection, true>
+
+const DRAFT_LINE_KEYS = {
+  section_id: true,
+  block_id: true,
+  text: true,
+} satisfies Record<keyof DraftLine, true>
+
+const DRAFT_PART_KEYS = {
+  section_id: true,
+  block_id: true,
+  name: true,
+  reason: true,
+} satisfies Record<keyof DraftPart, true>
+
+const DRAFT_GROUP_KEYS = {
+  text: true,
+  count: true,
+  parts: true,
+} satisfies Record<keyof DraftGroup, true>
+
+const DRAFT_KEYS = { heading: true, lines: true, groups: true, next: true } satisfies Record<keyof Draft, true>
 
 const REPORT_LOG_ENTRY_KEYS = {
   seq: true,
@@ -785,13 +997,38 @@ const NARRATIVE_STATUS_KEYS = {
   open_points: true,
 } satisfies Record<keyof NarrativeStatus, true>
 
+const INCOMPLETE_BLOCK_KEYS = {
+  block_id: true,
+  kind: true,
+  state: true,
+  causes: true,
+  reason: true,
+} satisfies Record<keyof IncompleteBlock, true>
+
+const TAKEN_AWAY_KEYS = { label: true, score: true, credit: true } satisfies Record<keyof TakenAway, true>
+
+const SOURCE_BOUNDARY_KEYS = {
+  alias: true,
+  stages_out: true,
+  counted: true,
+  counts_avoided: true,
+  separates_avoided: true,
+  decided: true,
+  taken: true,
+  counted_avoided: true,
+  unmarked: true,
+} satisfies Record<keyof SourceBoundary, true>
+
 const REPORT_CHECK_KEYS = {
   id: true,
   seq: true,
   sources: true,
   sources_current: true,
+  boundaries: true,
   narratives: true,
   gates: true,
+  incomplete: true,
+  open: true,
   passed: true,
 } satisfies Record<keyof ReportCheck, true>
 
@@ -833,12 +1070,42 @@ function expectScoreKeys(score: Score, methods: Method[]): void {
 }
 
 function expectContributionKeys(result: ContributionResult): void {
-  const { processes, root, truncated, flows, stages, cut, ...always } = result
+  const {
+    processes,
+    root,
+    truncated,
+    flows,
+    stages,
+    cut,
+    avoided_products,
+    without_avoided,
+    avoided_total,
+    ...always
+  } = result
   expectKeys(always, CONTRIBUTION_RESULT_KEYS)
   const carried = { processes, root, flows, stages }
   expect(Object.entries(carried).filter(([, rows]) => rows !== undefined).map(([name]) => name)).toEqual([CONTRIBUTION_ROW_OF[result.by]])
   expect(truncated !== undefined).toBe(result.by === 'path')
   expect(cut !== undefined).toBe(result.by === 'process' || result.by === 'flow')
+  if (result.by === 'stage') {
+    expect(avoided_products).toBeDefined()
+    if (avoided_products && avoided_products.length > 0) {
+      expect(without_avoided).toBeDefined()
+      expect(avoided_total).toBeDefined()
+      avoided_products.forEach((one) => {
+        expectKeys(one, AVOIDED_PART_KEYS)
+        expectRefKeys(one.taken_by)
+        expectRefKeys(one.ref)
+      })
+    } else {
+      expect(without_avoided).toBeUndefined()
+      expect(avoided_total).toBeUndefined()
+    }
+  } else {
+    expect(avoided_products).toBeUndefined()
+    expect(without_avoided).toBeUndefined()
+    expect(avoided_total).toBeUndefined()
+  }
   expectKeys(result.method, METHOD_KEYS)
   expectKeys(result.total, SCORE_KEYS)
   expect(result.total.method_id).toBe(result.method.id)
@@ -922,6 +1189,7 @@ const typedByProcess = byProcess as Answer<ContributionResult>
 const typedByFlow = byFlow as Answer<ContributionResult>
 const typedByPath = byPath as Answer<ContributionResult>
 const typedByStage = byStage as Answer<ContributionResult>
+const typedByWords = byWords as Answer<ContributionResult>
 const typedInventory = inventory as InventoryListing
 const typedBackgroundProcess = backgroundProcess as Answer<BackgroundProcess>
 const typedNotFound = notFound as ErrorEnvelope
@@ -1166,7 +1434,7 @@ describe('recorded response keys match the types field for field', () => {
       expectKeys(part, STAGE_PART_KEYS)
       part.processes.forEach((process) => {
         expectKeys(process, STAGE_PROCESS_KEYS)
-        expectKeys(process.ref, FOREGROUND_REF_KEYS)
+        expectRefKeys(process.ref)
         process.inputs.forEach((input) => {
           expectKeys(input, STAGE_INPUT_KEYS)
           if (input.kind === 'remainder') expect(input.ref).toBeNull()
@@ -1178,6 +1446,22 @@ describe('recorded response keys match the types field for field', () => {
     expect(typedByStage.value.processes).toBeUndefined()
     expect(typedByStage.value.root).toBeUndefined()
     expect(typedByStage.value.flows).toBeUndefined()
+  })
+
+  it('contributions with avoided products', () => {
+    expectKeys(typedByWords, ANSWER_KEYS)
+    expectContributionKeys(typedByWords.value)
+    const avoided = typedByWords.value.avoided_products
+    expect(avoided).toBeDefined()
+    expect(avoided!.length).toBeGreaterThan(0)
+    for (const one of avoided!) {
+      expectKeys(one, AVOIDED_PART_KEYS)
+      expectRefKeys(one.taken_by)
+      expectRefKeys(one.ref)
+    }
+    expect(typedByWords.value.without_avoided).not.toBeNull()
+    expect(typedByWords.value.avoided_total).toBeDefined()
+    expect(avoided!.every((one) => one.taken_by_name.length > 0)).toBe(true)
   })
 
   it('inventory', () => {
@@ -1288,7 +1572,7 @@ describe('recorded response keys match the types field for field', () => {
       summary.groups.forEach((group) => expectKeys(group, GROUP_HEADING_KEYS))
     })
     expect(typedReports.value[0].moved).toEqual([])
-    expect(typedReports.value[0].groups.map((group) => group.number)).toEqual(['1'])
+    expect(typedReports.value[0].groups.map((group) => group.number)).toEqual([null, '1'])
   })
 
   it('the reports the store holds as deleted', () => {
@@ -1305,6 +1589,7 @@ describe('recorded response keys match the types field for field', () => {
   it('one report, its document and every block it answered', () => {
     expectKeys(typedReport, REPORT_ANSWER_KEYS)
     expectKeys(typedReport.value, HYDRATED_REPORT_KEYS)
+    expectKeys(typedReport.value.words, REPORT_WORDS_KEYS)
     expectKeys(typedReport.value.look, LOOK_STATE_KEYS)
     expect(typedReport.value.figures.length).toBeGreaterThan(0)
     typedReport.value.figures.forEach((figure) => {
@@ -1345,6 +1630,25 @@ describe('recorded response keys match the types field for field', () => {
       } else if (block.form === 'gate') {
         expectKeys(block, HYDRATED_GATE_KEYS)
         block.findings.forEach((finding) => expectKeys(finding, GATE_FINDING_KEYS))
+      } else if (block.form === 'headline') {
+        expectKeys(block, HYDRATED_HEADLINE_KEYS)
+        block.facts.forEach((fact) => expectKeys(fact, PRINTED_FACT_KEYS))
+      } else if (block.form === 'graph') {
+        expectKeys(block, HYDRATED_GRAPH_KEYS)
+        expect(block.graph).not.toBeNull()
+        expect(block.layout).not.toBeNull()
+        expectKeys(block.graph!, STAGE_GRAPH_KEYS)
+        block.graph!.nodes.forEach((node) => expectKeys(node, STAGE_NODE_KEYS))
+        block.graph!.arrows.forEach((arrow) => expectKeys(arrow, STAGE_ARROW_KEYS))
+        expectKeys(block.layout!, STAGE_LAYOUT_KEYS)
+        for (const drawing of [block.layout!.roomy, block.layout!.close]) {
+          if (drawing === null) continue
+          expectKeys(drawing, STAGE_DRAWING_KEYS)
+          drawing.stages.forEach((stage) => expectKeys(stage, PLACED_STAGE_KEYS))
+          drawing.arrows.forEach((arrow) => expectKeys(arrow, PLACED_ARROW_KEYS))
+        }
+      } else if (block.form === 'image') {
+        expectKeys(block, HYDRATED_IMAGE_KEYS)
       } else {
         expectKeys(block, HYDRATED_NARRATIVE_KEYS)
         expectKeys(block.check, NARRATIVE_CHECK_KEYS)
@@ -1374,15 +1678,57 @@ describe('recorded response keys match the types field for field', () => {
     })
   })
 
+  it('the draft a report that does not pass opens with', () => {
+    const draft: Draft = {
+      heading: 'Draft · incomplete',
+      lines: [
+        {
+          section_id: 'findings',
+          block_id: 'scores',
+          text: '1 Findings — Scores of each source: This figure has nothing to show.',
+        },
+      ],
+      groups: [
+        {
+          text: 'This figure has nothing to show.',
+          count: '1 part',
+          parts: [
+            {
+              section_id: 'findings',
+              block_id: 'scores',
+              name: '1 Findings — Scores of each source',
+              reason: 'the table holds no rows',
+            },
+          ],
+        },
+      ],
+      next: 'review',
+    }
+    expectKeys(draft, DRAFT_KEYS)
+    draft.lines.forEach((line) => expectKeys(line, DRAFT_LINE_KEYS))
+    draft.groups.forEach((group) => {
+      expectKeys(group, DRAFT_GROUP_KEYS)
+      group.parts.forEach((part) => expectKeys(part, DRAFT_PART_KEYS))
+    })
+    expect(typedReport.value.draft).toBeNull()
+  })
+
   it('the check of a report', () => {
     expectKeys(typedReportCheck, ANSWER_KEYS)
     expectKeys(typedReportCheck.value, REPORT_CHECK_KEYS)
-    typedReportCheck.value.sources.forEach((source) => expectKeys(source, HYDRATED_SOURCE_KEYS))
+    typedReportCheck.value.sources.forEach((source) => {
+      expectKeys(source, HYDRATED_SOURCE_KEYS)
+    })
+    typedReportCheck.value.boundaries.forEach((boundary) => {
+      expectKeys(boundary, SOURCE_BOUNDARY_KEYS)
+      Object.values(boundary.taken).forEach((amounts) => amounts.forEach((amount) => expectKeys(amount, TAKEN_AWAY_KEYS)))
+    })
     typedReportCheck.value.narratives.forEach((narrative) => {
       expectKeys(narrative, NARRATIVE_STATUS_KEYS)
       narrative.moved.forEach((figure) => expectKeys(figure, MOVED_FIGURE_KEYS))
       narrative.moved_sources.forEach((source) => expectKeys(source, MOVED_SOURCE_KEYS))
     })
+    typedReportCheck.value.incomplete.forEach((entry) => expectKeys(entry, INCOMPLETE_BLOCK_KEYS))
     typedReportCheck.value.gates.forEach((gate) => {
       expectKeys(gate, HYDRATED_GATE_KEYS)
       gate.findings.forEach((finding) => expectKeys(finding, GATE_FINDING_KEYS))

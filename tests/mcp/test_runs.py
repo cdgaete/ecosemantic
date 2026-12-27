@@ -16,8 +16,10 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
+from ecosemantic.compute.boundary import holding, pinning_refusal
 from ecosemantic.compute.parameters import materialize
-from ecosemantic.conformance.data import CODES, FIXTURE_DATABASE, GWP, WATER
+from ecosemantic.conformance.data import CODES as FIXTURE_CODES
+from ecosemantic.conformance.data import FIXTURE_DATABASE, GWP, WATER
 from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.local import build_context
 from ecosemantic.mcp.calculation import demand_of
@@ -25,9 +27,11 @@ from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
 from ecosemantic.mcp.watcher import reap
 from ecosemantic.model.canonical import content_hash
-from ecosemantic.model.entities import Method, ProductSystem, method_id
-from ecosemantic.model.refs import DemandItem
+from ecosemantic.model.entities import Exchange, Method, Process, ProductSystem, method_id
+from ecosemantic.model.refs import BackgroundRef, DemandItem, ForegroundRef, SystemRef
+from ecosemantic.model.separate import Separate, counted_model
 from ecosemantic.package.resolver import InventoryResolver
+from ecosemantic.ports.reports import ReportedSeparately
 from ecosemantic.ports.run import RunLauncher, RunPort
 from ecosemantic.ports.types import (
     STALE_SECONDS,
@@ -44,6 +48,7 @@ from ecosemantic.ports.types import (
     WeightingSet,
 )
 from tests.conftest import drawn_counts
+from tests.mcp.test_reports import avoided_fixture, stored
 from tests.memory_background import MemoryInventory
 from tests.memory_runs import MemoryRuns
 
@@ -387,21 +392,69 @@ async def test_start_monte_carlo_starts_the_run_through_the_context_launcher(
     assert run["pid"] == 4242
 
 
-async def test_a_run_names_each_positive_input_to_a_treatment_from_the_moment_it_is_posted(
+def staged(system: ProductSystem, stages: dict[str, str]) -> ProductSystem:
+    """A copy of the system whose named processes state the stage given, under an id of its own."""
+    processes = [
+        process.model_copy(
+            deep=True,
+            update={"metadata": {**process.metadata, "life_cycle_stage": stages[process.code]}},
+        )
+        if process.code in stages
+        else process.model_copy(deep=True)
+        for process in system.processes
+    ]
+    return system.model_copy(
+        deep=True,
+        update={"id": uuid.uuid4(), "name": f"{system.name}, staged", "processes": processes},
+    )
+
+
+async def test_a_run_keeps_the_stages_it_leaves_out(
     context: ServerContext, fixture_system_stored: ProductSystem
 ) -> None:
-    # the fixture background holds no treatment, so steel stands for one
-    treating = MemoryInventory({CODES["steel"]})
-    bound = dataclasses.replace(context, launcher=RecordingLauncher(), inventory=treating)
+    system = staged(fixture_system_stored, {"widget": "assembly", "frame": "use"})
+    await context.storage.put_product_system(system, context.actor, "created")
+    stored = await context.storage.get_product_system(system.id)
+    bound = dataclasses.replace(context, launcher=RecordingLauncher())
     async with Client(build_server(bound)) as client:
         answer = await client.call_tool(
-            "start_monte_carlo", starting(fixture_system_stored, n=2, n_min=1)
+            "start_monte_carlo",
+            {
+                **starting(stored, n=2, n_min=1),
+                "reported_separately": {"stages": ["use"]},
+            },
         )
-        run_id = answer.structured_content["value"]["id"]
-        read = await client.call_tool("get_run", {"run_id": run_id})
-    named = ["widget · steel at 0.5", "frame · steel at 2.4"]
-    assert answer.structured_content["value"]["treatments_run_backwards"] == named
-    assert read.structured_content["value"]["treatments_run_backwards"] == named
+        run = answer.structured_content["value"]
+        read = await client.call_tool("get_run", {"run_id": run["id"]})
+    assert run["separate"] == {"avoided_products": False, "stages": ["use"]}
+    assert read.structured_content["value"]["separate"] == {
+        "avoided_products": False,
+        "stages": ["use"],
+    }
+
+
+@pytest.mark.parametrize("stages", [["missing"], ["assembly", "use"]])
+async def test_a_run_refuses_stages_as_a_source_does(
+    context: ServerContext, fixture_system_stored: ProductSystem, stages: list[str]
+) -> None:
+    system = staged(fixture_system_stored, {"widget": "assembly", "frame": "use"})
+    await context.storage.put_product_system(system, context.actor, "created")
+    stored = await context.storage.get_product_system(system.id)
+    choice = ReportedSeparately(avoided_products=False, stages=stages)
+    expected = pinning_refusal(holding(materialize(stored), {}), choice, stored.name)
+    assert expected is not None
+    bound = dataclasses.replace(context, launcher=RecordingLauncher())
+    async with Client(build_server(bound)) as client:
+        with pytest.raises(ToolError) as caught:
+            await client.call_tool(
+                "start_monte_carlo",
+                {
+                    **starting(stored, n=2, n_min=1),
+                    "reported_separately": {"stages": stages},
+                },
+            )
+    refused = json.loads(str(caught.value))
+    assert refused["error"] == "invalid" and refused["message"] == expected
 
 
 async def test_the_run_tools_link_to_the_simulation_page(
@@ -659,3 +712,287 @@ async def test_a_queued_run_within_its_grace_or_carried_is_left_as_it_is(
         now=posted.posted_at + timedelta(seconds=STALE_SECONDS * 10),
     )
     assert carried.status == "queued" and carried.finished_at is None
+
+
+async def test_a_run_posted_with_reported_separately_samples_its_counted_model(
+    context: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    system = staged(fixture_system_stored, {"widget": "assembly", "frame": "use"})
+    widget = system.process("widget").model_copy(
+        deep=True,
+        update={
+            "exchanges": [
+                exchange.model_copy(update={"uncertainty": None})
+                for exchange in system.process("widget").exchanges
+            ]
+        },
+    )
+    system = system.model_copy(update={"processes": [widget, system.process("frame")]})
+    await context.storage.put_product_system(system, context.actor, "created")
+    stored = await context.storage.get_product_system(system.id)
+    async with Client(build_server(context)) as client:
+        started = await client.call_tool(
+            "start_monte_carlo",
+            {
+                **starting(stored, n=3, n_min=1, seed=12345),
+                "reported_separately": {"stages": ["use"]},
+            },
+        )
+        run = started.structured_content["value"]
+        assert run["separate"] == {"avoided_products": False, "stages": ["use"]}
+        done = await finished(client, run["id"], samples=True)
+    version = await context.storage.get_version(stored.id, run["at_hash"])
+    counted, counted_linked = counted_model(materialize(version), {}, Separate(stages=("use",)))
+    methods = [await context.inventory.resolve_method(version.database.name, GWP_ID)]
+    demand = [DemandItem.model_validate(item) for item in done["demand"]]
+    config = MonteCarloConfig(n=3, n_min=1, seed=12345)
+    expected = await context.calculation.monte_carlo(
+        System.of(counted, counted_linked), demand, methods, config
+    )
+    result = MonteCarloResult.model_validate(done["result"])
+    assert result == expected
+    assert result.categories[0].summary.median == pytest.approx(2.49, abs=1e-9)
+
+
+async def test_a_run_with_a_label_is_refused(
+    context: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    async with Client(build_server(context)) as client:
+        with pytest.raises(ToolError) as caught:
+            await client.call_tool(
+                "start_monte_carlo",
+                {
+                    **starting(fixture_system_stored, n=2, n_min=1),
+                    "reported_separately": {"stages": [], "label": "D"},
+                },
+            )
+    refused = json.loads(str(caught.value))
+    assert refused["error"] == "invalid"
+    assert refused["message"] == (
+        "a run has no use for a label; give reported_separately without a label"
+    )
+
+
+async def test_a_run_that_says_nothing_reports_nothing_separately_and_samples_the_whole(
+    context: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    async with Client(build_server(context)) as client:
+        started = await client.call_tool(
+            "start_monte_carlo", starting(fixture_system_stored, n=3, n_min=1, seed=12345)
+        )
+        run = started.structured_content["value"]
+        assert run["separate"] == {"avoided_products": False, "stages": []}
+        done = await finished(client, run["id"], samples=True)
+    version = await context.storage.get_version(fixture_system_stored.id, run["at_hash"])
+    whole = materialize(version)
+    methods = [await context.inventory.resolve_method(version.database.name, GWP_ID)]
+    demand = [DemandItem.model_validate(item) for item in done["demand"]]
+    expected = await context.calculation.monte_carlo(
+        System(database=whole.database.name, product_system=whole),
+        demand,
+        methods,
+        MonteCarloConfig(n=3, n_min=1, seed=12345),
+    )
+    assert MonteCarloResult.model_validate(done["result"]) == expected
+
+
+async def test_a_run_of_a_model_with_avoided_products_and_stages_unsaid_samples_the_whole(
+    context: ServerContext,
+) -> None:
+    system = await stored(context, avoided_fixture("run_unsaid_avoided"))
+    async with Client(build_server(context)) as client:
+        started = await client.call_tool(
+            "start_monte_carlo", starting(system, n=3, n_min=1, seed=12345)
+        )
+        run = started.structured_content["value"]
+        assert run["separate"] == {"avoided_products": False, "stages": []}
+        done = await finished(client, run["id"], samples=True)
+    version = await context.storage.get_version(system.id, run["at_hash"])
+    whole = materialize(version)
+    methods = [await context.inventory.resolve_method(version.database.name, GWP_ID)]
+    demand = [DemandItem.model_validate(item) for item in done["demand"]]
+    expected = await context.calculation.monte_carlo(
+        System(database=whole.database.name, product_system=whole),
+        demand,
+        methods,
+        MonteCarloConfig(n=3, n_min=1, seed=12345),
+    )
+    assert MonteCarloResult.model_validate(done["result"]) == expected
+
+
+async def test_a_run_of_a_model_with_a_stage_named_for_the_avoided_products_posts(
+    context: ServerContext,
+) -> None:
+    elec = BackgroundRef(database=FIXTURE_DATABASE.name, id=FIXTURE_CODES["elec"])
+    credit = Process(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-word-stage-credit"),
+        code="c",
+        name="credit",
+        unit="unit",
+        location="GLO",
+        reference_product="c",
+        metadata={"life_cycle_stage": "Avoided products"},
+        exchanges=[
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-word-stage-production"),
+                type="production",
+                name="c",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-word-stage-avoided"),
+                type="product",
+                name="electricity",
+                amount=0.2,
+                unit="kilowatt hour",
+                input=elec,
+                avoided=True,
+            ),
+        ],
+    )
+    front = Process(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-word-stage-front"),
+        code="fu",
+        name="fu",
+        unit="unit",
+        location="GLO",
+        reference_product="fu",
+        metadata={"life_cycle_stage": "A"},
+        exchanges=[
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-word-stage-front-production"),
+                type="production",
+                name="fu",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-word-stage-front-elec"),
+                type="product",
+                name="electricity",
+                amount=1.0,
+                unit="kilowatt hour",
+                input=elec,
+            ),
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-word-stage-front-credit"),
+                type="product",
+                name="c",
+                amount=1.0,
+                unit="unit",
+                input=ForegroundRef(code="c"),
+            ),
+        ],
+    )
+    system = ProductSystem(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-word-stage-system"),
+        name="word_stage_run",
+        database=FIXTURE_DATABASE,
+        processes=[front, credit],
+        reference_process="fu",
+    )
+    await context.storage.put_product_system(system, context.actor, "created")
+    stored = await context.storage.get_product_system(system.id)
+    bound = dataclasses.replace(context, launcher=RecordingLauncher())
+    async with Client(build_server(bound)) as client:
+        answer = await client.call_tool("start_monte_carlo", starting(stored, n=2, n_min=1))
+    run = answer.structured_content["value"]
+    assert run["separate"] == {"avoided_products": False, "stages": []}
+
+
+async def test_a_run_over_a_shared_taking_is_refused_before_it_posts_anything(
+    context: ServerContext,
+) -> None:
+    elec = BackgroundRef(database=FIXTURE_DATABASE.name, id=FIXTURE_CODES["elec"])
+    inner = Process(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-shared-inner"),
+        code="x",
+        name="x",
+        unit="kilogram",
+        location="GLO",
+        reference_product="x",
+        metadata={"life_cycle_stage": "X"},
+        exchanges=[
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-shared-inner-production"),
+                type="production",
+                name="x",
+                amount=1.0,
+                unit="kilogram",
+            ),
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-shared-inner-elec"),
+                type="product",
+                name="electricity",
+                amount=1.0,
+                unit="kilowatt hour",
+                input=elec,
+            ),
+        ],
+    )
+    linked = ProductSystem(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-shared-linked"),
+        name="shared_link",
+        database=FIXTURE_DATABASE,
+        processes=[inner],
+        reference_process="x",
+    )
+    linked = linked.model_copy(update={"hash": content_hash(linked)})
+    held_link = await stored(context, linked)
+
+    def taker(code: str, stage: str | None) -> Process:
+        return Process(
+            id=uuid.uuid5(uuid.NAMESPACE_DNS, f"run-shared-{code}"),
+            code=code,
+            name=code,
+            unit="kilogram",
+            location="GLO",
+            reference_product=code,
+            metadata={"life_cycle_stage": stage},
+            exchanges=[
+                Exchange(
+                    id=uuid.uuid5(uuid.NAMESPACE_DNS, f"run-shared-{code}-production"),
+                    type="production",
+                    name=code,
+                    amount=1.0,
+                    unit="kilogram",
+                ),
+                Exchange(
+                    id=uuid.uuid5(uuid.NAMESPACE_DNS, f"run-shared-{code}-link"),
+                    type="product",
+                    name="shared_link",
+                    amount=1.0,
+                    unit="kilogram",
+                    input=SystemRef(
+                        product_system_id=held_link.id, at_hash=content_hash(held_link)
+                    ),
+                ),
+            ],
+        )
+
+    host = ProductSystem(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "run-shared-host"),
+        name="shared_host",
+        database=FIXTURE_DATABASE,
+        processes=[taker("p", None), taker("q", "A")],
+        reference_process="p",
+    )
+    held_host = await stored(context, host)
+    before = len(await context.runs.list_runs())
+    bound = dataclasses.replace(context, launcher=RecordingLauncher())
+    async with Client(build_server(bound)) as client:
+        with pytest.raises(ToolError) as caught:
+            await client.call_tool(
+                "start_monte_carlo",
+                {
+                    **starting(held_host, n=2, n_min=1),
+                    "reported_separately": {"avoided_products": False, "stages": ["X"]},
+                },
+            )
+    payload = json.loads(str(caught.value))
+    assert payload["error"] == "invalid"
+    assert "shared_link is taken by q too" in payload["message"]
+    assert "stage 'X'" in payload["message"]
+    assert bound.launcher.started == []
+    assert len(await context.runs.list_runs()) == before

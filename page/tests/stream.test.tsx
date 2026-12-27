@@ -274,7 +274,7 @@ describe('validation follows a linked system', () => {
     const linking = {
       ...doc,
       processes: doc.processes.map((p, i) =>
-        i === 0 ? { ...p, exchanges: [...p.exchanges, { id: 'l1', type: 'product', name: 'part', amount: 1, unit: 'unit', input: { kind: 'system', product_system_id: 'part', at_hash: 'a', case: null }, formula: null, comment: null, uncertainty: null }] } : p,
+        i === 0 ? { ...p, exchanges: [...p.exchanges, { id: 'l1', type: 'product', name: 'part', amount: 1, unit: 'unit', input: { kind: 'system', product_system_id: 'part', at_hash: 'a', case: null }, formula: null, comment: null, uncertainty: null, avoided: false }] } : p,
       ),
     }
     client.setQueryData(keys.system('s1'), { value: linking, hint: null, view_url: null, open_requests: 0 })

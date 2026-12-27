@@ -1,20 +1,9 @@
 import type { BlockKind } from '@/api/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { KIND_NAMES } from '@/editors/reports/settings'
+import { KIND_NAMES, KINDS } from '@/editors/reports/settings'
 
 /** The kind a new block is one of, in the order the screen names them. */
 export type NewBlockKind = BlockKind
-
-const KINDS: NewBlockKind[] = [
-  'comparison_matrix',
-  'contribution',
-  'portfolio_rollup',
-  'difference_attribution',
-  'sensitivity',
-  'narrative',
-  'source_table',
-  'compliance_gate',
-]
 
 /**
  * The picker of kinds a block added between two items is chosen from, each under the plain name the

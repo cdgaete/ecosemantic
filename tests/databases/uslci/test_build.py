@@ -110,7 +110,12 @@ def test_the_bundle_holds_the_used_and_the_characterised_elementary_flows(built:
 def test_a_flow_no_rule_places_builds_once_the_release_corrects_it(tmp_path: Path) -> None:
     inventory = write_inventory(tmp_path / INVENTORY_NAME, unplaced_flow=True)
     method = write_method(tmp_path / METHOD_NAME)
-    corrections = read_corrections(RELEASES / f"corrections-{VERSION}.csv")
+    # the fixture holds the flow the release's list corrects and neither process it notes
+    corrections = tuple(
+        correction
+        for correction in read_corrections(RELEASES / f"corrections-{VERSION}.csv")
+        if correction.entity == "Flow"
+    )
 
     with pytest.raises(Invalid, match="emission/non-FEDEFL"):
         build(

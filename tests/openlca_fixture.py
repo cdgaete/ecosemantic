@@ -240,6 +240,7 @@ def build_package(
     bad_weighting: bool = False,
     directions: dict[str, Literal["INPUT", "OUTPUT"]] | None = None,
     water_returned: bool = False,
+    cut_off_waste: bool = False,
 ) -> Path:
     """Write the package as a zip at path and return it. `publisher_flows` adds one elementary
     flow under each of four publisher conventions, taken by the electricity process; `extra_flows`
@@ -468,6 +469,8 @@ def build_package(
             widget.append(
                 _exchange(8, "scrap", 0.2, is_input=True, provider=PROCESSES["treatment"])
             )
+        if cut_off_waste:
+            widget.append(_exchange(9, "scrap", 0.4, is_input=False, provider=MISSING_PROVIDER))
         writer.write(
             _process(
                 "widget",

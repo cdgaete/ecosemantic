@@ -20,6 +20,7 @@ from ecosemantic.model import units
 from ecosemantic.model.entities import (
     Case,
     Exchange,
+    ExchangeType,
     Parameter,
     Process,
     ProductSystem,
@@ -153,6 +154,18 @@ def _factor(property_ref: o.Ref) -> o.FlowPropertyFactor:
     )
 
 
+def _refuse_waste_to_product(
+    process: Process, exchange: Exchange, supplier: Process, supplier_name: str
+) -> None:
+    """Invalid for a waste sent to a supplier whose reference flow is a product; otherwise
+    nothing."""
+    if exchange.type == "waste" and not supplier.treats_waste:
+        raise Invalid(
+            f"exchange {exchange.name!r} of process {process.name!r} sends waste to "
+            f"{supplier_name!r}, which makes a product"
+        )
+
+
 class UnitTable:
     """The unit groups and flow properties a set of model units needs; each group lists every
     unit used of its quantity against the canonical one."""
@@ -231,6 +244,12 @@ class _Writer:
         self.locations: dict[str, o.Location] = {}
         self.elementary_flows: dict[str, o.Flow] = {}
         self.links: list[o.ProcessLink] = []
+        self.waste_backgrounds: set[BackgroundRef] = {
+            exchange.input
+            for process in product_system.processes
+            for exchange in process.exchanges
+            if exchange.type == "waste" and isinstance(exchange.input, BackgroundRef)
+        }
 
     def unit(self, name: str) -> tuple[o.Ref, o.Ref]:
         return self.units.refs(name)
@@ -244,35 +263,38 @@ class _Writer:
 
     def _flow(self, process: Process, owner: str) -> o.Ref:
         flow_id = str(uuid.uuid5(process.id, "product"))
+        flow_type = o.FlowType.WASTE_FLOW if process.treats_waste else o.FlowType.PRODUCT_FLOW
         if flow_id not in self.elementary_flows:
             _, property_ref = self.unit(process.unit)
             self.elementary_flows[flow_id] = o.Flow(
                 id=flow_id,
                 name=process.reference_product,
-                flow_type=o.FlowType.PRODUCT_FLOW,
+                flow_type=flow_type,
                 category=f"ecosemantic/{slug(owner, '_')}",
                 location=self.location(process.location),
                 flow_properties=[_factor(property_ref)],
             )
-        return _ref(
-            o.RefType.Flow, flow_id, process.reference_product, flow_type=o.FlowType.PRODUCT_FLOW
-        )
+        return _ref(o.RefType.Flow, flow_id, process.reference_product, flow_type=flow_type)
 
     def product_flow(self, process: Process) -> o.Ref:
         ref = self._flow(process, self.product_system.name)
         self.identities.product_flows[str(uuid.uuid5(process.id, "product"))] = process.id
         return ref
 
-    def linked_provider(self, ref: SystemRef, owner: str) -> tuple[o.Ref, o.Ref]:
+    def linked_provider(
+        self, ref: SystemRef, process: Process, exchange: Exchange
+    ) -> tuple[o.Ref, o.Ref]:
         """The flow of the linked system's reference product and the system as openLCA's
-        provider, from the system as it stood at the pin."""
+        provider, from the system as it stood at the pin; Invalid for a waste sent to a system
+        whose reference process makes a product."""
         linked = self.linked.get(ref.product_system_id)
         if linked is None or linked.hash != ref.at_hash:
             raise NotFound(
-                f"{owner} links product system {ref.product_system_id} at {ref.at_hash}, "
+                f"{process.code} links product system {ref.product_system_id} at {ref.at_hash}, "
                 "which the write was not given"
             )
-        target = linked_reference(linked, owner)
+        target = linked_reference(linked, process.code)
+        _refuse_waste_to_product(process, exchange, target, linked.name)
         return (
             self._flow(target, linked.name),
             _ref(o.RefType.ProductSystem, str(linked.id), linked.name),
@@ -282,20 +304,21 @@ class _Writer:
         info = self.resolver.background(ref)
         flow_id = olca_product_flow_id(self.scheme, ref.id)
         process_id = olca_process_id(self.scheme, ref.id)
+        flow_type = (
+            o.FlowType.WASTE_FLOW if ref in self.waste_backgrounds else o.FlowType.PRODUCT_FLOW
+        )
         if flow_id not in self.elementary_flows:
             _, property_ref = self.unit(info.unit)
             self.elementary_flows[flow_id] = o.Flow(
                 id=flow_id,
                 name=info.reference_product,
-                flow_type=o.FlowType.PRODUCT_FLOW,
+                flow_type=flow_type,
                 category=f"{ref.database}/products",
                 flow_properties=[_factor(property_ref)],
             )
         self.identities.suppliers[supplier_key(process_id, flow_id)] = ref
         return (
-            _ref(
-                o.RefType.Flow, flow_id, info.reference_product, flow_type=o.FlowType.PRODUCT_FLOW
-            ),
+            _ref(o.RefType.Flow, flow_id, info.reference_product, flow_type=flow_type),
             _ref(
                 o.RefType.Process,
                 process_id,
@@ -341,18 +364,19 @@ class _Writer:
         )
         if exchange.type == "production":
             out.flow = self.product_flow(process)
-            out.is_input = False
+            out.is_input = process.treats_waste
             out.is_quantitative_reference = True
         elif isinstance(exchange.input, ElementaryFlowRef):
             out.flow, out.is_input = self.elementary(exchange.input)
         elif isinstance(exchange.input, BackgroundRef):
             out.flow, out.default_provider = self.background(exchange.input)
-            out.is_input = True
+            out.is_input = exchange.type != "waste"
         elif isinstance(exchange.input, ForegroundRef):
             target = self.product_system.process(exchange.input.code)
+            _refuse_waste_to_product(process, exchange, target, target.name)
             out.flow = self.product_flow(target)
             out.default_provider = _ref(o.RefType.Process, str(target.id), target.name)
-            out.is_input = True
+            out.is_input = exchange.type != "waste"
             self.links.append(
                 o.ProcessLink(
                     provider=out.default_provider,
@@ -362,8 +386,8 @@ class _Writer:
                 )
             )
         elif isinstance(exchange.input, SystemRef):
-            out.flow, provider = self.linked_provider(exchange.input, process.code)
-            out.is_input = True
+            out.flow, provider = self.linked_provider(exchange.input, process, exchange)
+            out.is_input = exchange.type != "waste"
             self.links.append(
                 o.ProcessLink(
                     provider=provider,
@@ -378,6 +402,8 @@ class _Writer:
                 f"exchange {exchange.name!r} references {exchange.input!r}, "
                 "which the package cannot carry"
             )
+        if exchange.avoided:
+            out.is_avoided_product = True
         self.identities.exchanges[f"{process.id}:{number}"] = ExchangeIdentity(
             id=exchange.id, label=exchange.name
         )
@@ -641,12 +667,12 @@ class _Reader:
         flow = self.elementary_flows.get(flow_id) if flow_id else None
         return flow.flow_type if flow else (exchange.flow.flow_type if exchange.flow else None)
 
-    def input_of(self, process: o.Process, exchange: o.Exchange) -> tuple[str, Ref]:
+    def input_of(self, process: o.Process, exchange: o.Exchange) -> tuple[ExchangeType, Ref]:
         if exchange.is_quantitative_reference:
             return "production", None
         link = self.ident.links.get(f"{process.id}:{exchange.internal_id}")
         if link is not None:
-            return "product", link
+            return self.technosphere_kind(process, exchange), link
         flow_id = exchange.flow.id if exchange.flow else None
         flow_type = self.flow_type_of(exchange)
         if flow_type == o.FlowType.ELEMENTARY_FLOW:
@@ -662,42 +688,55 @@ class _Reader:
             else None
         )
         if supplier:
-            return "product", supplier
+            return self.technosphere_kind(process, exchange), supplier
         owner = self.ident.product_flows.get(flow_id) if flow_id else None
         if owner is not None:
-            return "product", ForegroundRef(code=self.code_of[owner])
+            return self.technosphere_kind(process, exchange), ForegroundRef(
+                code=self.code_of[owner]
+            )
         if provider_id is not None and provider_id in self.codes:
-            return "product", ForegroundRef(code=self.codes[provider_id])
+            return self.technosphere_kind(process, exchange), ForegroundRef(
+                code=self.codes[provider_id]
+            )
         raise Invalid(
             f"exchange {exchange.internal_id} of {process.name!r} references a flow "
             "the package cannot place"
         )
 
-    def sign_of(self, process: o.Process, exchange: o.Exchange, kind: str) -> float:
-        """-1 for a waste output and for an avoided product, which the core holds as a product
-        exchange of the negated amount, as the background reader does; 1 otherwise. Invalid for
-        any other product output: a co-product, and the core holds no allocation."""
-        if kind != "product":
-            return 1.0
-        if exchange.is_avoided_product:
-            return -1.0
-        if exchange.is_input:
-            return 1.0
-        if self.flow_type_of(exchange) == o.FlowType.WASTE_FLOW:
-            return -1.0
-        flow = exchange.flow.name if exchange.flow else None
-        raise Invalid(
-            f"exchange {exchange.internal_id} of {process.name!r} is a co-product, an output of "
-            f"{flow!r} neither the reference nor avoided; the core holds no allocation"
-        )
+    def technosphere_kind(self, process: o.Process, exchange: o.Exchange) -> ExchangeType:
+        """The kind of a non-reference technosphere exchange: waste where its flow is a waste
+        flow and it is an output or flagged avoided, product otherwise. Invalid for a product
+        output that is neither the reference nor avoided: a co-product, and the core holds no
+        allocation."""
+        flow_type = self.flow_type_of(exchange)
+        if (
+            flow_type != o.FlowType.WASTE_FLOW
+            and not exchange.is_input
+            and not exchange.is_avoided_product
+        ):
+            flow = exchange.flow.name if exchange.flow else None
+            raise Invalid(
+                f"exchange {exchange.internal_id} of {process.name!r} is a co-product, an output "
+                f"of {flow!r} neither the reference nor avoided; the core holds no allocation"
+            )
+        if flow_type == o.FlowType.WASTE_FLOW and (
+            not exchange.is_input or exchange.is_avoided_product
+        ):
+            return "waste"
+        return "product"
 
     def exchange_of(self, process: o.Process, exchange: o.Exchange) -> Exchange:
         if exchange.amount is None:
             raise Invalid(f"exchange {exchange.internal_id} of {process.name!r} has no amount")
         kind, ref = self.input_of(process, exchange)
-        sign = self.sign_of(process, exchange, kind)
         known = self.ident.exchanges.get(f"{process.id}:{exchange.internal_id}")
         flow_name = exchange.flow.name if exchange.flow and exchange.flow.name else ""
+        if exchange.is_avoided_product and kind in ("production", "elementary"):
+            what = "the quantitative reference" if kind == "production" else "an elementary flow"
+            raise Invalid(
+                f"exchange {exchange.internal_id} ({flow_name!r}) of process {process.name!r} "
+                f"is {what} and cannot carry isAvoidedProduct"
+            )
         formula = exchange.amount_formula
         spread = from_olca_uncertainty(
             exchange.uncertainty,
@@ -705,24 +744,20 @@ class _Reader:
             owner=f"{process.name!r}, exchange of {flow_name!r}",
             written=self.ident.lognormals.get(f"{process.id}:{exchange.internal_id}"),
         )
-        uncertainty = (
-            bounded(
-                spread.scaled(sign),
-                self.ident.exchange_bounds.get(f"{process.id}:{exchange.internal_id}"),
-            )
-            if spread is not None
-            else None
+        uncertainty = bounded(
+            spread, self.ident.exchange_bounds.get(f"{process.id}:{exchange.internal_id}")
         )
         return Exchange(
             id=known.id if known else uuid.uuid4(),
             type=kind,
             name=known.label if known else flow_name,
-            amount=exchange.amount * sign,
+            amount=exchange.amount,
             unit=_unit_name(exchange.unit),
             input=ref,
             formula=strip_prefix(formula, self.ident.parameter_prefix) if formula else None,
             comment=exchange.description,
             uncertainty=uncertainty,
+            avoided=bool(exchange.is_avoided_product),
         )
 
     def parameter_uncertainty(self, name: str, parameter: o.Parameter) -> Uncertainty | None:
@@ -755,6 +790,9 @@ class _Reader:
             reference = next((e for e in olca.exchanges or [] if e.is_quantitative_reference), None)
             if reference is None or reference.flow is None:
                 raise Invalid(f"process {olca.name!r} has no quantitative reference")
+            treats_waste = bool(
+                reference.is_input and self.flow_type_of(reference) == o.FlowType.WASTE_FLOW
+            )
             processes.append(
                 Process(
                     id=process_id,
@@ -763,6 +801,7 @@ class _Reader:
                     unit=_unit_name(reference.unit),
                     location=olca.location.name if olca.location else "",
                     reference_product=reference.flow.name or "",
+                    treats_waste=treats_waste,
                     comment=olca.description,
                     metadata=self.sidecar.metadata.get(process_id, {}),
                     exchanges=[self.exchange_of(olca, e) for e in olca.exchanges or []],

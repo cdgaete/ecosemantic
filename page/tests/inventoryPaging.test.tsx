@@ -80,15 +80,31 @@ it('folds the columns the panel cannot hold under the flow name', async () => {
   const section = await sectionNamed('Outputs')
   const table = await waitFor(() => within(section).getByRole('table'))
   await waitFor(() => expect(within(table).getByText(inventory.items[0].name)).toBeInTheDocument())
-  for (const name of ['Compartment', 'Sub-compartment', 'Dominant process']) expect(within(table).getByRole('columnheader', { name })).toHaveClass('hidden', '@lg:table-cell')
+  for (const name of ['Compartment', 'Sub-compartment', 'Dominant process']) expect(within(table).getByRole('columnheader', { name })).toHaveClass('hidden', '@2xl:table-cell')
   for (const name of ['Name', 'Amount', 'Unit']) expect(within(table).getByRole('columnheader', { name })).not.toHaveClass('hidden')
   const row = within(table).getAllByRole('row')[1]
   const cells = within(row).getAllByRole('cell')
-  expect(cells[1]).toHaveClass('hidden', '@lg:table-cell')
-  expect(cells[2]).toHaveClass('hidden', '@lg:table-cell')
-  expect(cells[5]).toHaveClass('hidden', '@lg:table-cell')
+  expect(cells[1]).toHaveClass('hidden', '@2xl:table-cell')
+  expect(cells[2]).toHaveClass('hidden', '@2xl:table-cell')
+  expect(cells[5]).toHaveClass('hidden', '@2xl:table-cell')
   const item = inventory.items[0]
-  const folded = [...cells[0].children].filter((el) => el.className.includes('@lg:hidden'))
+  const folded = [...cells[0].children].filter((el) => el.className.includes('@2xl:hidden'))
+  expect(folded.map((el) => el.textContent?.trim())).toEqual([`Compartment: ${item.compartment}`, 'Sub-compartment:', 'Dominant process: widget assembly · GLO'])
+})
+
+it('folds the compartments until the drawer is wide enough for them on one line', async () => {
+  renderAt(`/systems/${system.value.id}/results/inventory${search}`, <App router={false} />)
+  const section = await sectionNamed('Outputs')
+  const table = await waitFor(() => within(section).getByRole('table'))
+  await waitFor(() => expect(within(table).getByText(inventory.items[0].name)).toBeInTheDocument())
+  for (const name of ['Compartment', 'Sub-compartment', 'Dominant process']) expect(within(table).getByRole('columnheader', { name })).toHaveClass('hidden', '@2xl:table-cell')
+  const row = within(table).getAllByRole('row')[1]
+  const cells = within(row).getAllByRole('cell')
+  expect(cells[1]).toHaveClass('hidden', '@2xl:table-cell')
+  expect(cells[2]).toHaveClass('hidden', '@2xl:table-cell')
+  expect(cells[5]).toHaveClass('hidden', '@2xl:table-cell')
+  const item = inventory.items[0]
+  const folded = [...cells[0].children].filter((el) => el.className.includes('@2xl:hidden'))
   expect(folded.map((el) => el.textContent?.trim())).toEqual([`Compartment: ${item.compartment}`, 'Sub-compartment:', 'Dominant process: widget assembly · GLO'])
 })
 
@@ -154,4 +170,29 @@ it('a linked source is named from the version its link pins', async () => {
   const outputs = await sectionNamed('Outputs')
   await waitFor(() => expect(within(outputs).getByText(inventory.items[0].name)).toBeInTheDocument())
   await waitFor(() => expect(dominant(within(outputs).getAllByRole('row')[1])).toHaveTextContent('part machining · CL'))
+})
+
+it('names the rows each page shows beside the section title', async () => {
+  const hundred = Array.from({ length: 100 }, (_, i) => ({ ...inventory.items[0], name: `input ${i + 1}`, side: 'input' as Side }))
+  vi.mocked(api.inventory).mockImplementation(async (_id: string, body: { side?: Side; cursor?: string }): Promise<InventoryListing> => {
+    if (body.side === 'input') return { ...inventory, items: hundred, has_more: true, next_cursor: '100', hint: null } as InventoryListing
+    return pageOf('output', body.cursor) as InventoryListing
+  })
+  renderAt(`/systems/${system.value.id}/results/inventory${search}&amount=70`, <App router={false} />)
+  const inputs = await sectionNamed('Inputs')
+  expect(await within(inputs).findByText('rows 1–100')).toBeInTheDocument()
+  fireEvent.click(within(inputs).getByText('Next page'))
+  expect(await within(inputs).findByText('rows 101–200')).toBeInTheDocument()
+})
+
+it('pins the inventory bar above both sections', async () => {
+  renderAt(`/systems/${system.value.id}/results/inventory${search}&amount=71`, <App router={false} />)
+  const inputs = await sectionNamed('Inputs')
+  const outputs = await sectionNamed('Outputs')
+  await waitFor(() => expect(document.getElementById('inventory-query')).not.toBeNull())
+  const bar = document.getElementById('inventory-query')!.closest('.sticky')
+  expect(bar).not.toBeNull()
+  expect(bar!.querySelector('section')).toBeNull()
+  expect(inputs.contains(bar)).toBe(false)
+  expect(outputs.contains(bar)).toBe(false)
 })

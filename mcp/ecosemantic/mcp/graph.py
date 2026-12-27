@@ -21,7 +21,6 @@ from ecosemantic.geometry import (
     StageRegions,
     card_geometry,
     link_texts,
-    links,
 )
 from ecosemantic.layout import arrange, bounds, nodes, shared_suppliers, stage_regions
 from ecosemantic.mcp.calculation import demand_of, variant_of
@@ -44,6 +43,7 @@ from ecosemantic.mcp.graph_replies import (
     focus,
     placed_summary,
 )
+from ecosemantic.model.arrows import links
 from ecosemantic.model.entities import ProductSystem
 from ecosemantic.model.refs import ElementaryFlowRef
 from ecosemantic.model.summary import SUMMARY_ITEMS, Summary

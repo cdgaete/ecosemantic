@@ -4,6 +4,7 @@ import { colourOf } from '@/activity/agents'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useUi, type ProfilePlacement } from '@/store/ui'
+import { useAccountHref } from './account'
 import { useIdentity } from './identity'
 import { useMinWidth } from './useMinWidth'
 
@@ -45,7 +46,8 @@ function Avatar({ name }: { name: string | null }) {
  * holds a compact avatar beside the dark theme button. Each placement opens its own menu.
  */
 export function Profile({ placement = 'nav' }: { placement?: ProfilePlacement }) {
-  const { person, name, account, version } = useIdentity()
+  const { person, name, version } = useIdentity()
+  const accountPage = useAccountHref()
   const setHeld = useUi((s) => s.setPerson)
   const menu = useUi((s) => s.profileMenu)
   const setMenu = useUi((s) => s.setProfileMenu)
@@ -131,13 +133,11 @@ export function Profile({ placement = 'nav' }: { placement?: ProfilePlacement })
             <p className="px-2 py-1 text-xs text-muted-foreground">
               Signed in as <span className="font-medium text-foreground">{signedIn}</span>
             </p>
-            {account === null ? null : (
+            {accountPage === null ? null : (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <a href={account} target="_blank" rel="noreferrer">
-                    Your account
-                  </a>
+                  <a href={accountPage('profile')}>Your account</a>
                 </DropdownMenuItem>
               </>
             )}

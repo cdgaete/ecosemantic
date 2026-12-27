@@ -1,53 +1,80 @@
-"""The treatments among a product system's background inputs, asked of the inventory port, and
-the exchanges sending a positive amount to one."""
+"""The background treatments a process holding an avoided exchange sends waste to."""
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping, Sequence
 
-from ecosemantic.compute.edits import background_references
-from ecosemantic.model.entities import ProductSystem
-from ecosemantic.model.refs import BackgroundRef
-from ecosemantic.model.validation import sent_backwards
+from ecosemantic.compute.labels import short_label
+from ecosemantic.model.entities import Method, Process, ProductSystem
+from ecosemantic.model.refs import BackgroundRef, DemandItem
+from ecosemantic.ports.calculation import CalculationPort
 from ecosemantic.ports.inventory import InventoryPort
+from ecosemantic.ports.types import BackgroundProcess, Score, System
 
 
-async def treatments_in(
-    inventory: InventoryPort, documents: Sequence[ProductSystem]
-) -> frozenset[BackgroundRef] | None:
-    """The treatments among the background inputs these documents name on the first one's
-    database, or None when the store does not serve that database, so no case of waste sent to
-    a treatment can be stated for it."""
-    database = documents[0].database.name
-    if database not in {d.name for d in await inventory.list_databases()}:
-        return None
-    sent = [
-        ref
-        for document in documents
-        for _, _, ref in background_references(document)
-        if isinstance(ref, BackgroundRef) and ref.database == database
-    ]
-    return frozenset(await inventory.treatments(sent))
-
-
-async def treatments_of(
-    inventory: InventoryPort, base: ProductSystem, linked: Mapping[uuid.UUID, ProductSystem]
-) -> frozenset[BackgroundRef] | None:
-    """`treatments_in` over a materialised system and the systems it links: the treatments among
-    their background inputs, or None when the store does not serve the system's database."""
-    return await treatments_in(inventory, [base, *linked.values()])
-
-
-def named_backwards(
-    document: ProductSystem,
+async def credits_inside(
+    calculation: CalculationPort,
+    inventory: InventoryPort,
+    base: ProductSystem,
     linked: Mapping[uuid.UUID, ProductSystem],
-    treatments: frozenset[BackgroundRef] | None,
+    methods: Sequence[Method],
 ) -> list[str]:
-    """Each product exchange of a materialised document, and of the systems it links under their
-    names, that sends a positive amount to one of `treatments`, which runs it backwards; none
-    when the treatments are unknown."""
-    if treatments is None:
+    """Each background treatment a process holding an avoided exchange sends waste to, which
+    scores below zero per unit treated under any of these categories, named once with the
+    process, its system when another, the dataset, and the lowest score per its unit."""
+    candidates: list[tuple[str | None, Process, BackgroundRef]] = []
+    seen: set[tuple[str | None, str, BackgroundRef]] = set()
+    documents = [(None, base), *((document.name, document) for document in linked.values())]
+    for owner, document in documents:
+        for process in document.processes:
+            if not any(exchange.avoided and exchange.amount != 0 for exchange in process.exchanges):
+                continue
+            for exchange in process.exchanges:
+                if exchange.type != "waste" or exchange.avoided or exchange.amount == 0:
+                    continue
+                ref = exchange.input
+                if not isinstance(ref, BackgroundRef) or ref.database != base.database.name:
+                    continue
+                key = (owner, process.code, ref)
+                if key in seen:
+                    continue
+                seen.add(key)
+                candidates.append((owner, process, ref))
+    if not candidates:
         return []
-    documents = [(None, document), *((d.name, d) for d in linked.values())]
-    return [b.named for b in sent_backwards(documents, treatments)]
+    treatments = frozenset(
+        await inventory.treatments(list(dict.fromkeys(ref for _, _, ref in candidates)))
+    )
+    if not treatments:
+        return []
+    scores: dict[BackgroundRef, dict[str, Score]] = {}
+    providers: dict[BackgroundRef, BackgroundProcess] = {}
+    found: list[str] = []
+    for owner, process, ref in candidates:
+        if ref not in treatments:
+            continue
+        if ref not in scores:
+            values = await calculation.scores(
+                System(database=base.database.name),
+                [DemandItem(ref=ref, amount=1.0)],
+                list(methods),
+            )
+            scores[ref] = {one.method_id: one for one in values}
+        by_method = scores[ref]
+        chosen = next(
+            (method for method in methods if by_method[method.id].value < 0),
+            None,
+        )
+        if chosen is None:
+            continue
+        score = by_method[chosen.id]
+        if ref not in providers:
+            providers[ref] = await inventory.get_process(ref)
+        provider = providers[ref]
+        where = process.name if owner is None else f"{process.name} of {owner}"
+        line = f"{where} · {provider.name} at {score.value:g} {score.unit} per {provider.unit}"
+        if len(methods) > 1:
+            line += f" under {short_label(chosen)}"
+        found.append(line)
+    return found

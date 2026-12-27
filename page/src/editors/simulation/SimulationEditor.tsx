@@ -3,7 +3,7 @@ import { useCancelRun, useRun, useSystem } from '@/api/queries'
 import { useSystemStream } from '@/api/stream'
 import type { Drawn, Method, MonteCarloResult, ProductSystem, Run, Scope, Stopped } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { backwardsTreatmentNote, categoryLabel, creditLoopNote, formatAmount, methodById, shortHash } from '@/lib/format'
+import { categoryLabel, creditLoopNote, formatAmount, methodById, separateNames, shortHash } from '@/lib/format'
 import { movedSince } from '@/lib/hashes'
 import { paths, useGo } from '@/lib/paths'
 import { AppLink } from '@/lib/router'
@@ -88,6 +88,7 @@ export function SimulationEditor() {
   const worst = run.progress.worst_rel_se === null ? '–' : formatAmount(run.progress.worst_rel_se)
   const note = run.result ? heldAtAmount(run.result.drawn.background.held) : null
   const drops = run.result ? dropped(run.result) : null
+  const leftOut = separateNames(run.separate)
   return (
     <>
       <EditorHeader icon="simulation" page="Monte Carlo Simulation" entity={system?.name ?? ''} />
@@ -100,6 +101,7 @@ export function SimulationEditor() {
             { label: 'Iterations', value: iterations(run) },
             { label: 'Seed', value: String(run.config.seed) },
             { label: 'Uncertainty in', value: UNCERTAINTY_IN[run.config.scope] },
+            ...(leftOut === null ? [] : [{ label: 'Reported separately', value: leftOut }]),
             {
               label: 'Computed on',
               value: (
@@ -136,11 +138,6 @@ export function SimulationEditor() {
         {run.error ? <p className="pt-2 text-destructive">{run.error.message}</p> : null}
       </Section>
       <Section title="Results" sectionKey={`simulation:${runId}:results`} actions={action}>
-        {run.treatments_run_backwards.map((named) => (
-          <p key={named} className="pb-2 text-warning">
-            {backwardsTreatmentNote(named)}
-          </p>
-        ))}
         {run.result ? (
           <>
             <p className="pb-2">Drawn: {drawnLine(run.result.drawn)}</p>

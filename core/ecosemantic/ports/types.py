@@ -38,6 +38,7 @@ from ecosemantic.model.refs import (
     ForegroundRef,
     LinkedProcessRef,
 )
+from ecosemantic.model.separate import Separate
 from ecosemantic.model.summary import Summary, SummaryItem
 
 T = TypeVar("T")
@@ -183,19 +184,30 @@ class Page(BaseModel, Generic[T]):
         )
 
 
+def _summary_detail(location: str | None, treats_waste: bool) -> str | None:
+    """A process's location and whether it treats waste, as the text a summary line carries."""
+    parts = [part for part in (location, "treats waste" if treats_waste else None) if part]
+    return " · ".join(parts) or None
+
+
 class ProcessHit(BaseModel):
+    """A process a search found; `category` is where its publisher files it, which its name may
+    not say, and none where it is filed under code schemes alone."""
+
     ref: BackgroundRef
     name: str
     reference_product: str
+    treats_waste: bool
     location: str | None
     unit: str
+    category: str | None
     relevance: float
 
     def summary_item(self) -> SummaryItem:
         """The hit as one item of a summary, carrying the reference that opens it."""
         return SummaryItem(
             label=self.name,
-            detail=self.location,
+            detail=_summary_detail(self.location, self.treats_waste),
             kind=self.ref.kind,
             database=self.ref.database,
             ref=self.ref.id,
@@ -224,6 +236,10 @@ class ElementaryFlowHit(BaseModel):
 
 
 class BackgroundExchange(BaseModel):
+    """One exchange of a background dataset: `type` says what it is, `side` where that puts it,
+    and `amount` is positive where it runs with its supplier; a negative one is a credit or a
+    correction of the publisher's."""
+
     input: BackgroundRef | ElementaryFlowRef | None
     type: ExchangeType
     side: Side
@@ -240,6 +256,7 @@ class BackgroundProcess(BaseModel):
     ref: BackgroundRef
     name: str
     reference_product: str
+    treats_waste: bool
     location: str | None
     unit: str
     classifications: list[str] = Field(default_factory=list)
@@ -251,7 +268,7 @@ class BackgroundProcess(BaseModel):
         """The process as the one item an inspection read."""
         item = SummaryItem(
             label=self.name,
-            detail=self.location,
+            detail=_summary_detail(self.location, self.treats_waste),
             kind=self.ref.kind,
             database=self.ref.database,
             ref=self.ref.id,
@@ -549,38 +566,40 @@ class Hotspot(BaseModel):
 
 class Cut(BaseModel):
     """What a flat contribution list leaves out: the share of the total the cut-off was set at,
-    how many parts fell under it and their share, and how many parts reach it past the list's
-    length and their share. A share sums the magnitudes of its parts, as the cut-off compares
-    them; `below_score` and `unlisted_score` sum their scores as they are signed, so the listed
-    scores plus both make the total. Over a total of 0 a part is no share of it, so the cut-off
-    sets aside nothing and both shares are None."""
+    how many parts fell under it with the sums of their positive and of their negative scores,
+    and how many parts reach it past the list's length with those two sums. A burden sum adds the
+    positive scores of its group and is at least 0; a credit sum adds the negative scores and is
+    at most 0, so the listed scores plus the four make the total. Over a total of 0 the cut-off
+    sets aside nothing and the sums are plain signed sums."""
 
     cutoff: float
     below: int
-    share: float | None
-    below_score: float
+    below_burdens: float
+    below_credits: float
     unlisted: int
-    unlisted_share: float | None
-    unlisted_score: float
+    unlisted_burdens: float
+    unlisted_credits: float
 
 
 def listed(scores: Sequence[float], total: float, top_n: int, cutoff: float) -> tuple[int, Cut]:
     """How many of the scores, ranked by falling magnitude, a flat list shows, at most top_n of
-    those that reach cutoff, and what it leaves out, each part signed and each share summed in
-    magnitude. Over a total of 0 no score is a share of it, so the list shows at most top_n parts,
-    the cut-off leaves none out of them and the rest is unlisted, each share none."""
+    those that reach cutoff, and what it leaves out, each group summed into its positive and its
+    negative scores. Over a total of 0 no score is a share of it, so the list shows at most top_n
+    parts, the cut-off leaves none out of them and the rest is unlisted."""
     fractions = [fraction_of(score, total) for score in scores]
     magnitudes = [abs(fraction) for fraction in fractions if fraction is not None]
     reaching = len(scores) if total == 0 else sum(1 for value in magnitudes if value >= cutoff)
     shown = min(top_n, reaching)
+    below = scores[reaching:]
+    unlisted = scores[shown:reaching]
     return shown, Cut(
         cutoff=cutoff,
         below=len(scores) - reaching,
-        share=None if total == 0 else sum(magnitudes[reaching:]),
-        below_score=sum(scores[reaching:]),
+        below_burdens=sum(score for score in below if score > 0),
+        below_credits=sum(score for score in below if score < 0),
         unlisted=reaching - shown,
-        unlisted_share=None if total == 0 else sum(magnitudes[shown:reaching]),
-        unlisted_score=sum(scores[shown:reaching]),
+        unlisted_burdens=sum(score for score in unlisted if score > 0),
+        unlisted_credits=sum(score for score in unlisted if score < 0),
     )
 
 
@@ -629,31 +648,56 @@ class Tree(BaseModel):
     truncated: bool
 
 
-class InputPart(BaseModel):
-    """One input of a foreground process and its part of the score."""
+AvoidedType = Literal["product", "waste"]
 
-    ref: BackgroundRef | LinkedProcessRef
+
+class InputPart(BaseModel):
+    """One input of a foreground process that is not avoided, and its part of the score."""
+
+    ref: BackgroundRef | ForegroundRef | LinkedProcessRef
     name: str
     location: str | None
     score: float
 
 
-class OwnPart(BaseModel):
-    """One of the product system's own processes: its direct emissions characterised, its
-    inputs, and the sum of both."""
+class AvoidedPart(BaseModel):
+    """One avoided exchange taken by a process, with its supplier and whether the counted score
+    holds it."""
 
-    ref: ForegroundRef
+    taken_by: ForegroundRef | LinkedProcessRef
+    taken_by_name: str
+    stage: str | None
+    exchange_id: uuid.UUID
+    type: AvoidedType
+    ref: BackgroundRef | ForegroundRef | LinkedProcessRef
+    name: str
+    location: str | None
+    score: float
+    counted: bool
+
+
+class OwnPart(BaseModel):
+    """One of the product system's own processes: the stage it belongs to, its direct emissions
+    characterised, its inputs, and the sum of both."""
+
+    ref: ForegroundRef | LinkedProcessRef
+    stage: str | None
+    name: str
+    location: str | None
     direct: float
     inputs: list[InputPart]
     score: float
 
 
 class OwnParts(BaseModel):
-    """The score and each own process's part of it, in the product system's process order; the
-    parts sum to the total."""
+    """The total and counted scores, the counted and separate process parts, and the avoided
+    exchanges of the split."""
 
     total: Score
+    counted: Score
     parts: list[OwnPart]
+    separate: list[OwnPart]
+    avoided: list[AvoidedPart]
 
 
 class InventoryRow(BaseModel):
@@ -913,9 +957,8 @@ class RunProgress(BaseModel):
 
 
 class RunDraft(BaseModel):
-    """What a caller posts: the key to pin, the sampling to do, each exchange at that key sending a
-    positive amount to a treatment, which runs it backwards, and the weighting sets whose totals the
-    run answers."""
+    """What a caller posts: the key to pin, the sampling to do, the weighting sets whose totals
+    the run answers, and what the run reports separately."""
 
     product_system_id: uuid.UUID
     at_hash: str
@@ -923,13 +966,13 @@ class RunDraft(BaseModel):
     methods: list[Method] = Field(default_factory=list)
     weighting_sets: list[WeightingSet] = Field(default_factory=list)
     config: MonteCarloConfig
-    treatments_run_backwards: list[str] = Field(default_factory=list)
+    separate: Separate = Field(default_factory=Separate)
 
 
 class RunState(BaseModel):
-    """One sampling run without what it answered: the key it was computed on, each exchange at
-    that key sending a positive amount to a treatment, which runs it backwards, the weighting sets
-    its totals answer, and where it got to. A listing answers runs so."""
+    """One sampling run without what it answered: the key it was computed on, the weighting sets
+    its totals answer, what it reports separately, and where it got to. A listing answers runs
+    so."""
 
     id: uuid.UUID
     product_system_id: uuid.UUID
@@ -938,7 +981,7 @@ class RunState(BaseModel):
     methods: list[Method] = Field(default_factory=list)
     weighting_sets: list[WeightingSet] = Field(default_factory=list)
     config: MonteCarloConfig
-    treatments_run_backwards: list[str] = Field(default_factory=list)
+    separate: Separate = Field(default_factory=Separate)
     status: RunStatus = "queued"
     progress: RunProgress = Field(default_factory=RunProgress)
     error: ErrorEnvelope | None = None
@@ -1250,13 +1293,20 @@ class Summarised(Protocol):
     @property
     def copied_from(self) -> CopiedFrom | None: ...
 
+    @property
+    def treats_waste(self) -> bool: ...
+
 
 class ProductSystemSummary(BaseModel):
+    """A product system as a listing shows it. A summary that states no `treats_waste` is one of
+    a system that makes a product."""
+
     id: uuid.UUID
     name: str
     description: str
     database: str
     hash: str
+    treats_waste: bool = False
     protected: bool = False
     copied_from: CopiedFrom | None = None
 
@@ -1270,6 +1320,7 @@ class ProductSystemSummary(BaseModel):
             description=system.description,
             database=system.database.name,
             hash=stored_hash if stored_hash is not None else (system.hash or ""),
+            treats_waste=system.treats_waste,
             protected=system.protected,
             copied_from=system.copied_from,
         )

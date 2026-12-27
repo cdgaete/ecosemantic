@@ -49,7 +49,7 @@ def test_summary(client: TestClient) -> None:
     answered = client.get(f"/api/databases/{FIXTURE_DB}/summary")
     assert answered.status_code == 200
     assert answered.json()["value"] == {
-        "processes": 12,
+        "processes": 14,
         "elementary_flows": 4,
         "indicators": 2,
         "units": 3,
@@ -62,7 +62,7 @@ def test_the_databases_listing_counts_each_databases_processes(client: TestClien
     assert listed["hint"] is None
     assert [entry["name"] for entry in listed["value"]] == [FIXTURE_DB, "looped"]
     counted = next(entry for entry in listed["value"] if entry["name"] == FIXTURE_DB)
-    assert counted == {**FIXTURE_DATABASE.model_dump(mode="json"), "processes": 12}
+    assert counted == {**FIXTURE_DATABASE.model_dump(mode="json"), "processes": 14}
 
 
 def test_an_engine_that_serves_no_database_is_led_to_its_sources(tmp_path: Path) -> None:
@@ -361,3 +361,34 @@ def test_factors(client: TestClient) -> None:
     unknown = client.get(f"{base}/m_0000000000/factors")
     assert unknown.status_code == 404
     assert "m_0000000000" in unknown.json()["message"]
+
+
+def test_a_treatment_and_a_correction_arrive_with_their_words_and_side(client: TestClient) -> None:
+    landfill = client.get(f"/api/databases/{FIXTURE_DB}/processes/{CODES['landfill']}").json()[
+        "value"
+    ]
+    assert landfill["treats_waste"] is True
+    assert [
+        (exchange["type"], exchange["side"], exchange["reference"], exchange["flow"])
+        for exchange in landfill["exchanges"]
+    ] == [
+        ("production", "input", True, "scrap metal"),
+        ("elementary", "output", False, "Methane, fossil"),
+    ]
+    board = client.get(f"/api/databases/{FIXTURE_DB}/processes/{CODES['board']}").json()["value"]
+    assert board["treats_waste"] is False
+    assert [
+        (exchange["type"], exchange["side"], exchange["flow"], exchange["amount"])
+        for exchange in board["exchanges"]
+    ] == [
+        ("production", "output", "fibreboard", 1.0),
+        ("product", "input", "wood", 1.2),
+        ("waste", "output", "scrap metal", 0.1),
+        ("product", "input", "electricity", -0.3),
+    ]
+    hits = client.get(
+        f"/api/databases/{FIXTURE_DB}/processes", params={"query": "landfill"}
+    ).json()["items"]
+    assert [(hit["name"], hit["treats_waste"]) for hit in hits] == [
+        ("scrap metal, to landfill", True)
+    ]

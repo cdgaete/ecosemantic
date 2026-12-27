@@ -16,6 +16,8 @@ import { ReportEditor } from '@/editors/reports/ReportEditor'
 import { ReportReading } from '@/editors/reports/ReportReading'
 import { ReportVersion } from '@/editors/reports/ReportVersion'
 import { ReportsList } from '@/editors/reports/ReportsList'
+import { TemplatePage } from '@/editors/templates/TemplatePage'
+import { TemplatesPage } from '@/editors/templates/TemplatesPage'
 import { ResultsEditor } from '@/editors/results/ResultsEditor'
 import { SimulationEditor } from '@/editors/simulation/SimulationEditor'
 import { SystemEditor, VersionEditor } from '@/editors/system/SystemEditor'
@@ -25,6 +27,7 @@ import { RequestDialog } from '@/requests/RequestDialog'
 import { Toaster } from 'sonner'
 import { Window } from '@/window/Window'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { Guard, PageGuard } from '@/window/Guard'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
@@ -37,6 +40,7 @@ function TokenKeeper() {
 }
 
 export function Screens() {
+  const { pathname } = useLocation()
   return (
     <TooltipProvider>
       <TokenKeeper />
@@ -51,6 +55,8 @@ export function Screens() {
           <Route path="databases" element={<DatabasesEditor />} />
           <Route path="databases/:name/*" element={<ExplorerEditor />} />
           <Route path="brand" element={<BrandPage />} />
+          <Route path="templates" element={<TemplatesPage />} />
+          <Route path="templates/:id" element={<TemplatePage />} />
           <Route path="copies/:pending" element={<CopyScreen />} />
           <Route path="reports" element={<ReportsList />} />
           <Route path="reports/:id/history" element={<ReportHistory />} />
@@ -62,7 +68,9 @@ export function Screens() {
           <Route path="*" element={<NoEditor />} />
         </Route>
       </Routes>
-      <RequestDialog />
+      <Guard part="The dialog" path={pathname}>
+        <RequestDialog />
+      </Guard>
       <Toaster />
     </TooltipProvider>
   )
@@ -76,9 +84,11 @@ function HeldStream() {
 export function App({ router = true }: { router?: boolean }) {
   const screens = <Screens />
   return (
-    <QueryClientProvider client={client}>
-      {router ? <BrowserRouter>{screens}</BrowserRouter> : screens}
-      <HeldStream />
-    </QueryClientProvider>
+    <PageGuard>
+      <QueryClientProvider client={client}>
+        {router ? <BrowserRouter>{screens}</BrowserRouter> : screens}
+        <HeldStream />
+      </QueryClientProvider>
+    </PageGuard>
   )
 }

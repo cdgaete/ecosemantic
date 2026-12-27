@@ -9,6 +9,7 @@ import type {
   ListedReport,
   MethodListing,
   NarrativeBlock,
+  NamedGroup,
   ReportDocument,
   ReportLogEntry,
   ReportWritten,
@@ -17,6 +18,7 @@ import type {
   ReportAnswer,
 } from '@/api/types'
 import { useUi } from '@/store/ui'
+import { expectNoAxeViolations } from './axe'
 import { FakeSource } from './fakeSource'
 import report from './fixtures/report.json'
 import reports from './fixtures/reports.json'
@@ -63,9 +65,48 @@ const deletedListed = reportsDeleted as Answer<ListedReport[]>
 const id = held.value.document.id
 const address = '/reports/' + id + '/edit'
 const section = held.value.sections[0]
+const openingSlots = held.value.opening === null ? 0 : held.value.opening.items.length + 1
 const prose = held.value.blocks.read as HydratedNarrative
-const written = held.value.document.groups[0].blocks[0] as NarrativeBlock
+function numbered(document: ReportDocument): NamedGroup {
+  const found = document.groups.find((group) => group.place === 'section')
+  if (found === undefined) throw new Error('the recorded report holds no numbered group')
+  return found
+}
+
+const written = numbered(held.value.document).blocks[0] as NarrativeBlock
 const BODY_OF = 'Body of ' + prose.title
+const PROMPT = 'Write what the footprint is made of.'
+
+function prompted(): ReportAnswer {
+  const answer = structuredClone(held) as ReportAnswer
+  const documentBlock = numbered(answer.value.document).blocks.find((one) => one.id === 'read') as NarrativeBlock
+  documentBlock.body = ''
+  documentBlock.prompt = PROMPT
+  documentBlock.declared_ranks = []
+  documentBlock.declared_signs = []
+  documentBlock.pinned = {}
+  documentBlock.pinned_hashes = {}
+  documentBlock.pinned_sources = {}
+  const block = answer.value.blocks.read as HydratedNarrative
+  block.prompt = PROMPT
+  block.runs = null
+  block.parts = []
+  block.moved = []
+  block.check = {
+    ...block.check,
+    rendered: null,
+    terms: {},
+    missing: ['the text is still to be written: ' + PROMPT],
+    causes: ['prompt_unanswered'],
+    bare_numbers: [],
+    claim_errors: [],
+    staleness: 'none',
+    moved: [],
+    moved_sources: [],
+    open_points: ['the text is still to be written: ' + PROMPT],
+  }
+  return answer
+}
 
 function entry(seq: number): ReportLogEntry {
   return { seq, timestamp: '2026-12-12T13:05:27.970449Z', actor: { id: null, kind: 'person', name: 'Carlos' }, message: 'wrote the report' }
@@ -189,6 +230,49 @@ describe('a narrative typed where it stands', () => {
     )
   })
 
+  it('inserts the figure of a run table cell clicked while the body is edited', async () => {
+    const shown = structuredClone(held)
+    const spread = shown.value.sections[0].items.find((item) => item.id === 'spread')
+    if (spread === undefined) throw new Error('the recorded report holds no spread block')
+    spread.table = true
+    vi.mocked(api.report).mockResolvedValue(shown)
+    renderAt(address, <Screens />)
+    const element = await screen.findByRole('textbox', { name: BODY_OF })
+    fireEvent.focus(element)
+    const tail = element.lastChild
+    if (tail === null) throw new Error('the body holds no last child')
+    caretIn(tail, tail.textContent?.length ?? 0)
+    fireEvent.keyUp(element)
+    const cell = within(document.querySelector('[data-block="spread"]') as HTMLElement).getByRole('button', { name: '4.14' })
+    fireEvent.mouseDown(cell)
+    fireEvent.click(cell)
+    expect(element.querySelector('[data-placeholder="{{run:spread:m_bff077f3bd:median}}"]')).toBeInTheDocument()
+    leaves(element)
+    await waitFor(() => expect(api.replaceReportBlock).toHaveBeenCalledTimes(1))
+    const [, , sent] = vi.mocked(api.replaceReportBlock).mock.calls[0]
+    expect((sent.block as NarrativeBlock).body).toBe(
+      'Electricity and steel make {{sum(share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c,share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c)}} of the footprint.{{run:spread:m_bff077f3bd:median}}',
+    )
+  })
+
+  it.each([
+    ['a parameter value', 'parameters', '0.250', '{{param:widget:frame_mass}}'],
+    ['a matrix cell', 'matrix', '1.67', '{{part:matrix:m_bff077f3bd:frame_production}}'],
+    ['a matrix total', 'matrix', '4.16', '{{total:matrix:m_bff077f3bd}}'],
+  ])('inserts the figure of %s clicked while the body is edited', async (_named, block, cellName, placeholder) => {
+    renderAt(address, <Screens />)
+    const element = await screen.findByRole('textbox', { name: BODY_OF })
+    fireEvent.focus(element)
+    const tail = element.lastChild
+    if (tail === null) throw new Error('the body holds no last child')
+    caretIn(tail, tail.textContent?.length ?? 0)
+    fireEvent.keyUp(element)
+    const cell = within(document.querySelector('[data-block="' + block + '"]') as HTMLElement).getByRole('button', { name: cellName })
+    fireEvent.mouseDown(cell)
+    fireEvent.click(cell)
+    expect(element.querySelector('[data-placeholder="' + placeholder + '"]')).toBeInTheDocument()
+  })
+
   it('keeps the text a refused write was made of', async () => {
     vi.mocked(api.replaceReportBlock).mockRejectedValue(
       new ApiError(400, { error: 'invalid', message: 'score:widget:m_0000000000: the report holds no value', details: {} }),
@@ -199,6 +283,20 @@ describe('a narrative typed where it stands', () => {
     leaves(element)
     expect(await screen.findByText('score:widget:m_0000000000: the report holds no value')).toBeInTheDocument()
     expect(element).toHaveTextContent('Water is scored too.')
+  })
+
+  it('shows the refusal of prose holding Markdown at the narrative', async () => {
+    const message =
+      'line 1, column 5: an asterisk. A narrative is plain text: no Markdown, one paragraph per line, a blank line between paragraphs.'
+    vi.mocked(api.replaceReportBlock).mockRejectedValue(
+      new ApiError(400, { error: 'invalid', message, details: {} }),
+    )
+    renderAt(address, <Screens />)
+    const element = await screen.findByRole('textbox', { name: BODY_OF })
+    element.append(document.createTextNode(' **bold**'))
+    leaves(element)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(element).toHaveTextContent('**bold**')
   })
 
   it('lists what moved and accepts the current figures of a stale narrative', async () => {
@@ -220,7 +318,7 @@ describe('a narrative typed where it stands', () => {
   it('places no text block left empty where + was pressed', async () => {
     renderAt(address, <Screens />)
     const slots = await screen.findAllByRole('button', { name: '+ add a block' })
-    fireEvent.pointerDown(slots[0], { button: 0, ctrlKey: false })
+    fireEvent.pointerDown(slots[openingSlots], { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Text — prose with live figures' }))
     const element = await screen.findByRole('textbox', { name: 'Prose' })
     leaves(element)
@@ -231,7 +329,7 @@ describe('a narrative typed where it stands', () => {
   it('places a text block holding a sentence at the place it was pressed', async () => {
     renderAt(address, <Screens />)
     const slots = await screen.findAllByRole('button', { name: '+ add a block' })
-    fireEvent.pointerDown(slots[0], { button: 0, ctrlKey: false })
+    fireEvent.pointerDown(slots[openingSlots], { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Text — prose with live figures' }))
     const element = await screen.findByRole('textbox', { name: 'Prose' })
     element.textContent = 'A sentence about the study.'
@@ -243,9 +341,93 @@ describe('a narrative typed where it stands', () => {
       base: held.value.seq,
       group_id: section.id,
       position: 0,
-      block: { kind: 'narrative', body: 'A sentence about the study.' },
+      block: { kind: 'narrative', body: 'A sentence about the study.', prompt: '' },
     })
     expect(sent.block.id).toMatch(/^b_/)
+  })
+})
+
+describe('a prompt where prose will stand', () => {
+  it('shows the prompt in grey, describes the editable, leaves on typing and returns when emptied', async () => {
+    vi.mocked(api.report).mockResolvedValue(prompted())
+    const view = renderAt(address, <Screens />)
+    const element = await screen.findByRole('textbox', { name: BODY_OF })
+    expect(element).toHaveTextContent('')
+    expect(screen.getByText(PROMPT)).toHaveClass('text-muted-foreground')
+    const label = screen.getByText('Still to be written')
+    expect(label).toBeInTheDocument()
+    expect(label.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(element).toHaveAccessibleDescription(PROMPT)
+    await expectNoAxeViolations(view.container)
+    fireEvent.focus(element)
+    element.append(document.createTextNode('W'))
+    fireEvent.input(element)
+    expect(screen.queryByText(PROMPT)).toBeNull()
+    expect(screen.queryByText('Still to be written')).toBeNull()
+    element.textContent = ''
+    fireEvent.input(element)
+    expect(screen.getByText(PROMPT)).toBeInTheDocument()
+    expect(screen.getByText('Still to be written')).toBeInTheDocument()
+  })
+
+  it('leaves an empty prompt body without writing', async () => {
+    vi.mocked(api.report).mockResolvedValue(prompted())
+    renderAt(address, <Screens />)
+    const element = await screen.findByRole('textbox', { name: BODY_OF })
+    fireEvent.focus(element)
+    leaves(element)
+    await waitFor(() => expect(api.report).toHaveBeenCalled())
+    expect(api.replaceReportBlock).not.toHaveBeenCalled()
+  })
+
+  it('writes the typed body with an empty prompt and Undo restores the prompt', async () => {
+    vi.mocked(api.report).mockResolvedValue(prompted())
+    vi.mocked(api.restoreReport).mockResolvedValue(writtenBlock(held.value.document, 2))
+    renderAt(address, <Screens />)
+    const element = await screen.findByRole('textbox', { name: BODY_OF })
+    fireEvent.focus(element)
+    element.append(document.createTextNode('The footprint is mostly electricity.'))
+    fireEvent.input(element)
+    leaves(element)
+    await waitFor(() => expect(api.replaceReportBlock).toHaveBeenCalledTimes(1))
+    const [, blockId, sent] = vi.mocked(api.replaceReportBlock).mock.calls[0]
+    expect(blockId).toBe('read')
+    expect((sent.block as NarrativeBlock).body).toBe('The footprint is mostly electricity.')
+    expect((sent.block as NarrativeBlock).prompt).toBe('')
+    expect(await screen.findByText('Wrote the text')).toBeInTheDocument()
+    const bar = screen.getByRole('toolbar', { name: 'Edit view' })
+    await waitFor(() => expect(within(bar).getByRole('button', { name: 'Undo' })).toBeEnabled())
+    fireEvent.click(within(bar).getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(api.restoreReport).toHaveBeenCalledWith(id, { actor: 'Carlos', base: 2, seq: 1 }))
+  })
+
+  it('empties a body already written without showing a prompt', async () => {
+    renderAt(address, <Screens />)
+    const element = await screen.findByRole('textbox', { name: BODY_OF })
+    fireEvent.focus(element)
+    element.textContent = ''
+    fireEvent.input(element)
+    expect(screen.queryByText('Still to be written')).toBeNull()
+    leaves(element)
+    await waitFor(() => expect(api.replaceReportBlock).toHaveBeenCalledTimes(1))
+    const [, blockId, sent] = vi.mocked(api.replaceReportBlock).mock.calls[0]
+    expect(blockId).toBe('read')
+    expect((sent.block as NarrativeBlock).body).toBe('')
+    expect((sent.block as NarrativeBlock).prompt).toBe('')
+  })
+
+  it('offers no Undo for a change of prose that answered no prompt', async () => {
+    renderAt(address, <Screens />)
+    const element = await screen.findByRole('textbox', { name: BODY_OF })
+    fireEvent.focus(element)
+    element.append(document.createTextNode(' More.'))
+    fireEvent.input(element)
+    leaves(element)
+    await waitFor(() => expect(api.replaceReportBlock).toHaveBeenCalledTimes(1))
+    const bar = screen.getByRole('toolbar', { name: 'Edit view' })
+    expect(within(bar).getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.queryByText('Wrote the text')).toBeNull()
+    expect(screen.queryByText('Changed the prose')).toBeNull()
   })
 })
 
@@ -258,7 +440,7 @@ describe('a write an agent makes while the prose is typed', () => {
   }
 
   function rewritesBody(value: HydratedReport, body: string): void {
-    ;(value.document.groups[0].blocks[0] as NarrativeBlock).body = body
+    ;(numbered(value.document).blocks[0] as NarrativeBlock).body = body
     ;(value.blocks.read as HydratedNarrative).parts = [{ kind: 'text', text: body }]
   }
 
@@ -350,7 +532,7 @@ describe('the body the person writes and leaves', () => {
   function holds(body: string): number {
     const answer = structuredClone(held) as ReportAnswer
     answer.value.seq = next
-    ;(answer.value.document.groups[0].blocks[0] as NarrativeBlock).body = body
+    ;(numbered(answer.value.document).blocks[0] as NarrativeBlock).body = body
     ;(answer.value.blocks.read as HydratedNarrative).parts = [{ kind: 'text', text: body }]
     vi.mocked(api.report).mockResolvedValue(answer)
     next += 1

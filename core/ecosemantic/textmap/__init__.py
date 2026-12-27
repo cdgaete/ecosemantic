@@ -8,7 +8,8 @@ import uuid
 from collections.abc import Callable, Sequence
 
 from ecosemantic.errors import Invalid, MapTooLarge
-from ecosemantic.geometry import ROW_HEIGHT, Placement, StageRegions, linked_code
+from ecosemantic.geometry import ROW_HEIGHT, Placement, StageRegions
+from ecosemantic.model.arrows import linked_code
 from ecosemantic.model.entities import Exchange, ProductSystem
 from ecosemantic.model.refs import SystemRef
 from ecosemantic.quantity import written

@@ -20,6 +20,7 @@ from ecosemantic.package.package import (
     read_head,
     read_history,
     read_package,
+    read_summary,
     read_version,
     returned,
     unzip_package,
@@ -58,6 +59,21 @@ def test_write_then_read(
     assert read_version(tmp_path, product_system.id, entry.result_hash).hash == entry.result_hash
     with pytest.raises(NotFound):
         read_version(tmp_path, product_system.id, "0" * 64)
+
+
+def test_the_record_states_whether_the_reference_process_treats_waste(
+    product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
+) -> None:
+    treating = product_system.model_copy(deep=True)
+    treating.process(treating.reference_process).treats_waste = True
+    write_package(treating, tmp_path, AGENT, "created", resolver)
+    record_path = tmp_path / SIDECAR_DIR / "product_system.json"
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    assert record["treats_waste"] is True
+    assert read_summary(tmp_path).treats_waste is True
+    del record["treats_waste"]
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+    assert read_summary(tmp_path).treats_waste is False
 
 
 def test_second_write_needs_the_current_hash(
@@ -347,3 +363,19 @@ def test_a_restore_refuses_a_version_that_does_not_hash_to_its_key(
     assert read_head(tmp_path).entry.seq == 2
     with pytest.raises(Invalid, match=f"version {first.result_hash} of product system"):
         read_history(tmp_path)
+
+
+def test_an_openlca_return_turning_an_amount_below_zero_is_refused_by_exchange_name(
+    product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
+) -> None:
+    retained, exported = _export(product_system, resolver, tmp_path)
+    tshirt = product_system.process("tshirt")
+    path = exported / "processes" / f"{tshirt.id}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    target = next(e for e in data["exchanges"] if e["internalId"] == 2)
+    target["amount"] = -float(target["amount"])
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(Invalid) as caught:
+        returned_from(retained, exported)
+    assert tshirt.exchanges[1].name in str(caught.value)
+    assert len(read_log(retained)) == 1

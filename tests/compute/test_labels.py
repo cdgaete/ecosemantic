@@ -144,7 +144,7 @@ def test_sources_of_one_system_are_labelled_by_case() -> None:
     ]
     names = {BASE: "copper cathode", OTHER: "copper anode"}
     assert source_labels(sources, names) == {
-        "base": "base",
+        "base": "copper cathode",
         "ppa": "PPA solar 60%",
         "other": "copper anode",
     }
@@ -152,13 +152,39 @@ def test_sources_of_one_system_are_labelled_by_case() -> None:
 
 
 def test_a_source_alone_on_its_system_is_labelled_by_its_system() -> None:
-    sources = [
-        SourceRef(
-            alias="ppa",
-            product_system_id=BASE,
-            content_hash=CONTENT_HASH,
-            variant="PPA solar 60%",
-        )
-    ]
+    sources = [SourceRef(alias="ppa", product_system_id=BASE, content_hash=CONTENT_HASH)]
     assert source_labels(sources, {BASE: "copper cathode"}) == {"ppa": "copper cathode"}
     assert source_labels(sources, {}) == {"ppa": "ppa"}
+
+
+def test_a_source_label_comes_first_then_its_variant_then_its_system_name_then_its_alias() -> None:
+    labelled = SourceRef(
+        alias="a",
+        label="Author label",
+        product_system_id=BASE,
+        content_hash=CONTENT_HASH,
+        variant="Case",
+    )
+    variant = SourceRef(
+        alias="b",
+        product_system_id=BASE,
+        content_hash=CONTENT_HASH,
+        variant="Case",
+    )
+    system = SourceRef(alias="c", product_system_id=BASE, content_hash=CONTENT_HASH)
+    names = {BASE: "copper cathode"}
+    assert source_labels([labelled], names) == {"a": "Author label"}
+    assert source_labels([variant], names) == {"b": "Case"}
+    assert source_labels([system], names) == {"c": "copper cathode"}
+    assert source_labels([system], {}) == {"c": "c"}
+
+
+def test_two_sources_on_one_system_with_no_label_or_variant_are_told_apart_by_alias() -> None:
+    sources = [
+        SourceRef(alias="base", product_system_id=BASE, content_hash=CONTENT_HASH),
+        SourceRef(alias="other", product_system_id=BASE, content_hash=CONTENT_HASH),
+    ]
+    assert source_labels(sources, {BASE: "copper cathode"}) == {
+        "base": "copper cathode (base)",
+        "other": "copper cathode (other)",
+    }

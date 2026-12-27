@@ -2,12 +2,14 @@ import { Fragment, useState } from 'react'
 import { useContributions } from '@/api/queries'
 import type { Score, Total, VariantScores } from '@/api/types'
 import { cutNotice, formatAmount, formatShare, formatUnit, indicatorLabel, methodById, weightingSetName } from '@/lib/format'
+import { DIRECT_TOP_LINE, DIRECT_WORD } from '@/lib/shares'
 import { cn } from '@/lib/utils'
 import { RequestAction } from '@/requests/RequestAction'
 import { DataTable, NUMERIC, type Column } from '@/window/DataTable'
 import { EditorHeader } from '@/window/EditorHeader'
 import { Hint } from '@/window/Hint'
 import { Icon } from '@/window/Icon'
+import { PINNED_HEAD, TABLE, TABLE_BOX } from '@/window/pinned'
 import { Section } from '@/window/Section'
 import { demandOf } from './params'
 import type { Result } from './ResultsEditor'
@@ -58,13 +60,20 @@ function Children({ result, score, by, cutoff, byMethod, byIndicator }: { result
   if (parts.error) return <tr><td colSpan={99} className="px-2 text-destructive">{parts.error.message}</td></tr>
   if (!parts.data) return <tr><td colSpan={99} className="px-2 text-muted-foreground">{result.waiting}</td></tr>
   const rows = by === 'process' ? (parts.data.value.processes ?? []).map((h) => ({ key: `${h.ref.kind === 'background' ? h.ref.id : h.ref.code}`, icon: h.ref.kind === 'foreground' ? ('process' as const) : ('product' as const), name: h.location ? `${h.name} · ${h.location}` : h.name, share: h.fraction, score: h.score })) : (parts.data.value.flows ?? []).map((f) => ({ key: f.flow.id, icon: 'elementary' as const, name: `${f.name} (${f.sub_compartment ? `${f.compartment} / ${f.sub_compartment}` : f.compartment})`, share: f.fraction, score: f.score }))
-  const cut = cutNotice(parts.data.value.cut)
+  const cut = cutNotice(parts.data.value.cut, parts.data.value.total.value, by, 20)
   return (
     <>
       {parts.data.hint ? (
         <tr>
           <td colSpan={99} className="px-2 pl-7 text-xs text-muted-foreground">
             {parts.data.hint}
+          </td>
+        </tr>
+      ) : null}
+      {by === 'process' ? (
+        <tr>
+          <td colSpan={99} className="px-2 pl-7 text-xs text-muted-foreground">
+            {DIRECT_TOP_LINE}
           </td>
         </tr>
       ) : null}
@@ -81,7 +90,7 @@ function Children({ result, score, by, cutoff, byMethod, byIndicator }: { result
             <span className="flex flex-wrap items-center gap-1">
               <Icon name={r.icon} />
               {r.name}
-              <span className="text-muted-foreground">· {formatShare(r.share)}</span>
+              <span className="text-muted-foreground">· {by === 'process' ? `${DIRECT_WORD} ${formatShare(r.share)}` : formatShare(r.share)}</span>
             </span>
           </td>
           {byMethod ? <td className="hidden border-r border-b @lg:table-cell" /> : null}
@@ -135,8 +144,8 @@ export function ImpactPage({ result }: { result: Result }) {
         </div>
         {!value && !impact.error ? <p className="text-muted-foreground">{result.waiting}</p> : null}
         {value ? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse border text-[12.5px]">
+          <div className={TABLE_BOX}>
+            <table className={TABLE}>
               <thead>
                 <tr>
                   {[
@@ -147,7 +156,7 @@ export function ImpactPage({ result }: { result: Result }) {
                     { text: 'Unit', right: false, wide: false },
                     ...(params?.variants ?? []).map((v) => ({ text: `${v} (Δ)`, right: true, wide: true })),
                   ].map((h) => (
-                    <th key={h.text} className={cn('border-r border-b bg-chrome px-2 py-1 font-normal', h.right ? 'text-right' : 'text-left', h.wide && 'hidden @lg:table-cell')}>
+                    <th key={h.text} className={cn(PINNED_HEAD, 'border-r border-b bg-chrome px-2 py-1 font-normal', h.right ? 'text-right' : 'text-left', h.wide && 'hidden @lg:table-cell')}>
                       {h.text}
                     </th>
                   ))}

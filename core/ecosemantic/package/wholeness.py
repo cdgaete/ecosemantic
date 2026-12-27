@@ -47,14 +47,24 @@ def treats(e: o.Exchange, kind: o.FlowType | None) -> bool:
     return kind == o.FlowType.WASTE_FLOW and bool(e.is_input) and bool(e.is_quantitative_reference)
 
 
+def takes_provider_from(kind: o.FlowType | None, *, is_input: bool, reference: bool) -> bool:
+    """Whether an exchange of this side and reference mark is a product input or a waste output,
+    so another process provides it."""
+    if reference:
+        return False
+    if kind == o.FlowType.PRODUCT_FLOW:
+        return is_input
+    return kind == o.FlowType.WASTE_FLOW and not is_input
+
+
 def takes_provider(e: o.Exchange, kind: o.FlowType | None) -> bool:
     """Whether the exchange is a product input or a waste output that is not the reference, so
     another process provides it."""
-    if e.is_quantitative_reference:
-        return False
-    if kind == o.FlowType.PRODUCT_FLOW:
-        return bool(e.is_input)
-    return kind == o.FlowType.WASTE_FLOW and not e.is_input
+    return takes_provider_from(
+        kind,
+        is_input=bool(e.is_input),
+        reference=bool(e.is_quantitative_reference),
+    )
 
 
 def providers(

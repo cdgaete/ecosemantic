@@ -12,6 +12,7 @@ from ecosemantic.model.entities import (
     HASH_RE,
     Exchange,
     Parameter,
+    Process,
     ProductSystem,
     Scenario,
     Uncertainty,
@@ -61,7 +62,7 @@ def _input(ref: ExchangeInput | None) -> list[str]:
 
 
 def _exchange(code: str, exchange: Exchange) -> dict[str, JsonValue]:
-    return {
+    projection: dict[str, JsonValue] = {
         "process": code,
         "type": exchange.type,
         "input": _input(exchange.input),
@@ -71,22 +72,29 @@ def _exchange(code: str, exchange: Exchange) -> dict[str, JsonValue]:
         "formula": exchange.formula,
         "uncertainty": _uncertainty(exchange),
     }
+    if exchange.avoided:
+        projection["avoided"] = True
+    return projection
+
+
+def _activity(activity: Process) -> dict[str, JsonValue]:
+    projection: dict[str, JsonValue] = {
+        "code": activity.code,
+        "name": activity.name,
+        "unit": activity.unit,
+        "location": activity.location,
+        "reference_product": activity.reference_product,
+    }
+    if activity.treats_waste:
+        projection["treats_waste"] = True
+    return projection
 
 
 def canonical_model(product_system: ProductSystem) -> list[list[dict[str, JsonValue]]]:
     """The processes and the exchanges of the canonical projection: the model, without the
     parameter space."""
     processes: list[dict[str, JsonValue]] = sorted(
-        (
-            {
-                "code": a.code,
-                "name": a.name,
-                "unit": a.unit,
-                "location": a.location,
-                "reference_product": a.reference_product,
-            }
-            for a in product_system.processes
-        ),
+        (_activity(a) for a in product_system.processes),
         key=lambda a: str(a["code"]),
     )
     exchanges: list[dict[str, JsonValue]] = sorted(

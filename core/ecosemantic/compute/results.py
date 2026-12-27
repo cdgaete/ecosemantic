@@ -12,6 +12,7 @@ from ecosemantic.model.entities import Method, method_by_id
 from ecosemantic.model.refs import Database, DemandItem
 from ecosemantic.model.summary import Summary, SummaryScore
 from ecosemantic.ports.types import (
+    AvoidedPart,
     Cut,
     Decomposition,
     FlowHotspot,
@@ -26,9 +27,8 @@ from ecosemantic.ports.types import (
 
 class VariantScores(BaseModel):
     """One variant's scores and its difference from the base, method by method, with the
-    processes of each loop in the variant that holds a credit, whose delivery no check decides,
-    and each exchange of the variant sending a positive amount to a treatment, which runs it
-    backwards. `scores` are the point values and `deltas` each one less the base's, with or
+    processes of each loop in the variant that holds a credit, whose delivery no check decides.
+    `scores` are the point values and `deltas` each one less the base's, with or
     without a Monte Carlo block; `total_deltas` holds, in the order of `totals`, each total less
     the base's total of the same set, and none where either gives none. A pair is the base's and
     the variant's draws at one position, over the first draws of each up to the shorter run,
@@ -43,7 +43,6 @@ class VariantScores(BaseModel):
     total_deltas: list[float | None]
     credit_loops: list[list[str]]
     linked_credit_loops: list[LinkedLoop] = Field(default_factory=list)
-    treatments_run_backwards: list[str] = Field(default_factory=list)
     uncertainty: MonteCarloResult | None = None
     paired_deltas: list[PairedDelta] | None = None
 
@@ -60,9 +59,8 @@ class ImpactResult(BaseModel):
     """The characterised score of a product system over the database build `database` names, for
     the `demand` it scored: each item's reference and amount, with the one the calculation
     resolved to when the caller named none. It carries variants and uncertainty, the processes of
-    each loop holding a credit, whose delivery no check decides, the links the score was taken
-    behind, and each exchange sending a positive amount to a treatment, which runs it backwards
-    and scores its emissions as credits. `methods` lists every method scored once, in the order
+    each loop holding a credit, whose delivery no check decides, and the links the score was
+    taken behind. `methods` lists every method scored once, in the order
     `scores`, each variant's `scores` and each Monte Carlo category follow, and a score names its
     method by `method_id`. `totals` holds one total per weighting set of the family the methods
     belong to, each resting on the method's value choices. `product_system_id` and `at_hash`
@@ -78,7 +76,7 @@ class ImpactResult(BaseModel):
     totals: list[Total] = Field(default_factory=list)
     linked_credit_loops: list[LinkedLoop] = Field(default_factory=list)
     links_behind: list[PinBehind] = Field(default_factory=list)
-    treatments_run_backwards: list[str] = Field(default_factory=list)
+    credit_inside: list[str] = Field(default_factory=list)
     variants: list[VariantScores] = Field(default_factory=list)
     uncertainty: MonteCarloResult | None = None
     product_system_id: uuid.UUID | None = None
@@ -101,16 +99,14 @@ class ImpactResult(BaseModel):
 
 class InventoryResult(BaseModel):
     """What an inventory carries beside its rows: the database build `database` names, the
-    processes of each loop holding a credit, whose delivery no check decides, each exchange
-    sending a positive amount to a treatment, which runs it backwards, and the amounts set aside
-    as float64 residue: those at or below `floor`, which `dropped` counts."""
+    processes of each loop holding a credit, whose delivery no check decides, and the amounts
+    set aside as float64 residue: those at or below `floor`, which `dropped` counts."""
 
     database: Database
     credit_loops: list[list[str]]
     floor: float
     dropped: int
     linked_credit_loops: list[LinkedLoop] = Field(default_factory=list)
-    treatments_run_backwards: list[str] = Field(default_factory=list)
 
 
 def _absent(value: object) -> bool:
@@ -121,15 +117,20 @@ def _absent(value: object) -> bool:
 class ContributionResult(BaseModel):
     """One decomposition of a total over the database build `database` names: flat over
     emitters, nested over paths, flat over flows, or split over life-cycle stages, with the
-    processes of each loop holding a credit, whose delivery no check decides, and each exchange
-    sending a positive amount to a treatment, which runs it backwards. `cut` is what a flat list
-    leaves out, under its cut-off and past its length, and a tree holds its own `truncated`
+    processes of each loop holding a credit, whose delivery no check decides. `cut` is what a
+    flat list leaves out, under its cut-off and past its length, and a tree holds its own
+    `truncated`
     beside none. The rows the axis does not name hold nothing, and a dump leaves out each of the
-    six that holds nothing, so a reader finds only the row its axis names and no row of the
+    rows that holds nothing, so a reader finds only the row its axis names and no row of the
     others. `method` is the method of `total`, which names it by `method_id`, and `variant` is
     the case or the scenario it decomposed, none for the base. `product_system_id` and
     `at_hash` name the stored system the decomposition was read from and the hash it was
-    calculated at, both None for a system no store holds."""
+    calculated at, both None for a system no store holds. A split by stage lists the avoided
+    products reported separately in `avoided_products`, empty where there are none, with an amount
+    and no
+    share; `without_avoided` is the score of its stages, which every fraction and the cut-off
+    are of, and `avoided_total` is the sum of the avoided products. Each of these three is left
+    out of a dump where it is None."""
 
     database: Database
     by: Decomposition
@@ -137,12 +138,15 @@ class ContributionResult(BaseModel):
     total: Score
     credit_loops: list[list[str]]
     linked_credit_loops: list[LinkedLoop] = Field(default_factory=list)
-    treatments_run_backwards: list[str] = Field(default_factory=list)
+    credit_inside: list[str] = Field(default_factory=list)
     processes: list[Hotspot] | None = Field(default=None, exclude_if=_absent)
     root: TreeNode | None = Field(default=None, exclude_if=_absent)
     truncated: bool | None = Field(default=None, exclude_if=_absent)
     flows: list[FlowHotspot] | None = Field(default=None, exclude_if=_absent)
     stages: list[StagePart] | None = Field(default=None, exclude_if=_absent)
+    avoided_products: list[AvoidedPart] | None = Field(default=None, exclude_if=_absent)
+    without_avoided: Score | None = Field(default=None, exclude_if=_absent)
+    avoided_total: Score | None = Field(default=None, exclude_if=_absent)
     cut: Cut | None = Field(default=None, exclude_if=_absent)
     variant: str | None = None
     product_system_id: uuid.UUID | None = None
@@ -163,6 +167,12 @@ class ContributionResult(BaseModel):
         carried = sorted(name for name in set(_ROWS.values()) if getattr(self, name) is not None)
         if carried != [_ROWS[self.by]]:
             raise ValueError(f"by={self.by!r} carries {_ROWS[self.by]}, not {carried}")
+        if self.by != "stage" and (
+            self.avoided_products is not None
+            or self.without_avoided is not None
+            or self.avoided_total is not None
+        ):
+            raise ValueError(f"by={self.by!r} carries {_ROWS[self.by]}, not avoided_products")
         return self
 
 

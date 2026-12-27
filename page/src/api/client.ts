@@ -19,6 +19,7 @@ import type {
   ElementaryFlowHit,
   ErrorEnvelope,
   Factor,
+  Holding,
   ImpactArguments,
   ImpactResult,
   InventoryArguments,
@@ -26,10 +27,12 @@ import type {
   Install,
   InstallDraft,
   Json,
+  Language,
   ListedDatabase,
   ListedReport,
   Listing,
   LogEntry,
+  LookSettings,
   NamedGroup,
   ParameterSpace,
   PendingCopy,
@@ -37,6 +40,7 @@ import type {
   MethodFamily,
   MethodListing,
   MonteCarloConfig,
+  Outline,
   Page,
   PlacedBlock,
   ProcessHit,
@@ -50,16 +54,21 @@ import type {
   Rerun,
   ReportFormat,
   ReportSummary,
+  ReportTemplate,
   ReportWritten,
+  ReportedSeparately,
   SourceRef,
   Run,
   RunState,
   ServerInfo,
   StartRunArguments,
+  StoredTemplate,
   SystemCard,
   SystemRead,
   SystemRow,
   Term,
+  TemplateSections,
+  TemplateSummary,
   Unchanged,
   ValidationReport,
   Value,
@@ -166,6 +175,7 @@ function query(params: Record<string, string | number | string[] | undefined>): 
 const systems = '/api/product-systems'
 const databases = '/api/databases'
 const reports = '/api/reports'
+const reportTemplates = '/api/report-templates'
 const pendingCopies = '/api/pending-copies'
 
 export interface NamedWrite {
@@ -233,6 +243,7 @@ export const api = {
   parameters: (id: string, hash?: string, variant?: string) => call<Answer<ParameterSpace>>(`${systems}/${id}/parameters${query({ hash, variant })}`),
   log: (id: string, signal?: AbortSignal) => call<Answer<LogEntry[]>>(`${systems}/${id}/log`, { signal }),
   version: (id: string, hash: string) => call<ProductSystem>(`${systems}/${id}/versions/${hash}`),
+  holding: (id: string, hash: string) => call<Holding>(`${systems}/${id}/versions/${hash}/holding`),
   validation: (id: string, target?: string, signal?: AbortSignal) => call<Answer<ValidationReport>>(`${systems}/${id}/validation${query({ target })}`, { signal }),
   anchors: (id: string, signal?: AbortSignal) => call<Answer<string[]>>(`${systems}/${id}/anchors`, { signal }),
   layout: (id: string, variant: string | null = null, expanded: string[] = [], signal?: AbortSignal) =>
@@ -294,10 +305,36 @@ export const api = {
   monteCarlo: () => call<Answer<MonteCarloConfig>>('/api/monte-carlo'),
   reports: (deleted = false) => call<Answer<ListedReport[]>>(`/api/reports${query({ deleted: deleted ? 'true' : undefined })}`),
   report: (id: string, seq?: number) => call<ReportAnswer>(`/api/reports/${id}${query({ seq })}`),
+  reportTemplates: (retired = false) => call<Answer<TemplateSummary[]>>(`${reportTemplates}${query({ retired: retired ? 'true' : undefined })}`),
+  reportLooks: () => call<{ looks: string[] }>('/api/report-looks'),
+  reportTemplate: (id: string, revision?: number) => call<Answer<StoredTemplate>>(`${reportTemplates}/${id}${query({ revision })}`),
+  createReportTemplate: (
+    body: NamedWrite & { name: string; description?: string; report_id?: string | null; standing?: string[] | null; language?: Language; look?: string; settings?: LookSettings; outline?: Outline },
+  ) => call<ReportWritten<ReportTemplate>>(reportTemplates, { method: 'POST', body: named(body) }),
+  updateReportTemplate: (
+    id: string,
+    body: NamedWrite & { base: number; name?: string; description?: string; language?: Language; look?: string; settings?: LookSettings; outline?: Outline; retired?: boolean },
+  ) => call<ReportWritten<ReportTemplate>>(`${reportTemplates}/${id}`, { method: 'POST', body: named(body) }),
+  addTemplateSections: (id: string, body: NamedWrite & { base: number; method_ids: string[] }) =>
+    call<Answer<TemplateSections>>(`${reports}/${id}/template-sections`, { method: 'POST', body: named(body) }),
+  previewReport: async (id: string, body: { look: string; settings: LookSettings }, signal?: AbortSignal): Promise<Blob> => {
+    const response = await fetch(withToken(`${reports}/${id}/preview`), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    })
+    if (!response.ok) {
+      const answer: unknown = await response.json()
+      throw new ApiError(response.status, answer as ErrorEnvelope)
+    }
+    return new Blob([await response.arrayBuffer()], { type: response.headers.get('content-type') ?? '' })
+  },
   reportExportUrl: (id: string, format: ReportFormat) => withToken(`/api/reports/${id}/export?format=${format}`),
-  createReport: (body: NamedWrite & { title: string; description: string }) =>
+  reportImageUrl: (id: string, sha256: string) => withToken(`/api/reports/${id}/images/${sha256}`),
+  createReport: (body: NamedWrite & { title: string; description: string; template?: string }) =>
     call<ReportWritten<ReportDocument>>(reports, { method: 'POST', body: named(body) }),
-  updateReport: (id: string, body: NamedWrite & { base: number; title?: string; description?: string; look?: string; cover?: ReportCover }) =>
+  updateReport: (id: string, body: NamedWrite & { base: number; title?: string; description?: string; language?: Language; look?: string; cover?: ReportCover; settings?: LookSettings; template?: string }) =>
     call<ReportWritten<ReportDocument>>(`${reports}/${id}`, { method: 'POST', body: named(body) }),
   deleteReport: (id: string, body: NamedWrite & { base: number; for_good?: boolean }) =>
     call<ReportSummary>(`${reports}/${id}/delete`, { method: 'POST', body: named(body) }),
@@ -308,7 +345,15 @@ export const api = {
   changeReportSource: (
     id: string,
     alias: string,
-    body: NamedWrite & { base: number; quantity?: number; variant?: string | null; role?: string | null; metadata?: Record<string, Json> },
+    body: NamedWrite & {
+      base: number
+      quantity?: number
+      variant?: string | null
+      role?: string | null
+      label?: string
+      metadata?: Record<string, Json>
+      reported_separately?: ReportedSeparately | null
+    },
   ) =>
     call<ReportWritten<ReportDocument>>(`${reports}/${id}/sources/${encodeURIComponent(alias)}`, { method: 'POST', body: named(body) }),
   removeReportSource: (id: string, alias: string, body: NamedWrite & { base: number }) =>
@@ -333,6 +378,16 @@ export const api = {
     call<ReportWritten<ReportDocument>>(`${reports}/${id}/blocks/${encodeURIComponent(blockId)}/move`, { method: 'POST', body: named(body) }),
   removeReportBlock: (id: string, blockId: string, body: NamedWrite & { base: number }) =>
     call<ReportWritten<ReportDocument>>(`${reports}/${id}/blocks/${encodeURIComponent(blockId)}/delete`, { method: 'POST', body: named(body) }),
+  uploadReportImage: async (id: string, blockId: string, file: File, body: { base: number; actor: string | null }): Promise<ReportWritten<ReportDocument>> => {
+    const form = new FormData()
+    form.set('file', file)
+    form.set('base', String(body.base))
+    if (body.actor !== null) form.set('actor', body.actor)
+    const response = await fetch(withToken(`${reports}/${id}/blocks/${encodeURIComponent(blockId)}/image`), { method: 'POST', body: form })
+    const answer: unknown = await response.json()
+    if (!response.ok) throw new ApiError(response.status, answer as ErrorEnvelope)
+    return answer as ReportWritten<ReportDocument>
+  },
   requests: (id: string) => call<Answer<Request[]>>(`${systems}/${id}/requests`),
   postRequest: (id: string, draft: RequestDraft) => call<Request>(`${systems}/${id}/requests`, { method: 'POST', body: JSON.stringify(draft) }),
   packageUrl: (id: string) => withToken(`${systems}/${id}/package.zip`),

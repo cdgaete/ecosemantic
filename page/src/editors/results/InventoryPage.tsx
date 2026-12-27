@@ -10,6 +10,7 @@ import { DataTable, type Column } from '@/window/DataTable'
 import { EditorHeader } from '@/window/EditorHeader'
 import { Hint } from '@/window/Hint'
 import { Icon } from '@/window/Icon'
+import { PinnedPage } from '@/window/PinnedPage'
 import { Section } from '@/window/Section'
 import { demandOf } from './params'
 import type { Result } from './ResultsEditor'
@@ -25,10 +26,10 @@ const BASE_COLUMNS: Column<InventoryRow>[] = [
       </span>
     ),
   },
-  { key: 'compartment', header: 'Compartment', folds: true, render: (r) => r.compartment },
-  { key: 'sub', header: 'Sub-compartment', folds: true, render: (r) => r.sub_compartment ?? '' },
+  { key: 'compartment', header: 'Compartment', width: 'content', folds: true, render: (r) => r.compartment },
+  { key: 'sub', header: 'Sub-compartment', width: 'content', folds: true, render: (r) => r.sub_compartment ?? '' },
   { key: 'amount', header: 'Amount', align: 'right', render: (r) => formatAmount(r.amount) },
-  { key: 'unit', header: 'Unit', render: (r) => r.unit },
+  { key: 'unit', header: 'Unit', width: 'content', render: (r) => r.unit },
 ]
 
 interface AtVersion {
@@ -108,9 +109,11 @@ function SideTable({
     ...BASE_COLUMNS,
     { key: 'source', header: 'Dominant process', folds: true, render: (r) => namedSource(r, system, at) },
   ]
+  const first = earlier.length * 100 + 1
+  const note = items.length === 0 ? undefined : `rows ${first}–${first + items.length - 1}`
   return (
-    <Section title={title} sectionKey={sectionKey} actions={actions}>
-      <DataTable columns={columns} rows={items} rowKey={(r) => r.flow.id} empty={rows.data ? `No ${title.toLowerCase()} on this page.` : waiting} />
+    <Section title={title} sectionKey={sectionKey} actions={actions} note={note}>
+      <DataTable columns={columns} rows={items} rowKey={(r) => r.flow.id} empty={rows.data ? `No ${title.toLowerCase()} on this page.` : waiting} unfoldAt="2xl" />
       {rows.error ? <p className="text-xs text-destructive">{rows.error.message}</p> : null}
       <Hint of={rows.data} />
       <div className="flex gap-3 text-xs">
@@ -165,57 +168,62 @@ export function InventoryPage({ result }: { result: Result }) {
   return (
     <>
       <EditorHeader icon="result" page="Inventory results" entity={system?.name ?? ''} state={state} />
-      <div className="flex flex-wrap items-center gap-3 px-4 pb-2 text-xs">
-        <label className="flex min-w-0 max-w-full items-center gap-1">
-          Compartment
-          <select
-            id="inventory-compartment"
-            className="min-w-0 max-w-full rounded-sm border bg-background px-1"
-            value={compartment}
-            onChange={(e) => setCompartment(e.target.value)}
-          >
-            <option value="">any</option>
-            {(compartments.data ?? []).map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.value}
-                {t.detail ? ` (${t.detail})` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <form
-          className="flex items-center gap-1"
-          onSubmit={(e) => {
-            e.preventDefault()
-            setQuery(typed)
-          }}
-        >
-          <label htmlFor="inventory-query" className="flex items-center gap-1">
-            Name
-            <input id="inventory-query" className="rounded-sm border bg-background px-1" placeholder="flow name…" value={typed} onChange={(e) => setTyped(e.target.value)} />
-          </label>
-          <button type="submit" className="rounded-sm border px-2">
-            Search
-          </button>
-        </form>
-        <label className="flex min-w-0 max-w-full items-center gap-1">
-          Order
-          <select
-            id="inventory-order"
-            className="min-w-0 max-w-full rounded-sm border bg-background px-1"
-            value={order}
-            onChange={(e) => setOrder(e.target.value as InventoryOrder)}
-          >
-            {ORDER_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <SideTable key={`inputs|${resetKey}`} {...table} side="input" title="Inputs" sectionKey={key('inputs')} />
-      <SideTable key={`outputs|${resetKey}`} {...table} side="output" title="Outputs" sectionKey={key('outputs')} />
+      <PinnedPage
+        bar={
+          <div className="flex flex-wrap items-center gap-3 px-4 pb-2 text-xs">
+            <label className="flex min-w-0 max-w-full items-center gap-1">
+              Compartment
+              <select
+                id="inventory-compartment"
+                className="min-w-0 max-w-full rounded-sm border bg-background px-1"
+                value={compartment}
+                onChange={(e) => setCompartment(e.target.value)}
+              >
+                <option value="">any</option>
+                {(compartments.data ?? []).map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.value}
+                    {t.detail ? ` (${t.detail})` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <form
+              className="flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault()
+                setQuery(typed)
+              }}
+            >
+              <label htmlFor="inventory-query" className="flex items-center gap-1">
+                Name
+                <input id="inventory-query" className="rounded-sm border bg-background px-1" placeholder="flow name…" value={typed} onChange={(e) => setTyped(e.target.value)} />
+              </label>
+              <button type="submit" className="rounded-sm border px-2">
+                Search
+              </button>
+            </form>
+            <label className="flex min-w-0 max-w-full items-center gap-1">
+              Order
+              <select
+                id="inventory-order"
+                className="min-w-0 max-w-full rounded-sm border bg-background px-1"
+                value={order}
+                onChange={(e) => setOrder(e.target.value as InventoryOrder)}
+              >
+                {ORDER_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        }
+      >
+        <SideTable key={`inputs|${resetKey}`} {...table} side="input" title="Inputs" sectionKey={key('inputs')} />
+        <SideTable key={`outputs|${resetKey}`} {...table} side="output" title="Outputs" sectionKey={key('outputs')} />
+      </PinnedPage>
     </>
   )
 }

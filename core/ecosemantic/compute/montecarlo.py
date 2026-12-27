@@ -13,6 +13,7 @@ from ecosemantic.ports.types import MonteCarloResult, MonteCarloSummary
 
 Z95 = 1.959963984540054
 EQUAL = 1e-12
+UNCHANGED = 1e-9
 
 
 class PairedDelta(BaseModel):

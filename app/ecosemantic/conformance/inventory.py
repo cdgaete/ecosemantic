@@ -46,11 +46,12 @@ class InventoryConformance:
             BackgroundRef(database=FIXTURE_DB, id=CODES["steel"]), exchanges=True
         )
         assert steel.name == "steel production" and steel.unit == "kilogram"
+        assert steel.treats_waste is False
         assert steel.exchanges is not None
         assert [
             (e.type, e.side, e.reference, e.flow, e.supplier, e.cut_off) for e in steel.exchanges
         ] == [
-            ("product", "output", True, "steel", None, None),
+            ("production", "output", True, "steel", None, None),
             ("product", "input", False, "electricity", "electricity production", None),
             ("elementary", "output", False, "Carbon dioxide, fossil", None, None),
             ("elementary", "output", False, "Methane, fossil", None, None),
@@ -72,13 +73,50 @@ class InventoryConformance:
                 BackgroundRef(database=FIXTURE_DB, id=CODES["steel"][:-1] + "0")
             )
 
+    async def test_a_treatment_says_so_and_its_reference_is_its_waste(self, inventory) -> None:
+        landfill = await inventory.get_process(
+            BackgroundRef(database=FIXTURE_DB, id=CODES["landfill"]), exchanges=True
+        )
+        assert landfill.treats_waste is True
+        assert landfill.exchanges is not None
+        reference = landfill.exchanges[0]
+        assert (reference.type, reference.side, reference.reference) == (
+            "production",
+            "input",
+            True,
+        )
+        assert reference.amount == pytest.approx(1.0)
+
+    async def test_a_dataset_words_its_waste_and_keeps_a_publishers_credit(self, inventory) -> None:
+        board = await inventory.get_process(
+            BackgroundRef(database=FIXTURE_DB, id=CODES["board"]), exchanges=True
+        )
+        assert board.treats_waste is False
+        assert board.exchanges is not None
+        exchanges = {e.flow: e for e in board.exchanges}
+        assert (
+            exchanges["scrap metal"].type,
+            exchanges["scrap metal"].side,
+            exchanges["scrap metal"].amount,
+        ) == ("waste", "output", 0.1)
+        assert (
+            exchanges["electricity"].type,
+            exchanges["electricity"].side,
+            exchanges["electricity"].amount,
+        ) == ("product", "input", -0.3)
+        assert (
+            exchanges["wood"].type,
+            exchanges["wood"].side,
+            exchanges["wood"].amount,
+        ) == ("product", "input", 1.2)
+
     async def test_a_background_exchange_names_its_suppliers_location(self, inventory) -> None:
         steel = await inventory.get_process(
             BackgroundRef(database=FIXTURE_DB, id=CODES["steel"]), exchanges=True
         )
         assert steel.exchanges is not None
         assert [(e.type, e.supplier, e.supplier_location) for e in steel.exchanges] == [
-            ("product", None, None),
+            ("production", None, None),
             ("product", "electricity production", "GLO"),
             ("elementary", None, None),
             ("elementary", None, None),
@@ -153,7 +191,7 @@ class InventoryConformance:
 
     async def test_summarize(self, inventory) -> None:
         assert await inventory.summarize(FIXTURE_DB) == DatabaseSummary(
-            processes=12, elementary_flows=4, indicators=2, units=3, locations=1
+            processes=14, elementary_flows=4, indicators=2, units=3, locations=1
         )
 
     async def test_classification_schemes(self, inventory) -> None:

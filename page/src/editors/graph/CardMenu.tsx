@@ -1,5 +1,5 @@
 import { NodeToolbar, Position, useInternalNode, useNodeId, useStore } from '@xyflow/react'
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { Process } from '@/api/types'
 import { isActivityPath, paths, processOfPath, useGo } from '@/lib/paths'
@@ -34,6 +34,7 @@ export function CardToolbar({ size, shown, children }: { size: Size; shown: bool
   const [row, setRow] = useState<HTMLDivElement | null>(null)
   const [natural, setNatural] = useState<Size | null>(null)
   const [rowHeight, setRowHeight] = useState<number | null>(null)
+  const measuredItems = useRef<string | null>(null)
   const id = useNodeId()
   const node = useInternalNode(id ?? '')
   const panX = useStore((s) => s.transform[0])
@@ -43,12 +44,21 @@ export function CardToolbar({ size, shown, children }: { size: Size; shown: bool
   const canvasHeight = useStore((s) => s.height)
   const clearance = useClearance((s) => s.clearance)
   useLayoutEffect(() => {
-    if (row === null || natural !== null) return
+    if (row === null) return
+    const items = row.textContent
+    if (measuredItems.current === items) return
+    const width = row.style.width
+    const wrap = row.style.flexWrap
+    row.style.width = 'max-content'
+    row.style.flexWrap = 'nowrap'
     const box = row.getBoundingClientRect()
+    row.style.width = width
+    row.style.flexWrap = wrap
     if (box.width === 0) return
+    measuredItems.current = items
     setNatural({ width: box.width, height: box.height })
     setRowHeight(box.height)
-  }, [row, natural])
+  })
   const left = node === undefined ? 0 : node.internals.positionAbsolute.x * zoom + panX
   const top = node === undefined ? 0 : node.internals.positionAbsolute.y * zoom + panY
   const placed =
@@ -112,6 +122,9 @@ export function ProcessMenuItems({ systemId, process }: { systemId: string; proc
       <button type="button" className={ITEM} onClick={() => runCanvas({ show: process.code })}>
         Center card
       </button>
+      <button type="button" className={ITEM} onClick={() => runCanvas({ zoom: process.code })}>
+        Zoom to card
+      </button>
       <button type="button" className={ITEM} onClick={() => useRequestDialog.getState().open({ systemId, entity: 'process', entityId: process.id })}>
         Request a change
       </button>
@@ -127,6 +140,9 @@ export function LinkedMenuItems({ to, node }: { to: string; node: string }) {
       </AppLink>
       <button type="button" className={ITEM} onClick={() => runCanvas({ show: node })}>
         Center card
+      </button>
+      <button type="button" className={ITEM} onClick={() => runCanvas({ zoom: node })}>
+        Zoom to card
       </button>
     </>
   )

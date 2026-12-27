@@ -1,0 +1,11 @@
+export const DIRECT_SHARE = 'Direct share'
+export const OWN_SHARE = 'Own share'
+export const UPSTREAM_SHARE = 'Upstream share'
+export const UPSTREAM_RESULT = 'Upstream result'
+export const DIRECT_WORD = 'direct'
+export const OWN_WORD = 'own share'
+export const DIRECT_LINE = 'Each process counts only what it emits itself; the rows add up to the total.'
+export const DIRECT_TOP_LINE = 'Each process counts only what it emits itself.'
+export const OWN_LINE = "Each process counts what it emits and its background inputs, not the system's own processes it draws on; the stages add up to the total."
+export const AVOIDED_LINE = "Each process counts what it emits and its background inputs, not the system's own processes it draws on; every share and the cut-off are of the score without avoided products, which the stages add up to, and the avoided products are reported separately."
+export const UPSTREAM_LINE = 'Each row counts everything upstream of it, so it includes the rows beneath it; adding rows counts emissions twice.'

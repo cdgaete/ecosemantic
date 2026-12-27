@@ -38,7 +38,6 @@ function variant(name: string, delta: number, totals: Total[], totalDeltas: (num
     total_deltas: totalDeltas,
     credit_loops: [],
     linked_credit_loops: [],
-    treatments_run_backwards: [],
     uncertainty: null,
     paired_deltas: null,
   }

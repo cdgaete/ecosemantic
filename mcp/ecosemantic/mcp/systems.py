@@ -17,6 +17,7 @@ from ecosemantic.compute.edits import (
 )
 from ecosemantic.compute.links import held_pins, pinning
 from ecosemantic.compute.parameters import uncertain_reads
+from ecosemantic.compute.treatments import treatments_in
 from ecosemantic.errors import Invalid, NotFound, build_label
 from ecosemantic.mcp.calculation import variant_of
 from ecosemantic.mcp.context import ServerContext
@@ -43,10 +44,12 @@ from ecosemantic.mcp.system_replies import (
     compact_system,
     process_read,
 )
-from ecosemantic.mcp.treatments import treatments_in
 from ecosemantic.model.entities import ProductSystem
 from ecosemantic.model.validation import ValidationReport, validate
-from ecosemantic.package.model_package import export_stored_model, import_model_package
+from ecosemantic.package.model_package import (
+    export_stored_model,
+    import_worded_package,
+)
 from ecosemantic.ports.types import (
     Limit,
     LogEntry,
@@ -235,7 +238,9 @@ async def export_product_system(
 
 async def import_product_system(context: ServerContext, path: str) -> Written[SystemCard]:
     refuse_host(context, "import_product_system")
-    system, entry = await import_model_package(Path(path), context.storage, context.acting())
+    system, entry = await import_worded_package(
+        Path(path), context.storage, context.inventory, context.acting()
+    )
     card = SystemCard.of(system, entry.result_hash, context.deep_link(system.id))
     return await answer_write(context, card, entry, None, system)
 
@@ -271,14 +276,16 @@ def register(server: FastMCP) -> None:
         output_schema=object_schema(SystemAnswer),
         description=(
             "One product system, read compactly by default: its name, description, notes, "
-            "database, reference process, protected, hash, open requests, a page of process "
-            "summaries with their exchange counts, a page of its parameters with each one's "
-            "value, formula, unit, description and uncertainty, its cases and scenarios. Every "
-            "list states its total and how many it left out, and next_cursor reads the page "
-            "that follows. Name process='<code>' for one process's metadata, a page of its "
-            "exchanges and the uncertain parameters each of them reads. detail='full' answers "
-            "the whole document with its processes, their exchanges, its parameters, cases "
-            "and scenarios. There is no separate tool for the parts. Name a case or a "
+            "database, reference process and whether it treats waste, protected, hash, open "
+            "requests, a page of process summaries with whether each treats waste and its "
+            "exchange counts including waste, a page of its parameters with each one's value, "
+            "formula, unit, description and uncertainty, its cases and scenarios. Every list "
+            "states its total and how many it left out, and next_cursor reads the page that "
+            "follows. Name process='<code>' for one process's metadata, whether it treats "
+            "waste, a page of its exchanges and the uncertain parameters each of them reads. "
+            "detail='full' answers the whole document with its processes, their exchanges, its "
+            "parameters, cases and scenarios. There is no separate tool for the parts. Name a "
+            "case or a "
             "scenario as variant to read the document with it applied and every formula "
             "resolved; a scenario behind the base is refused as calculate_impact refuses it. "
             "A scenario's base_hash is the base pin, the content hash without the cases and "
@@ -298,7 +305,8 @@ def register(server: FastMCP) -> None:
         annotations=WRITE,
         description=(
             "Patch a product system's name, description, notes, reference process or protected, "
-            "the base process whose product, one unit of it, is the functional unit. Its "
+            "the base process whose product is the functional unit, one unit of it, or the "
+            "waste it treats. Its "
             "database is fixed. protected is outside the content hash, so setting it leaves "
             "the version where it is, and a protected system cannot be deleted until protected "
             "is cleared."

@@ -17,10 +17,13 @@ from starlette.responses import Response
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
-from ecosemantic.conformance.data import CODES, FIXTURE_DB, FLOW_IDS
+from ecosemantic.conformance.data import CODES, FIXTURE_DB, FLOW_IDS, GWP
+from ecosemantic.conformance.systems import in_words_system, uid
 from ecosemantic.errors import error_status
+from ecosemantic.mcp import templates
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.envelopes import envelope_of
+from ecosemantic.model.entities import method_id
 from ecosemantic.ports.reports import ReportDocument
 from ecosemantic.view.app import build_view
 from tests.view.test_page_fixtures import shape
@@ -371,6 +374,29 @@ PARITY: tuple[Row, ...] = (
         {"report_id": "$report"},
         unknown=True,
     ),
+    Row("GET", "/api/report-templates", "/api/report-templates", "list_report_templates", {}),
+    Row(
+        "GET",
+        "/api/report-templates",
+        "/api/report-templates?retired=true",
+        "list_report_templates",
+        {"retired": True},
+    ),
+    Row(
+        "GET",
+        "/api/report-templates/{id}",
+        "/api/report-templates/$template",
+        "get_report_template",
+        {"template_id": "$template"},
+        unknown=True,
+    ),
+    Row(
+        "GET",
+        "/api/report-templates/{id}",
+        "/api/report-templates/$template?revision=1",
+        "get_report_template",
+        {"template_id": "$template", "revision": 1},
+    ),
 )
 
 PORT_READS: frozenset[tuple[str, str]] = frozenset(
@@ -378,6 +404,7 @@ PORT_READS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/server"),
         ("GET", "/api/monte-carlo"),
         ("GET", "/api/product-systems/{id}/versions/{hash}"),
+        ("GET", "/api/product-systems/{id}/versions/{hash}/holding"),
         ("GET", "/api/product-systems/{id}/anchors"),
         ("POST", "/api/product-systems/{id}/requests"),
         ("GET", "/api/agents"),
@@ -389,6 +416,8 @@ PORT_READS: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/product-systems/{id}/events"),
         ("GET", "/api/product-systems/{id}/package.zip"),
         ("POST", "/api/product-systems/{id}/return"),
+        ("POST", "/api/reports/{id}/blocks/{block_id}/image"),
+        ("GET", "/api/reports/{id}/images/{sha256}"),
         ("GET", "/api/credentials"),
         ("GET", "/api/credentials/entry"),
         ("GET", "/api/pending-copies/{pending}"),
@@ -426,6 +455,11 @@ PORT_READS: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/reports/{id}/blocks/{block_id}"),
         ("POST", "/api/reports/{id}/blocks/{block_id}/move"),
         ("POST", "/api/reports/{id}/blocks/{block_id}/delete"),
+        ("POST", "/api/reports/{id}/template-sections"),
+        ("POST", "/api/reports/{id}/preview"),
+        ("POST", "/api/report-templates"),
+        ("POST", "/api/report-templates/{id}"),
+        ("GET", "/api/report-looks"),
         ("GET", "/api/reports/{id}/export"),
         ("GET", "/api/brand"),
         ("POST", "/api/brand"),
@@ -513,6 +547,7 @@ async def planted(
     call = recorded[-1]
     report = ReportDocument(id=uuid.uuid4(), title="Planted study")
     await ports_only.reports.put_report(report, ports_only.actor, "created the report", base=None)
+    template = await templates.create_report_template(ports_only, name="Planted template")
     ids = {
         "db": FIXTURE_DB,
         "system": system_id,
@@ -521,6 +556,7 @@ async def planted(
         "install": posted.structured_content["value"]["id"],
         "call": str(call.id),
         "report": str(report.id),
+        "template": str(template.value.id),
         "process": CODES["steel"],
         "flow": FLOW_IDS["co2"],
     }
@@ -531,6 +567,7 @@ async def planted(
         "install": str(UNKNOWN),
         "call": str(UNKNOWN),
         "report": str(UNKNOWN),
+        "template": str(UNKNOWN),
         "process": str(ABSENT),
         "flow": str(ABSENT),
     }
@@ -656,3 +693,40 @@ def test_every_api_route_is_held_to_its_tool_or_named_a_port_read(
     held = {(row.method, row.template) for row in PARITY}
     assert held <= served
     assert served - held - PORT_READS == set()
+
+
+async def test_the_stage_contribution_holds_the_avoided_lines_to_the_tool(
+    context: ServerContext, full_server: FastMCP
+) -> None:
+    system = in_words_system().product_system
+    assert system is not None
+    stored = system.model_copy(
+        deep=True,
+        update={"id": uid("parity", "words"), "name": "parity_words", "hash": None},
+    )
+    await context.storage.put_product_system(stored, context.actor, "created")
+    body = {"method_id": method_id(" > ".join(GWP)), "by": "stage"}
+    app = build_view(context, full_server, static=NOWHERE)
+    with TestClient(app) as page:
+        answered = page.post(f"/api/product-systems/{stored.id}/contributions", json=body)
+    async with Client(full_server) as tools:
+        call = await tools.call_tool(
+            "contribution_analysis", {"product_system_id": str(stored.id), **body}
+        )
+    assert answered.status_code == 200, answered.text
+    assert answered.json() == call.structured_content
+    value = answered.json()["value"]
+    assert value["without_avoided"]["value"] == pytest.approx(2.74)
+    assert value["avoided_total"]["value"] == pytest.approx(-0.278)
+    assert sum(one["score"] for one in value["avoided_products"]) == pytest.approx(
+        value["avoided_total"]["value"]
+    )
+    assert "avoided_fraction" not in value
+    assert all("fraction" not in one for one in value["avoided_products"])
+    assert sum(part["fraction"] for part in value["stages"]) == pytest.approx(1.0)
+    assert value["without_avoided"]["value"] + value["avoided_total"]["value"] == (
+        pytest.approx(value["total"]["value"])
+    )
+    assert sum(part["score"] for part in value["stages"]) + value["avoided_total"][
+        "value"
+    ] == pytest.approx(value["total"]["value"])

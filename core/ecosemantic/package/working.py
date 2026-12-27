@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ecosemantic.compute.links import pins
+from ecosemantic.compute.parameters import negated
 from ecosemantic.files import replace
 from ecosemantic.model import units
 from ecosemantic.model.entities import ProductSystem
@@ -28,8 +29,10 @@ from ecosemantic.package.manifest import (
     read_manifest,
     write_manifest,
 )
+from ecosemantic.package.olca import flipped_uncertainty
+from ecosemantic.package.release import base_waste_is_output
 from ecosemantic.package.sidecar import SIDECAR_DIR
-from ecosemantic.package.wholeness import require_whole
+from ecosemantic.package.wholeness import require_whole, takes_provider_from
 from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import Restored
 
@@ -77,7 +80,18 @@ def _base_links(process: dict, base: BaseBundle) -> list[Link]:
     out: list[Link] = []
     for exchange in process.get("exchanges", []):
         provider = exchange.get("defaultProvider", {}).get("@id")
-        if exchange.get("isInput") and provider in base.processes:
+        flow_id = exchange.get("flow", {}).get("@id")
+        if provider not in base.processes or flow_id not in base.flows:
+            continue
+        kind = base.flows[flow_id].flow_type
+        is_input = (
+            True if exchange.get("isInput") else not base_waste_is_output(base, provider, flow_id)
+        )
+        if takes_provider_from(
+            kind,
+            is_input=is_input,
+            reference=bool(exchange.get("isQuantitativeReference")),
+        ):
             out.append(
                 {
                     "provider": {"@type": "Process", "@id": provider},
@@ -87,6 +101,22 @@ def _base_links(process: dict, base: BaseBundle) -> list[Link]:
                 }
             )
     return out
+
+
+def _flipped(exchange: dict) -> None:
+    amount = float(exchange["amount"])
+    exchange["amount"] = -amount
+    formula = exchange.get("amountFormula")
+    if formula:
+        exchange["amountFormula"] = negated(formula)
+    raw = exchange.get("uncertainty")
+    if not raw:
+        return
+    flipped = flipped_uncertainty(raw, amount, owner="an exchange of a base flow")
+    if flipped is None:
+        exchange.pop("uncertainty")
+        return
+    exchange["uncertainty"] = flipped
 
 
 def _with_base(
@@ -124,6 +154,14 @@ def _merged(
     for exchange in process.get("exchanges", []):
         flow_id = exchange.get("flow", {}).get("@id")
         if flow_id in base.flows:
+            provider = exchange.get("defaultProvider", {}).get("@id")
+            if (
+                provider in base.processes
+                and not exchange.get("isInput")
+                and not base_waste_is_output(base, provider, flow_id)
+            ):
+                exchange["isInput"] = True
+                _flipped(exchange)
             unit = units.by_symbol(exchange["unit"]["name"]).name
             unit_ref, property_ref = base.flow_unit(flow_id, unit)
             exchange["unit"], exchange["flowProperty"] = unit_ref.to_dict(), property_ref.to_dict()

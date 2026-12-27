@@ -1,0 +1,200 @@
+{
+  "hint": null,
+  "kind": "full",
+  "open_requests": 0,
+  "uncertain_reads": {},
+  "value": {
+    "cases": [],
+    "copied_from": null,
+    "database": {
+      "elementary_flows": "fixture-biosphere",
+      "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+      "name": "fixture",
+      "revision": null,
+      "scheme": "olca",
+      "system_model": "unit process",
+      "version": "1"
+    },
+    "description": "",
+    "hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+    "id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+    "name": "words",
+    "notes": "",
+    "parameters": [],
+    "processes": [
+      {
+        "code": "widget",
+        "comment": null,
+        "exchanges": [
+          {
+            "amount": 1.0,
+            "avoided": false,
+            "comment": null,
+            "formula": null,
+            "id": "a2871f47-1785-5ade-8d23-85d7aa494c1c",
+            "input": null,
+            "name": "widget",
+            "type": "production",
+            "uncertainty": null,
+            "unit": "unit"
+          },
+          {
+            "amount": 0.5,
+            "avoided": false,
+            "comment": null,
+            "formula": null,
+            "id": "166eeff3-b92c-5fe0-9470-c8a5b21c5bce",
+            "input": {
+              "database": "fixture",
+              "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+              "kind": "background"
+            },
+            "name": "steel",
+            "type": "product",
+            "uncertainty": null,
+            "unit": "kilogram"
+          },
+          {
+            "amount": 0.25,
+            "avoided": false,
+            "comment": null,
+            "formula": null,
+            "id": "d6ddd99c-c9df-5c83-bcb3-daeddc51ef62",
+            "input": {
+              "code": "sink",
+              "kind": "foreground"
+            },
+            "name": "scrap",
+            "type": "waste",
+            "uncertainty": null,
+            "unit": "kilogram"
+          },
+          {
+            "amount": 0.04,
+            "avoided": false,
+            "comment": null,
+            "formula": null,
+            "id": "7038275d-c932-5d0a-8290-761c0d2ff024",
+            "input": {
+              "database": "fixture",
+              "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+              "kind": "background"
+            },
+            "name": "scrap to landfill",
+            "type": "waste",
+            "uncertainty": null,
+            "unit": "kilogram"
+          },
+          {
+            "amount": 0.1,
+            "avoided": true,
+            "comment": null,
+            "formula": null,
+            "id": "254cb079-b145-54bd-974b-c69afe3c8258",
+            "input": {
+              "database": "fixture",
+              "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+              "kind": "background"
+            },
+            "name": "steel, avoided",
+            "type": "product",
+            "uncertainty": null,
+            "unit": "kilogram"
+          },
+          {
+            "amount": 0.02,
+            "avoided": true,
+            "comment": null,
+            "formula": null,
+            "id": "2a17b211-04b5-59b9-b23a-5f317d2d4097",
+            "input": {
+              "database": "fixture",
+              "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+              "kind": "background"
+            },
+            "name": "scrap, avoided",
+            "type": "waste",
+            "uncertainty": null,
+            "unit": "kilogram"
+          },
+          {
+            "amount": 0.1,
+            "avoided": false,
+            "comment": null,
+            "formula": null,
+            "id": "487c0e27-b7f0-54ad-baf4-a7c0fde74c72",
+            "input": {
+              "database": "fixture-biosphere",
+              "id": "7033761e-a295-5042-bedc-164a1623396b",
+              "kind": "elementary_flow"
+            },
+            "name": "Carbon dioxide, fossil",
+            "type": "elementary",
+            "uncertainty": null,
+            "unit": "kilogram"
+          }
+        ],
+        "id": "03c28251-f8af-57d9-94be-906dad311d18",
+        "location": "GLO",
+        "metadata": {
+          "hierarchy_level": null,
+          "life_cycle_stage": null,
+          "supply_chain_tier": null
+        },
+        "name": "widget assembly, in words",
+        "reference_product": "widget",
+        "treats_waste": false,
+        "unit": "unit"
+      },
+      {
+        "code": "sink",
+        "comment": null,
+        "exchanges": [
+          {
+            "amount": 1.0,
+            "avoided": false,
+            "comment": null,
+            "formula": null,
+            "id": "ed3e4ad3-c607-5a76-a001-1ee123cc79e6",
+            "input": null,
+            "name": "scrap",
+            "type": "production",
+            "uncertainty": null,
+            "unit": "kilogram"
+          },
+          {
+            "amount": 1.0,
+            "avoided": false,
+            "comment": null,
+            "formula": null,
+            "id": "ca5f5742-88b7-5785-9f74-a5b3278032a7",
+            "input": {
+              "database": "fixture-biosphere",
+              "id": "7033761e-a295-5042-bedc-164a1623396b",
+              "kind": "elementary_flow"
+            },
+            "name": "Carbon dioxide, fossil",
+            "type": "elementary",
+            "uncertainty": null,
+            "unit": "kilogram"
+          }
+        ],
+        "id": "fecd91db-383c-5966-aee0-a403bc424f36",
+        "location": "GLO",
+        "metadata": {
+          "hierarchy_level": null,
+          "life_cycle_stage": null,
+          "supply_chain_tier": null
+        },
+        "name": "scrap treatment",
+        "reference_product": "scrap",
+        "treats_waste": true,
+        "unit": "kilogram"
+      }
+    ],
+    "protected": false,
+    "reference_process": "widget",
+    "scenarios": []
+  },
+  "view_url": null
+}

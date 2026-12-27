@@ -1,0 +1,298 @@
+{
+  "_meta": {
+    "ecosemantic/panel": {
+      "again": null,
+      "body": {
+        "charts": [
+          {
+            "form": "bars",
+            "panels": [
+              {
+                "bars": [
+                  {
+                    "credit": false,
+                    "end": 1.0,
+                    "key": "no_stage",
+                    "label": "no stage",
+                    "printed": "1.796",
+                    "share": "",
+                    "start": 0.13404050144648022
+                  }
+                ],
+                "heading": "By life-cycle stage (kg CO2-Eq)",
+                "scale": {
+                  "high": 1.7960000000000003,
+                  "low": -0.278,
+                  "ticks": [
+                    {
+                      "at": 0.13404050144648022,
+                      "printed": "0"
+                    },
+                    {
+                      "at": 0.37512054001928635,
+                      "printed": "0.5"
+                    },
+                    {
+                      "at": 0.6162005785920925,
+                      "printed": "1.0"
+                    },
+                    {
+                      "at": 0.8572806171648987,
+                      "printed": "1.5"
+                    }
+                  ],
+                  "zero": 0.13404050144648022
+                },
+                "separate": [
+                  {
+                    "credit": true,
+                    "end": 0.0,
+                    "key": "steel_production",
+                    "label": "steel production [GLO], taken by widget assembly, in words",
+                    "printed": "\u22120.2780",
+                    "share": "",
+                    "start": 0.13404050144648022
+                  },
+                  {
+                    "credit": true,
+                    "end": 0.12054001928640307,
+                    "key": "scrap_metal_to_landfill",
+                    "label": "scrap metal, to landfill [GLO], taken by widget assembly, in words",
+                    "printed": "\u22120.02800",
+                    "share": "",
+                    "start": 0.13404050144648022
+                  }
+                ]
+              }
+            ],
+            "ring": null,
+            "total": "1.796"
+          }
+        ],
+        "facts": [
+          "per 1 unit widget",
+          "Base case",
+          "gwp: Climate change",
+          "fixture"
+        ],
+        "headline": {
+          "printed": "1.490",
+          "unit": "kg CO2-Eq"
+        },
+        "notes": [],
+        "rows": [
+          {
+            "key": "no_stage",
+            "label": "no stage",
+            "level": 0,
+            "printed": "1.796",
+            "separate": false,
+            "share": "",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "steel_production",
+            "label": "steel production [GLO]",
+            "level": 0,
+            "printed": "\u22120.2780",
+            "separate": true,
+            "share": "",
+            "under": "taken by widget assembly, in words",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "scrap_metal_to_landfill",
+            "label": "scrap metal, to landfill [GLO]",
+            "level": 0,
+            "printed": "\u22120.02800",
+            "separate": true,
+            "share": "",
+            "under": "taken by widget assembly, in words",
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "rows_heading": "By life-cycle stage",
+        "title": "words",
+        "warnings": [],
+        "words": {
+          "amount": "Amount",
+          "appendix": "Appendix",
+          "base": "Base",
+          "case": "Case",
+          "central": "central 95 %",
+          "change": "Change",
+          "contents": "Contents",
+          "continued": "continued",
+          "draft_version": "Draft \u00b7 version",
+          "figure": "Figure",
+          "median": "Median",
+          "reported": "Reported",
+          "running": "Running total",
+          "share": "Share",
+          "sources": "Sources",
+          "stage": "Stage",
+          "supplies": "Supplies",
+          "table": "Table",
+          "total": "Without avoided products",
+          "variation": "Change",
+          "version": "version"
+        }
+      },
+      "place": "This computer",
+      "reports": "some",
+      "result": "the contribution by stage to the impact of words (product system b14f8f6e-33c7-51de-ba68-cce27692fa75, hash 5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb) by gwp > climate change > GWP100, case Base case"
+    }
+  },
+  "structuredContent": {
+    "hint": null,
+    "value": {
+      "at_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+      "avoided_products": [
+        {
+          "counted": false,
+          "exchange_id": "254cb079-b145-54bd-974b-c69afe3c8258",
+          "location": "GLO",
+          "name": "steel production",
+          "ref": {
+            "database": "fixture",
+            "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+            "kind": "background"
+          },
+          "score": -0.278,
+          "stage": null,
+          "taken_by": {
+            "code": "widget",
+            "kind": "foreground"
+          },
+          "taken_by_name": "widget assembly, in words",
+          "type": "product"
+        },
+        {
+          "counted": false,
+          "exchange_id": "2a17b211-04b5-59b9-b23a-5f317d2d4097",
+          "location": "GLO",
+          "name": "scrap metal, to landfill",
+          "ref": {
+            "database": "fixture",
+            "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+            "kind": "background"
+          },
+          "score": -0.028000000000000004,
+          "stage": null,
+          "taken_by": {
+            "code": "widget",
+            "kind": "foreground"
+          },
+          "taken_by_name": "widget assembly, in words",
+          "type": "waste"
+        }
+      ],
+      "avoided_total": {
+        "method_id": "m_bff077f3bd",
+        "unit": "kg CO2-Eq",
+        "value": -0.30600000000000005
+      },
+      "by": "stage",
+      "credit_inside": [],
+      "credit_loops": [],
+      "database": {
+        "elementary_flows": "fixture-biosphere",
+        "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+        "name": "fixture",
+        "revision": null,
+        "scheme": "olca",
+        "system_model": "unit process",
+        "version": "1"
+      },
+      "linked_credit_loops": [],
+      "method": {
+        "caveat": null,
+        "direction": null,
+        "id": "m_bff077f3bd",
+        "impact_category": "climate change",
+        "impact_method": "gwp",
+        "indicator": "GWP100",
+        "spec": "fixture > gwp > climate change > GWP100",
+        "tuple": [
+          "fixture",
+          "gwp",
+          "climate change",
+          "GWP100"
+        ],
+        "unit": "kg CO2-Eq"
+      },
+      "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+      "stages": [
+        {
+          "fraction": 1.0000000000000002,
+          "processes": [
+            {
+              "direct": 0.1,
+              "fraction": 0.8608017817371939,
+              "inputs": [
+                {
+                  "fraction": 0.7739420935412027,
+                  "kind": "process",
+                  "location": "GLO",
+                  "name": "steel production",
+                  "ref": {
+                    "database": "fixture",
+                    "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+                    "kind": "background"
+                  },
+                  "score": 1.3900000000000001
+                },
+                {
+                  "fraction": 0.0311804008908686,
+                  "kind": "process",
+                  "location": "GLO",
+                  "name": "scrap metal, to landfill",
+                  "ref": {
+                    "database": "fixture",
+                    "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+                    "kind": "background"
+                  },
+                  "score": 0.05600000000000001
+                }
+              ],
+              "location": "GLO",
+              "name": "widget assembly, in words",
+              "ref": {
+                "code": "widget",
+                "kind": "foreground"
+              },
+              "score": 1.5460000000000003
+            },
+            {
+              "direct": 0.25,
+              "fraction": 0.13919821826280623,
+              "inputs": [],
+              "location": "GLO",
+              "name": "scrap treatment",
+              "ref": {
+                "code": "sink",
+                "kind": "foreground"
+              },
+              "score": 0.25
+            }
+          ],
+          "score": 1.7960000000000003,
+          "stage": null
+        }
+      ],
+      "total": {
+        "method_id": "m_bff077f3bd",
+        "unit": "kg CO2-Eq",
+        "value": 1.4900000000000002
+      },
+      "variant": null,
+      "without_avoided": {
+        "method_id": "m_bff077f3bd",
+        "unit": "kg CO2-Eq",
+        "value": 1.796
+      }
+    },
+    "view_url": null
+  }
+}

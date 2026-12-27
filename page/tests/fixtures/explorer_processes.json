@@ -4,6 +4,7 @@
     "has_more": false,
     "items": [
       {
+        "category": null,
         "location": "GLO",
         "name": "aluminium production",
         "ref": {
@@ -13,9 +14,11 @@
         },
         "reference_product": "aluminium",
         "relevance": 0.0,
+        "treats_waste": false,
         "unit": "kilogram"
       },
       {
+        "category": null,
         "location": "GLO",
         "name": "copper production",
         "ref": {
@@ -25,9 +28,11 @@
         },
         "reference_product": "copper",
         "relevance": 0.0,
+        "treats_waste": false,
         "unit": "kilogram"
       },
       {
+        "category": null,
         "location": "GLO",
         "name": "steel production",
         "ref": {
@@ -37,6 +42,7 @@
         },
         "reference_product": "steel",
         "relevance": 0.0,
+        "treats_waste": false,
         "unit": "kilogram"
       }
     ],

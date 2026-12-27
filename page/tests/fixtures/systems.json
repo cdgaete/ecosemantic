@@ -5,30 +5,33 @@
       "copied_from": null,
       "database": "fixture",
       "description": "",
-      "hash": "a15e917754d84a373d3576e6cd5da2c1559930e73f87bdaf236049959c1d47a8",
+      "hash": "dc5976f6d5d1e46091fe7463b705e6ae67921a1ff103945c315781524b2037ad",
       "id": "9636d8de-03e7-51d5-9f1a-02ca5de97e82",
       "name": "unfinished",
       "protected": false,
+      "treats_waste": false,
       "view_url": null
     },
     {
       "copied_from": null,
       "database": "fixture",
       "description": "",
-      "hash": "f91e47f3ae08c28e8c522a058e430636b15174362a6981b055c38026a107c05d",
+      "hash": "e07cbf56fa14e0654a04f2ea403fc7ea6988ac31f292d299eb6325247e10ea11",
       "id": "b7f31920-33c5-4e54-bfa5-c05a2479dc66",
       "name": "bottle",
       "protected": false,
+      "treats_waste": false,
       "view_url": null
     },
     {
       "copied_from": null,
       "database": "fixture",
       "description": "",
-      "hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+      "hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
       "id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
       "name": "widget",
       "protected": false,
+      "treats_waste": false,
       "view_url": null
     }
   ],

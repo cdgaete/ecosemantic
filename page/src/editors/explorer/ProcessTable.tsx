@@ -1,5 +1,6 @@
 import { useSearchProcesses, useUnderNode, useVocabulary } from '@/api/queries'
 import type { ClassificationNode, ProcessHit } from '@/api/types'
+import { TreatsWaste } from '@/editors/TreatsWaste'
 import { useAddress } from '@/lib/address'
 import { AppLink } from '@/lib/router'
 import { DataTable, type Column } from '@/window/DataTable'
@@ -52,9 +53,12 @@ export function ProcessTable({
       key: 'name',
       header: 'Name',
       render: (hit) => (
-        <AppLink to={address.href({ item: hit.ref.id })} className="text-accent">
-          {hit.name}
-        </AppLink>
+        <span className="min-w-0 break-words">
+          <AppLink to={address.href({ item: hit.ref.id })} className="text-accent">
+            {hit.name}
+          </AppLink>
+          {hit.treats_waste ? <> <TreatsWaste /></> : null}
+        </span>
       ),
     },
     { key: 'product', header: 'Reference product', render: (hit) => hit.reference_product },

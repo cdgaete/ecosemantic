@@ -4,7 +4,7 @@ import type { CitedFigure, HydratedReport, ReportBlock } from '@/api/types'
 /**
  * What the side panel holds of the report on screen: the report itself, one of its sections, one of
  * its blocks, a block the person is placing where "+" was pressed, the report's sources, or its
- * template.
+ * look and cover.
  */
 export type Selection =
   | { kind: 'report' }
@@ -12,7 +12,7 @@ export type Selection =
   | { kind: 'block'; blockId: string }
   | { kind: 'new'; groupId: string; position: number; block: ReportBlock }
   | { kind: 'sources' }
-  | { kind: 'template' }
+  | { kind: 'look' }
 
 /** The report the edit view draws and what of it the side panel holds. */
 export interface Editing {

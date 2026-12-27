@@ -4,6 +4,7 @@ import type { HydratedReport, HydratedSection, ReportDocument, ReportWritten } f
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useDraft } from '@/editors/reports/drafts'
+import { sectionName } from '@/editors/reports/sections'
 import { MovedNotice } from '@/editors/reports/StandingNotice'
 import { useUndo } from '@/editors/reports/undo'
 import { said } from '@/lib/format'
@@ -20,6 +21,8 @@ export function SectionSettings({ report, section }: { report: HydratedReport; s
   const write = useReportWrite<ReportWritten<ReportDocument>>(report.document.id)
   const undo = useUndo()
   const draft = useDraft({ title: section.title, description: section.description }, report.seq)
+  const opening = section.number === null
+  const name = opening ? 'the opening ' + section.title : 'section ' + sectionName(section)
   const apply = () =>
     write.mutate(() =>
       api.changeReportGroup(report.document.id, section.id, {
@@ -37,13 +40,13 @@ export function SectionSettings({ report, section }: { report: HydratedReport; s
           undo(
             report.document.id,
             { base: written.logged.seq, seq: written.logged.seq - 1 },
-            'Removed section ' + section.number + ' ' + section.title + ' and its ' + said(section.items.length, 'block', 'blocks'),
+            'Removed ' + name + ' and its ' + said(section.items.length, 'block', 'blocks'),
           ),
         () => undefined,
       )
   return (
     <section aria-label="Settings" className="flex min-w-0 flex-col gap-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{'Section ' + section.number}</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{opening ? 'Opening' : 'Section ' + sectionName(section)}</p>
       {draft.moved === null ? null : <MovedNotice what="section" onKeep={draft.keepMine} onTake={draft.takeCurrent} />}
       <div className={ROW}>
         <span className="text-muted-foreground">Title</span>

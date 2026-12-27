@@ -135,9 +135,11 @@ def _wrong_format(name: str, format_: object) -> Unavailable:
 
 class NativeStore:
     """Every database installed under one data directory, its registry read when the store is
-    built and again when the store lists the databases or is asked for a name it does not hold;
-    every port call, catalog query and solve runs on the store's one worker thread. A read-only
-    store reads its registry once, when it is built, and serves that build for its life."""
+    built and again when the store lists the databases, is asked for a name it does not hold, or
+    finds a database's pointer naming another build than the one it serves; every port call,
+    catalog query and solve runs on the store's one worker thread, on the build the pointer named
+    when it started. A read-only store reads its registry once, when it is built, and serves that
+    build for its life."""
 
     def __init__(
         self,
@@ -223,9 +225,13 @@ class NativeStore:
         self._backgrounds.pop(name, None)
         self._calculations.pop(name, None)
 
+    def _in_job(self) -> bool:
+        """Whether the caller is a job on the worker thread."""
+        return self._worker == threading.get_ident()
+
     def _on_worker(self, fn: Callable[[], T]) -> T:
         """Run fn on the worker thread, or in the job already running there, and wait for it."""
-        if self._worker == threading.get_ident():
+        if self._in_job():
             return fn()
         return self._executor.submit(lambda: self._entered(fn)).result()
 
@@ -243,9 +249,10 @@ class NativeStore:
 
     def registered(self, name: str) -> Entry:
         """The registry entry of a database name, the registry read again when the store does not
-        hold the name."""
+        hold the name or its pointer names another build. A job keeps the entry of the build it
+        started on."""
         held = self._entries.get(name)
-        if held is None:
+        if held is None or (not self._in_job() and self._pointer_moved(name)):
             return self._on_worker(lambda: self._entry(name))
         return held
 
@@ -314,18 +321,20 @@ class NativeStore:
         self.registered(name)
         return build_dir(self.directory, name, self._builds[name])
 
-    def _reload_if_pointer_moved(self, name: str) -> None:
-        """Re-read the registry when the build the pointer names is not the one this store
-        loaded, so a catalog or background opens the build the pointer names; NotFound when the
-        database is gone. A read-only store opens the build it read, whatever the pointer names
-        now."""
+    def _pointer_moved(self, name: str) -> bool:
+        """Whether a database's pointer names another build than the one this store serves, or
+        none; never for a read-only store, which serves the build it read."""
         if self.read_only:
-            return
-        if served_build(self.directory / DATABASES_DIR / slug(name, "-")) == self._builds[name]:
-            return
-        self._read()
-        if name not in self._entries:
-            raise self._missing(name)
+            return False
+        named = served_build(self.directory / DATABASES_DIR / slug(name, "-"))
+        return named != self._builds.get(name)
+
+    def _reload_if_pointer_moved(self, name: str) -> None:
+        """Re-read the registry when the store does not hold the name or its pointer names another
+        build, so what is loaded next is the build the pointer names; NotFound when the database
+        is gone. Call on the worker thread."""
+        if name not in self._entries or self._pointer_moved(name):
+            self._entry(name)
 
     def catalog(self, name: str) -> duckdb.DuckDBPyConnection:
         """The database's catalog, opened read-only on first use; call on the worker thread."""
@@ -365,9 +374,14 @@ class NativeStore:
         return self._on_worker(fn)
 
     async def run(self, name: str, fn: Callable[[], T]) -> T:
-        """Run fn on the worker thread for a served database."""
-        self.registered(name)
-        return await asyncio.get_running_loop().run_in_executor(self._executor, self._entered, fn)
+        """Run fn on the worker thread for a served database, on the build its pointer names when
+        fn's turn comes."""
+
+        def job() -> T:
+            self._reload_if_pointer_moved(name)
+            return fn()
+
+        return await asyncio.get_running_loop().run_in_executor(self._executor, self._entered, job)
 
     def thread_time(self) -> float:
         """The processor seconds the store's worker thread has used."""

@@ -9,19 +9,27 @@ import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable
 from datetime import datetime
 from pathlib import Path
-from typing import cast
+from typing import Protocol, cast
 
 from filelock import AsyncFileLock, FileLock
 from pydantic import BaseModel, ValidationError
 
 from ecosemantic.backends.filesystem.watching import touched
-from ecosemantic.errors import NotFound, unreadable
+from ecosemantic.errors import Conflict, NotFound, unreadable
 from ecosemantic.files import forget, read_bytes, write_whole
 from ecosemantic.ports import posted
 from ecosemantic.ports.posted import no_record
 
 SLOT_FILE = "slot.lock"
 POST_LOCK = "post.lock"
+VERSIONS_DIR = "versions"
+
+
+class Revised(Protocol):
+    """A record whose revision is the seq of its last write."""
+
+    @property
+    def seq(self) -> int: ...
 
 
 def record_of(path: Path, root: Path) -> uuid.UUID | None:
@@ -260,3 +268,38 @@ class RecordFolder[T: BaseModel]:
             f"{self.noun} {record.parent.name}",
             f"remove {record.parent} to list and start {self.noun}s again",
         )
+
+
+def write_revision[T: BaseModel](
+    folder: RecordFolder[T],
+    record_id: uuid.UUID,
+    record: T,
+    document: BaseModel,
+    *,
+    base: int | None,
+    held: Conflict,
+    moved: Conflict,
+) -> None:
+    """The record written under its lock once the held one is the base it names, with its
+    document kept as versions/<seq>.json before the record names it; a base on a record no
+    folder holds raises the miss before a lock is made."""
+    seq = cast(Revised, record).seq
+
+    def check(current: T | None) -> None:
+        if base is None:
+            if current is not None:
+                raise held
+        elif current is None or cast(Revised, current).seq != base:
+            raise moved
+
+    def keep_version(directory: Path) -> None:
+        versions = directory / VERSIONS_DIR
+        versions.mkdir(parents=True, exist_ok=True)
+        write_whole(
+            versions / f"{seq}.json",
+            document.model_dump_json(indent=1).encode("utf-8"),
+        )
+
+    if base is not None:
+        folder.read(record_id)
+    folder.write_checked(record_id, record, check, then=keep_version)

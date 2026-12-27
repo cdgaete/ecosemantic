@@ -109,7 +109,10 @@ describe('the profile', () => {
     fireEvent.pointerDown(await screen.findByRole('button', { name: 'Profile: Ana Torres' }), { button: 0 })
     expect(await signedInAs('Ana Torres')).toBeInTheDocument()
     expect(screen.queryByLabelText('Your name on this browser')).toBeNull()
-    expect(screen.getByRole('menuitem', { name: 'Your account' })).toHaveAttribute('href', 'https://bridge.test')
+    const link = screen.getByRole('menuitem', { name: 'Your account' })
+    expect(link).not.toHaveAttribute('target')
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/bridge\.test\?back=/)
+    expect(link.getAttribute('href')).not.toContain('token=')
     expect(useUi.getState().person).toBeNull()
   })
 
@@ -180,7 +183,10 @@ describe('the profile', () => {
     renderAt('/', <Dock menus={null} />)
     fireEvent.pointerDown(await screen.findByRole('button', { name: 'Profile: Ana Torres' }), { button: 0 })
     expect(await signedInAs('Ana Torres')).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Your account' })).toHaveAttribute('href', 'https://bridge.test')
+    const link = screen.getByRole('menuitem', { name: 'Your account' })
+    expect(link).not.toHaveAttribute('target')
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/bridge\.test\?back=/)
+    expect(link.getAttribute('href')).not.toContain('token=')
   })
 
   it('draws the name this browser holds while the server has not said who is signed in', async () => {

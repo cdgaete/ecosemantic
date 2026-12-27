@@ -19,7 +19,6 @@ from ecosemantic.geometry import (
     SECTION,
     SECTION_LABEL,
     SECTION_PADDING,
-    Link,
     LinkText,
     Placement,
     Region,
@@ -27,19 +26,18 @@ from ecosemantic.geometry import (
     card_geometry,
     card_size,
     link_texts,
-    links,
     ports,
     shown_inputs,
 )
 from ecosemantic.layout import (
     REGION_PAD,
     arrange,
-    card_stages,
     depths,
     nodes,
     shared_suppliers,
     stage_regions,
 )
+from ecosemantic.model.arrows import Link, links
 from ecosemantic.model.entities import Exchange, Process, ProductSystem
 from ecosemantic.model.refs import (
     BackgroundRef,
@@ -48,7 +46,7 @@ from ecosemantic.model.refs import (
     ForegroundRef,
     SystemRef,
 )
-from ecosemantic.model.stages import stage_order
+from ecosemantic.model.stages import card_stages, stage_order
 from ecosemantic.model.validation import anchors, roots
 from ecosemantic.ports.types import Side
 from ecosemantic.routes import Route

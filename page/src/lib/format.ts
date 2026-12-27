@@ -1,4 +1,4 @@
-import type { Cut, Database, Method } from '@/api/types'
+import type { Cut, Database, HydratedSource, Method, Separate } from '@/api/types'
 
 export function formatRelease(database: Database): string {
   return database.revision === null ? database.version : `${database.version} · revision ${database.revision}`
@@ -21,18 +21,29 @@ export function formatShare(fraction: number | null): string {
   return `${percent.toFixed(1)} %`
 }
 
-export function cutNotice(cut: Cut | undefined): string | null {
-  if (cut === undefined) return null
-  const items = (count: number) => (count === 1 ? '1 item' : `${count} items`)
+export function cutNotice(cut: Cut | undefined, total: number, noun: 'process' | 'flow', length: number): string | null {
+  if (cut === undefined || (cut.below === 0 && cut.unlisted === 0)) return null
+  const nouns = noun === 'process' ? 'processes' : 'flows'
+  const count = (value: number) => value.toLocaleString('en-US')
   const cutoff = `the ${formatShare(cut.cutoff)} cut-off`
-  const together = (share: number | null) => (share === null ? 'together no share of a total of 0' : `together ${formatShare(share)} of the total`)
+  const split = (burdens: number, credits: number) => {
+    if (total === 0) return 'together no share of a total of 0'
+    if (burdens > 0 && credits < 0)
+      return `net ${formatShare((burdens + credits) / total)} of the total: ${formatShare(burdens / total)} burdens and ${formatShare(credits / total)} credits`
+    return `together ${formatShare((burdens + credits) / total)} of the total`
+  }
   const notices: string[] = []
-  if (cut.below > 0) notices.push(`${items(cut.below)} under ${cutoff} ${cut.below === 1 ? 'is' : 'are'} not shown, ${together(cut.share)}.`)
-  if (cut.unlisted > 0)
+  if (cut.below > 0) {
+    const subject = cut.below === 1 ? `1 ${noun}` : `${count(cut.below)} ${nouns}`
+    notices.push(`${subject} under ${cutoff} ${cut.below === 1 ? 'is' : 'are'} not shown, ${split(cut.below_burdens, cut.below_credits)}.`)
+  }
+  if (cut.unlisted > 0) {
+    const subject = cut.unlisted === 1 ? `1 more ${noun}` : `${count(cut.unlisted)} more ${nouns}`
     notices.push(
-      `${items(cut.unlisted)} that ${cut.unlisted === 1 ? 'reaches' : 'reach'} ${cutoff} ${cut.unlisted === 1 ? 'is' : 'are'} past the end of the list, ${together(cut.unlisted_share)}.`,
+      `${subject} ${cut.unlisted === 1 ? 'reaches' : 'reach'} ${cutoff} past the first ${count(length)}, ${split(cut.unlisted_burdens, cut.unlisted_credits)}.`,
     )
-  return notices.length === 0 ? null : notices.join(' ')
+  }
+  return notices.join(' ')
 }
 
 export function shortHash(hash: string | null): string {
@@ -49,9 +60,20 @@ export function creditLoopNote(codes: string[], variant?: string): string {
   return variant === undefined ? `${loop[0].toUpperCase()}${loop.slice(1)}` : `In ${variant}, ${loop}`
 }
 
-export function backwardsTreatmentNote(named: string, variant?: string): string {
-  const sent = `${named} sends a positive amount to a treatment, which runs it backwards and counts its emissions as credits; waste goes to a treatment as a negative input.`
-  return variant === undefined ? sent : `In ${variant}, ${sent}`
+export function creditInsideNote(named: string): string {
+  return `${named} already credits what it recovers: beside an avoided product of the same process the credit may be counted twice.`
+}
+
+export function separateNames(separate: Separate): string | null {
+  const parts = [...separate.stages]
+  if (separate.avoided_products) parts.push('avoided products')
+  return parts.length === 0 ? null : parts.join(', ')
+}
+
+export function sourceLeftOut(source: Pick<HydratedSource, 'stages_out' | 'avoided_label'>): string[] {
+  const names = [...source.stages_out]
+  if (source.avoided_label !== null && !names.includes(source.avoided_label)) names.push(source.avoided_label)
+  return names
 }
 
 export function indicatorLabel(method: Method): string {

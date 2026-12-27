@@ -8,7 +8,8 @@ from typing import cast
 from ecosemantic.backends.native.catalog import method_from_row
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.errors import NotFound
-from ecosemantic.model.entities import ExchangeType, Method, method_named
+from ecosemantic.model.direction import outgoing
+from ecosemantic.model.entities import ExchangeType, Method, Side, method_named
 from ecosemantic.model.refs import BackgroundRef, Database, ElementaryFlowRef
 from ecosemantic.ports.inventory import no_flow
 from ecosemantic.ports.types import (
@@ -87,9 +88,63 @@ def _input(
     """An exchange's input: a background dataset, an elementary flow, and none for a cut-off."""
     if target is None:
         return None
-    if kind == "product":
-        return BackgroundRef(database=database, id=target)
-    return ElementaryFlowRef(database=elementary_flows, id=target)
+    if kind == "elementary":
+        return ElementaryFlowRef(database=elementary_flows, id=target)
+    return BackgroundRef(database=database, id=target)
+
+
+def _word(
+    kind: str,
+    side: str,
+    reference: bool,
+    cut_off: str | None,
+    supplier_treats: bool,
+) -> ExchangeType:
+    """The type word a catalog exchange row carries."""
+    if reference:
+        return "production"
+    if kind == "elementary":
+        return "elementary"
+    if cut_off is not None:
+        return "waste" if side == "output" else "product"
+    return "waste" if supplier_treats else "product"
+
+
+def _worded(
+    database: str,
+    elementary_flows: str,
+    row: tuple,
+    *,
+    treating: frozenset[str],
+    treats_waste: bool,
+) -> BackgroundExchange:
+    """A catalog exchange row worded for the port."""
+    kind, side, reference, target, flow, supplier, supplier_location, amount, unit, cut_off = row
+    word = _word(kind, side, reference, cut_off, target in treating)
+    held_side: Side = (
+        cast(Side, side)
+        if word == "elementary"
+        else "output"
+        if outgoing(word, avoided=False, treats_waste=treats_waste)
+        else "input"
+    )
+    held_amount = float(amount)
+    if word == "production":
+        held_amount = abs(held_amount)
+    elif word == "waste" and cut_off is None:
+        held_amount = 0.0 if held_amount == 0 else -held_amount
+    return BackgroundExchange(
+        input=_input(database, elementary_flows, word, target),
+        type=word,
+        side=held_side,
+        reference=bool(reference),
+        flow=flow,
+        supplier=supplier,
+        supplier_location=supplier_location,
+        amount=held_amount,
+        unit=unit,
+        cut_off=cut_off,
+    )
 
 
 class NativeInventory:
@@ -106,6 +161,7 @@ class NativeInventory:
 
     async def get_process(self, ref: BackgroundRef, exchanges: bool = False) -> BackgroundProcess:
         elementary_flows = self.store.elementary_flows_of(ref.database)
+        treating = await self._treating(ref.database)
 
         def read() -> BackgroundProcess:
             catalog = self.store.catalog(ref.database)
@@ -117,6 +173,7 @@ class NativeInventory:
             if found is None:
                 raise NotFound(f"no process {ref.id!r} in {ref.database!r}")
             name, product, location, unit, classifications, comment, url = found
+            treats_waste = ref.id in treating
             listed = None
             if exchanges:
                 rows = catalog.execute(
@@ -125,35 +182,20 @@ class NativeInventory:
                     [ref.id],
                 ).fetchall()
                 listed = [
-                    BackgroundExchange(
-                        input=_input(ref.database, elementary_flows, kind, target),
-                        type=kind,
-                        side=side,
-                        reference=reference,
-                        flow=flow,
-                        supplier=supplier,
-                        supplier_location=supplier_location,
-                        amount=amount,
-                        unit=unit,
-                        cut_off=cut_off,
+                    _worded(
+                        database=ref.database,
+                        elementary_flows=elementary_flows,
+                        row=row,
+                        treating=treating,
+                        treats_waste=treats_waste,
                     )
-                    for (
-                        kind,
-                        side,
-                        reference,
-                        target,
-                        flow,
-                        supplier,
-                        supplier_location,
-                        amount,
-                        unit,
-                        cut_off,
-                    ) in rows
+                    for row in rows
                 ]
             return BackgroundProcess(
                 ref=ref,
                 name=name,
                 reference_product=product,
+                treats_waste=treats_waste,
                 location=location,
                 unit=unit,
                 classifications=list(classifications),

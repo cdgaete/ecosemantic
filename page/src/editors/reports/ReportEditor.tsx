@@ -19,13 +19,15 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { BlockSettings } from '@/editors/reports/BlockSettings'
 import { DeletedReport, ReportBody, type BodyEdit } from '@/editors/reports/blocks'
 import { freshId, useBlockDraft } from '@/editors/reports/drafts'
-import { KindPicker, type NewBlockKind } from '@/editors/reports/KindPicker'
+import { KindPicker } from '@/editors/reports/KindPicker'
 import { BlockPlace, DragHandle, DraggingProvider, Outline } from '@/editors/reports/Outline'
 import { NewProse, ProseEditor } from '@/editors/reports/ProseEditor'
 import { ReportSettings } from '@/editors/reports/ReportSettings'
+import { SaveAsTemplateDialog } from '@/editors/reports/SaveAsTemplateDialog'
+import { sectionName } from '@/editors/reports/sections'
 import { SectionSettings } from '@/editors/reports/SectionSettings'
 import { SourcesPanel } from '@/editors/reports/SourcesPanel'
-import { TemplateSettings } from '@/editors/reports/TemplateSettings'
+import { LookAndCover } from '@/editors/reports/LookAndCover'
 import { RemovedNotice } from '@/editors/reports/StandingNotice'
 import {
   EditingContext,
@@ -36,7 +38,7 @@ import {
   type ProseTarget,
   type Selection,
 } from '@/editors/reports/selection'
-import { CONTRIBUTION_LIMITS, KIND_NAMES } from '@/editors/reports/settings'
+import { KIND_NAMES, newBlock } from '@/editors/reports/settings'
 import { useUndo } from '@/editors/reports/undo'
 import { paths } from '@/lib/paths'
 import { AppLink } from '@/lib/router'
@@ -47,6 +49,7 @@ import { useMinWidth } from '@/window/useMinWidth'
 const WIDE = 1024
 
 const CONTROL = 'rounded-sm border px-1.5 py-0.5 text-xs disabled:opacity-50'
+const PRESSED = CONTROL + ' bg-accent text-accent-foreground'
 
 interface Placed {
   group: NamedGroup
@@ -62,46 +65,31 @@ function placeOf(report: HydratedReport, blockId: string): Placed | null {
   return null
 }
 
-function newBlock(report: HydratedReport, kind: NewBlockKind): ReportBlock {
-  const id = freshId('b')
-  const first = report.sources[0]?.alias ?? ''
-  const sources = first === '' ? [] : [first]
-  if (kind === 'comparison_matrix') return { kind, id, title: '', show_as: 'table', width: 'full', aliases: sources, method_ids: [] }
-  if (kind === 'contribution') {
-    return { kind, id, title: '', show_as: 'chart', width: 'full', alias: first, method_id: '', by: 'process', ...CONTRIBUTION_LIMITS }
-  }
-  if (kind === 'portfolio_rollup') return { kind, id, title: '', show_as: 'chart', width: 'full', aliases: sources, method_id: '', by: 'stage' }
-  if (kind === 'difference_attribution') return { kind, id, title: '', show_as: 'chart', width: 'full', base_alias: first, other_alias: '', method_id: '' }
-  if (kind === 'sensitivity') return { kind, id, title: '', show_as: 'chart', width: 'full', alias: first, mode: 'monte_carlo', run_id: null }
-  if (kind === 'narrative') return { kind, id, title: '', width: 'full', body: '', declared_ranks: [], declared_signs: [], pinned: {}, pinned_hashes: {} }
-  if (kind === 'compliance_gate') return { kind, id, title: '', width: 'full', checks: [], required_metadata: {}, notices: [] }
-  return { kind: 'source_table', id, title: '', width: 'full' }
-}
-
 function EditBar({ id, report }: { id: string; report: HydratedReport }) {
   const offer = useUndoOffer(id)
   const { selection, select } = useEditing()
   const sources = selection !== null && selection.kind === 'sources'
-  const template = selection !== null && selection.kind === 'template'
+  const look = selection !== null && selection.kind === 'look'
   return (
     <div role="toolbar" aria-label="Edit view" className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
       <span className="font-semibold">{'Editing ' + report.document.title}</span>
       <button
         type="button"
         aria-pressed={sources}
-        className={CONTROL + (sources ? ' bg-accent' : '')}
+        className={sources ? PRESSED : CONTROL}
         onClick={() => select({ kind: 'sources' })}
       >
         {'Sources (' + report.sources.length + ')'}
       </button>
       <button
         type="button"
-        aria-pressed={template}
-        className={CONTROL + (template ? ' bg-accent' : '')}
-        onClick={() => select({ kind: 'template' })}
+        aria-pressed={look}
+        className={look ? PRESSED : CONTROL}
+        onClick={() => select({ kind: 'look' })}
       >
-        Template
+        Look and cover
       </button>
+      <SaveAsTemplateDialog report={report} />
       <span className="ml-auto flex items-center gap-2">
         <Button type="button" size="sm" variant="outline" disabled={offer === null} onClick={() => offer?.undo()}>
           Undo
@@ -139,7 +127,10 @@ function Item({ report, section, item, drawn }: { report: HydratedReport; sectio
   const remove = () => {
     if (found === null) return
     const block = found.block
-    const caption = item.caption !== '' ? item.caption : block.title !== '' ? block.title : block.id
+    const hydrated = report.blocks[item.id]
+    const caption =
+      item.caption !== '' ? item.caption : hydrated !== undefined && hydrated.title !== '' ? hydrated.title : block.id
+    const where = section.number === null ? 'the opening ' + section.title : 'section ' + sectionName(section)
     gone
       .mutateAsync(() => api.removeReportBlock(report.document.id, item.id, { actor, base: report.seq }))
       .then(
@@ -147,7 +138,7 @@ function Item({ report, section, item, drawn }: { report: HydratedReport; sectio
           undo(
             report.document.id,
             { base: written.logged.seq, seq: written.logged.seq - 1 },
-            'Removed ' + caption + ' from section ' + section.number,
+            'Removed ' + caption + ' from ' + where,
           ),
         () => undefined,
       )
@@ -203,7 +194,19 @@ function Slot({ report, section, position }: { report: HydratedReport; section: 
     <>
       {place}
       <div className="col-span-full flex justify-center py-0.5">
-        <KindPicker onPick={(kind) => select({ kind: 'new', groupId: section.id, position, block: newBlock(report, kind) })} />
+        <KindPicker
+          onPick={(kind) => {
+            const first = report.sources[0]?.alias ?? ''
+            const block = newBlock(kind, {
+              alias: first,
+              aliases: first === '' ? [] : [first],
+              other_alias: '',
+              method_id: '',
+              method_ids: [],
+            })
+            select({ kind: 'new', groupId: section.id, position, block })
+          }}
+        />
       </div>
     </>
   )
@@ -305,7 +308,7 @@ function Panel({ report }: { report: HydratedReport }) {
   if (selection === null) return <p className="text-xs text-muted-foreground">Select a block, a section or the report to change it.</p>
   if (selection.kind === 'report') return <ReportSettings report={report} />
   if (selection.kind === 'sources') return <SourcesPanel report={report} />
-  if (selection.kind === 'template') return <TemplateSettings report={report} />
+  if (selection.kind === 'look') return <LookAndCover report={report} />
   if (selection.kind === 'section') {
     const section = report.sections.find((one) => one.id === selection.groupId)
     if (section === undefined) return <p className="text-xs text-muted-foreground">This section is not in the version on screen.</p>
@@ -392,5 +395,5 @@ export function ReportEditor() {
       </div>
     )
   }
-  return <Held id={id} report={report} />
+  return <Held key={id} id={id} report={report} />
 }

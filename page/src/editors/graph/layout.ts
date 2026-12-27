@@ -50,12 +50,24 @@ export interface ZoomLimits {
   max: number
 }
 
+export const FIT_MARGIN = 24
+export const LEAST_ROOM = 48
+
+export interface Reserve {
+  top: number
+  left: number
+  right: number
+}
+
+export const NO_RESERVE: Reserve = { top: 0, left: 0, right: 0 }
+
 export interface Fit {
   target: Bounds
   anchor: Bounds | null
   canvas: Size
   clearance: Clearance
   zoom: ZoomLimits
+  reserve: Reserve
 }
 
 export type Framing = 'suppliers' | 'changed' | 'whole'
@@ -145,18 +157,23 @@ export function revealFor({ box, viewport, clear }: Reveal): Viewport | null {
   return { x: viewport.x + x, y: viewport.y + y, zoom: viewport.zoom }
 }
 
-export function viewportFor({ target, anchor, canvas, clearance, zoom }: Fit): Viewport {
-  const across = canvas.width - clearance.left - clearance.right
-  const down = canvas.height - clearance.top - clearance.bottom
-  const middle = clearCentre(canvas, clearance)
+export function viewportFor({ target, anchor, canvas, clearance, zoom, reserve }: Fit): Viewport | null {
+  const room = {
+    x: clearance.left + FIT_MARGIN + reserve.left,
+    y: clearance.top + FIT_MARGIN + reserve.top,
+    width: canvas.width - clearance.left - clearance.right - 2 * FIT_MARGIN - reserve.left - reserve.right,
+    height: canvas.height - clearance.top - clearance.bottom - 2 * FIT_MARGIN - reserve.top,
+  }
+  if (room.width < LEAST_ROOM || room.height < LEAST_ROOM) return null
+  const middle = { x: room.x + room.width / 2, y: room.y + room.height / 2 }
   const floor = Math.min(zoom.max, zoom.min)
-  const whole = Math.min(zoom.max, across / target.width, down / target.height)
+  const whole = Math.min(zoom.max, room.width / target.width, room.height / target.height)
   if (whole >= floor) {
     return { x: middle.x - (target.x + target.width / 2) * whole, y: middle.y - (target.y + target.height / 2) * whole, zoom: whole }
   }
   if (anchor === null) {
     return { x: middle.x - (target.x + target.width / 2) * floor, y: middle.y - (target.y + target.height / 2) * floor, zoom: floor }
   }
-  const row = target.height * floor <= down ? target.y + target.height / 2 : anchor.y + anchor.height / 2
-  return { x: canvas.width - clearance.right - (anchor.x + anchor.width) * floor, y: middle.y - row * floor, zoom: floor }
+  const row = target.height * floor <= room.height ? target.y + target.height / 2 : anchor.y + anchor.height / 2
+  return { x: room.x + room.width - (anchor.x + anchor.width) * floor, y: middle.y - row * floor, zoom: floor }
 }

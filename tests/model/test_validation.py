@@ -5,7 +5,10 @@ import uuid
 import numpy as np
 import pytest
 
-from ecosemantic.conformance.systems import label_system
+from ecosemantic.compute.edits import rebase_database
+from ecosemantic.compute.treatments import treatments_in
+from ecosemantic.conformance.data import CODES, FIXTURE_DATABASE, FIXTURE_DB
+from ecosemantic.conformance.systems import fixture_system, in_words_system, label_system
 from ecosemantic.errors import Invalid, NotFound
 from ecosemantic.model.canonical import base_pin, content_hash
 from ecosemantic.model.entities import Exchange, Process, ProductSystem
@@ -16,10 +19,22 @@ from ecosemantic.model.validation import (
     anchors,
     credit_loops,
     linked_reference,
+    loop_block,
+    loops,
     reference_of,
     roots,
+    stuck_without_credit,
     undelivered,
     validate,
+)
+from tests.memory_background import MemoryInventory
+
+SIGN_REMEDY = (
+    "an amount is positive: type waste sends waste, and avoided credits what the process's "
+    "output replaces"
+)
+PRODUCTION_REMEDY = (
+    "a production amount is positive: a process that takes in a waste says treats_waste"
 )
 
 
@@ -169,7 +184,7 @@ def _feeding(product_system: ProductSystem, *links: tuple[str, str, float]) -> P
 
 
 def _with_treatment(product_system: ProductSystem) -> ProductSystem:
-    """The t-shirt system with a waste treatment, whose production is negative."""
+    """The t-shirt system with a waste treatment in the words."""
     treated = product_system.model_copy(deep=True)
     treated.processes.append(
         Process(
@@ -179,8 +194,9 @@ def _with_treatment(product_system: ProductSystem) -> ProductSystem:
             unit="kilogram",
             location="GLO",
             reference_product="waste",
+            treats_waste=True,
             exchanges=[
-                Exchange(id=uuid.uuid4(), type="production", name="waste", amount=-1.0, unit="kg")
+                Exchange(id=uuid.uuid4(), type="production", name="waste", amount=1.0, unit="kg")
             ],
         )
     )
@@ -363,41 +379,138 @@ def _sent_to_background(product_system: ProductSystem) -> tuple[Process, Exchang
     return process, exchange, exchange.input
 
 
-def _negated(product_system: ProductSystem, ref: BackgroundRef) -> ProductSystem:
-    processes = [
-        p.model_copy(
-            update={
-                "exchanges": [
-                    e.model_copy(update={"amount": -e.amount, "formula": None})
-                    if e.input == ref
-                    else e
-                    for e in p.exchanges
-                ]
-            }
-        )
-        for p in product_system.processes
+def _retyped(
+    system: ProductSystem, process: str, exchange_id: uuid.UUID, type_: str
+) -> ProductSystem:
+    out = system.model_copy(deep=True)
+    holder = out.process(process)
+    holder.exchanges = [
+        e.model_copy(update={"type": type_, "name": "scrap" if type_ == "waste" else e.name})
+        if e.id == exchange_id
+        else e
+        for e in holder.exchanges
     ]
-    return product_system.model_copy(update={"processes": processes})
+    return out
 
 
-def test_a_positive_input_to_a_treatment_is_a_case(product_system: ProductSystem) -> None:
+def test_a_product_of_minus_five_is_named_with_the_sign_remedy(
+    product_system: ProductSystem,
+) -> None:
+    signed = product_system.model_copy(deep=True)
+    exchange = signed.process("tshirt").exchanges[1]
+    exchange.amount = -5.0
+    exchange.formula = None
+    assert "words_agree" not in {c.id for c in validate(signed).cases}
+    report = validate(signed, treatments=frozenset())
+    assert not _case(report, "words_agree") and not report.is_valid
+    issue = next(i for i in report.errors if i.case == "words_agree")
+    assert f"tshirt · {exchange.name} at -5" in issue.message
+    assert issue.suggestion == SIGN_REMEDY
+
+
+def test_a_production_below_zero_and_a_product_below_zero_are_told_their_remedies() -> None:
+    def below(code: str, type_: str) -> ProductSystem:
+        process = Process(
+            id=uuid.uuid4(),
+            code=code,
+            name=code,
+            unit="kilogram",
+            location="GLO",
+            reference_product=code,
+            exchanges=[
+                Exchange(
+                    id=uuid.uuid4(),
+                    type=type_,
+                    name=code,
+                    amount=-1.0,
+                    unit="kilogram",
+                    input=None
+                    if type_ == "production"
+                    else BackgroundRef(database=FIXTURE_DB, id=CODES["steel"]),
+                )
+            ],
+        )
+        return ProductSystem(
+            id=uuid.uuid4(),
+            name=code,
+            database=FIXTURE_DATABASE,
+            processes=[process],
+            reference_process=code,
+        )
+
+    production = validate(below("sink", "production"), treatments=frozenset())
+    issue = next(i for i in production.errors if i.case == "words_agree")
+    assert issue.suggestion == PRODUCTION_REMEDY and "treats_waste" in issue.suggestion
+    product = validate(below("input", "product"), treatments=frozenset())
+    issue = next(i for i in product.errors if i.case == "words_agree")
+    assert issue.suggestion == SIGN_REMEDY
+    assert "waste" in issue.suggestion and "avoided" in issue.suggestion
+
+
+def test_a_product_of_a_treatment_uses_waste_over_the_three_suppliers(
+    product_system: ProductSystem,
+) -> None:
     process, exchange, ref = _sent_to_background(product_system)
-    assert "treatments_take_waste" not in {c.id for c in validate(product_system).cases}
     report = validate(product_system, treatments=frozenset({ref}))
-    assert not _case(report, "treatments_take_waste") and not report.is_valid
-    issue = next(i for i in report.errors if i.case == "treatments_take_waste")
-    senders = sorted(
-        {p.code for p in product_system.processes for e in p.exchanges if e.input == ref}
+    issue = next(i for i in report.errors if i.case == "words_agree")
+    assert f"{process.code} · {exchange.name}" in issue.message and "type waste" in issue.suggestion
+    treated = _a_treatment(product_system)
+    to_process = _feeding(treated, ("fabric", "treatment", 0.5))
+    issue = next(
+        i for i in validate(to_process, treatments=frozenset()).errors if i.case == "words_agree"
     )
-    assert issue.code == "treatment_runs_backwards" and issue.process_codes == senders
-    assert f"{process.code} · {exchange.name} at {exchange.amount:g}" in issue.message
-    assert issue.suggestion == "negate the amount: waste sent to a treatment is a negative input"
-    negated = _negated(product_system, ref)
-    assert _case(validate(negated, treatments=frozenset({ref})), "treatments_take_waste")
-    assert _case(validate(product_system, treatments=frozenset()), "treatments_take_waste")
+    assert "fabric · treatment" in issue.message and "type waste" in issue.suggestion
+    linked = product_system.model_copy(deep=True, update={"hash": content_hash(product_system)})
+    linked.process("tshirt").treats_waste = True
+    linked = linked.model_copy(update={"hash": content_hash(linked)})
+    link = SystemRef(product_system_id=linked.id, at_hash=linked.hash)
+    held = Pin(ref=link, name=linked.name, current=None, at=None, document=linked)
+    top = label_system()
+    top.process("label").exchanges.append(
+        Exchange(
+            id=uuid.uuid4(),
+            type="product",
+            name="cotton t-shirt",
+            amount=1.0,
+            unit="unit",
+            input=link,
+        )
+    )
+    report = validate(top, "label", [held], treatments=frozenset())
+    issue = next(i for i in report.errors if i.case == "words_agree")
+    assert "label · cotton t-shirt" in issue.message and "type waste" in issue.suggestion
 
 
-def test_a_positive_input_to_a_treatment_in_a_linked_state_names_its_system(
+def test_a_waste_to_a_product_uses_product_over_the_three_suppliers(
+    product_system: ProductSystem,
+) -> None:
+    process, exchange, ref = _sent_to_background(product_system)
+    waste = _retyped(product_system, process.code, exchange.id, "waste")
+    issue = next(
+        i for i in validate(waste, treatments=frozenset()).errors if i.case == "words_agree"
+    )
+    assert f"{process.code} · scrap" in issue.message and "type product" in issue.suggestion
+    process_to_process = _sending(product_system, "fabric", "yarn", 0.5)
+    issue = next(
+        i
+        for i in validate(process_to_process, treatments=frozenset()).errors
+        if i.case == "words_agree"
+    )
+    assert "fabric · scrap" in issue.message and "type product" in issue.suggestion
+    linked = label_system()
+    linked = linked.model_copy(update={"hash": content_hash(linked)})
+    link = SystemRef(product_system_id=linked.id, at_hash=linked.hash)
+    held = Pin(ref=link, name=linked.name, current=None, at=None, document=linked)
+    top = label_system()
+    top.process("label").exchanges.append(
+        Exchange(id=uuid.uuid4(), type="waste", name="scrap", amount=1.0, unit="unit", input=link)
+    )
+    report = validate(top, "label", [held], treatments=frozenset())
+    issue = next(i for i in report.errors if i.case == "words_agree")
+    assert "label · scrap" in issue.message and "type product" in issue.suggestion
+
+
+def test_a_word_in_a_linked_system_names_that_system(
     product_system: ProductSystem,
 ) -> None:
     label = label_system()
@@ -406,6 +519,323 @@ def test_a_positive_input_to_a_treatment_in_a_linked_state_names_its_system(
     link = SystemRef(product_system_id=linked.id, at_hash=linked.hash)
     held = Pin(ref=link, name=linked.name, current=None, at=None, document=linked)
     report = validate(label, "label", [held], treatments=frozenset({ref}))
-    [issue] = [e for e in report.errors if e.case == "treatments_take_waste"]
+    [issue] = [e for e in report.errors if e.case == "words_agree"]
     assert f"{process.code} of {linked.name} · {exchange.name}" in issue.message
     assert issue.process_codes == []
+
+
+def test_a_system_in_the_words_passes_words_agree() -> None:
+    whole = in_words_system().product_system
+    assert whole is not None
+    report = validate(whole, treatments=frozenset())
+    assert report.is_valid and _case(report, "words_agree")
+
+
+async def test_a_rebase_onto_a_build_where_a_supplier_treats_waste_names_the_exchange() -> None:
+    system = fixture_system().product_system
+    assert system is not None
+    steel = BackgroundRef(database=FIXTURE_DB, id=CODES["steel"])
+    before = validate(system, treatments=await treatments_in(MemoryInventory(), [system]))
+    assert _case(before, "words_agree")
+    installed = system.database.model_copy(update={"fingerprint": "a" * 64})
+    moved = rebase_database(system, installed)
+    treatments = await treatments_in(MemoryInventory(treating={steel.id}), [moved])
+    report = validate(moved, treatments=treatments)
+    assert not _case(report, "words_agree") and not report.is_valid
+    issue = next(i for i in report.errors if i.case == "words_agree")
+    assert "widget · steel" in issue.message and "type waste" in issue.suggestion
+
+
+def _sending(system: ProductSystem, consumer: str, provider: str, amount: float) -> ProductSystem:
+    """The system with the consumer sending an amount of waste to the provider."""
+    out = system.model_copy(deep=True)
+    out.process(consumer).exchanges.append(
+        Exchange(
+            id=uuid.uuid4(),
+            type="waste",
+            name="scrap",
+            amount=amount,
+            unit="kilogram",
+            input=ForegroundRef(code=provider),
+        )
+    )
+    return out
+
+
+def _a_treatment(system: ProductSystem) -> ProductSystem:
+    """The system with a treatment of its own that takes waste in."""
+    out = system.model_copy(deep=True)
+    out.processes.append(
+        Process(
+            id=uuid.uuid4(),
+            code="treatment",
+            name="scrap treatment",
+            unit="kilogram",
+            location="GLO",
+            reference_product="scrap",
+            treats_waste=True,
+            exchanges=[
+                Exchange(
+                    id=uuid.uuid4(), type="production", name="scrap", amount=1.0, unit="kilogram"
+                )
+            ],
+        )
+    )
+    return out
+
+
+def test_a_waste_to_a_treatment_leaves_neither_an_island_nor_a_root(
+    product_system: ProductSystem,
+) -> None:
+    treated = _a_treatment(product_system)
+    assert "treatment" in roots(treated)
+    assert not _case(validate(treated, "tshirt"), "no_islands")
+    sent = _sending(treated, "fabric", "treatment", 0.5)
+    assert "treatment" not in roots(sent)
+    assert _case(validate(sent, "tshirt"), "no_islands")
+
+
+def test_a_waste_to_a_code_that_does_not_exist_is_dangling(
+    product_system: ProductSystem,
+) -> None:
+    sent = _sending(product_system, "fabric", "ghost", 0.5)
+    assert not _case(validate(sent, "tshirt"), "no_dangling_references")
+
+
+def test_a_target_whose_one_input_is_a_waste_has_a_technosphere_input(
+    product_system: ProductSystem,
+) -> None:
+    system = _sending(product_system, "tshirt", "fabric", 0.5)
+    system.process("tshirt").exchanges = [
+        e for e in system.process("tshirt").exchanges if e.type == "production" or e.type == "waste"
+    ]
+    report = validate(system, "tshirt")
+    assert _case(report, "target_has_technosphere_input")
+    assert _case(report, "target_has_exchanges")
+
+
+def _waste_loop(system: ProductSystem, sent: float) -> ProductSystem:
+    """A plant that sends `sent` of waste to a treatment of its own, which takes 0.5 of the
+    plant's product in turn."""
+    plant = Process(
+        id=uuid.uuid4(),
+        code="plant",
+        name="plant",
+        unit="kilogram",
+        location="GLO",
+        reference_product="plant",
+        exchanges=[
+            Exchange(id=uuid.uuid4(), type="production", name="plant", amount=1.0, unit="kilogram"),
+            Exchange(
+                id=uuid.uuid4(),
+                type="waste",
+                name="scrap",
+                amount=sent,
+                unit="kilogram",
+                input=ForegroundRef(code="treatment"),
+            ),
+        ],
+    )
+    treatment = Process(
+        id=uuid.uuid4(),
+        code="treatment",
+        name="scrap treatment",
+        unit="kilogram",
+        location="GLO",
+        reference_product="scrap",
+        treats_waste=True,
+        exchanges=[
+            Exchange(id=uuid.uuid4(), type="production", name="scrap", amount=1.0, unit="kilogram"),
+            Exchange(
+                id=uuid.uuid4(),
+                type="product",
+                name="plant",
+                amount=0.5,
+                unit="kilogram",
+                input=ForegroundRef(code="plant"),
+            ),
+        ],
+    )
+    return ProductSystem(
+        id=uuid.uuid4(),
+        name="loop",
+        database=system.database,
+        processes=[plant, treatment],
+        reference_process="plant",
+    )
+
+
+def test_a_loop_through_a_waste_states_the_block_the_engine_solves(
+    product_system: ProductSystem,
+) -> None:
+    system = _waste_loop(product_system, 0.5)
+    [loop] = loops(system)
+    assert loop_block(system, loop).tolist() == [[1.0, -0.5], [-0.5, 1.0]]
+    assert _loop_issue(system) is None
+    assert "plant, treatment feed each other" in (
+        _loop_issue(_waste_loop(product_system, 2.5)) or ""
+    )
+
+
+def test_a_loop_holding_an_avoided_product_states_its_block(product_system: ProductSystem) -> None:
+    maker = Process(
+        id=uuid.uuid4(),
+        code="maker",
+        name="maker",
+        unit="kilogram",
+        location="GLO",
+        reference_product="goods",
+        exchanges=[
+            Exchange(id=uuid.uuid4(), type="production", name="goods", amount=1.0, unit="kilogram"),
+            Exchange(
+                id=uuid.uuid4(),
+                type="product",
+                name="plant",
+                amount=0.5,
+                unit="kilogram",
+                input=ForegroundRef(code="plant"),
+            ),
+        ],
+    )
+    plant = Process(
+        id=uuid.uuid4(),
+        code="plant",
+        name="plant",
+        unit="kilogram",
+        location="GLO",
+        reference_product="plant",
+        exchanges=[
+            Exchange(id=uuid.uuid4(), type="production", name="plant", amount=1.0, unit="kilogram"),
+            Exchange(
+                id=uuid.uuid4(),
+                type="product",
+                name="goods, avoided",
+                amount=0.5,
+                unit="kilogram",
+                input=ForegroundRef(code="maker"),
+                avoided=True,
+            ),
+        ],
+    )
+    system = ProductSystem(
+        id=uuid.uuid4(),
+        name="credited",
+        database=product_system.database,
+        processes=[maker, plant],
+        reference_process="plant",
+    )
+    [loop] = loops(system)
+    assert loop.credit
+    assert loop_block(system, loop).tolist() == [[1.0, 0.5], [-0.5, 1.0]]
+
+
+def _credited_loop() -> ProductSystem:
+    a = Process(
+        id=uuid.uuid4(),
+        code="a",
+        name="a",
+        unit="kilogram",
+        location="GLO",
+        reference_product="a",
+        exchanges=[
+            Exchange(id=uuid.uuid4(), type="production", name="a", amount=1.0, unit="kilogram"),
+            Exchange(
+                id=uuid.uuid4(),
+                type="product",
+                name="b",
+                amount=1.2,
+                unit="kilogram",
+                input=ForegroundRef(code="b"),
+            ),
+        ],
+    )
+    b = Process(
+        id=uuid.uuid4(),
+        code="b",
+        name="b",
+        unit="kilogram",
+        location="GLO",
+        reference_product="b",
+        exchanges=[
+            Exchange(id=uuid.uuid4(), type="production", name="b", amount=1.0, unit="kilogram"),
+            Exchange(
+                id=uuid.uuid4(),
+                type="product",
+                name="a",
+                amount=1.0,
+                unit="kilogram",
+                input=ForegroundRef(code="a"),
+            ),
+            Exchange(
+                id=uuid.uuid4(),
+                type="product",
+                name="a, avoided",
+                amount=0.5,
+                unit="kilogram",
+                input=ForegroundRef(code="a"),
+                avoided=True,
+            ),
+        ],
+    )
+    return ProductSystem(
+        id=uuid.uuid4(),
+        name="credited-loop",
+        database=FIXTURE_DATABASE,
+        processes=[a, b],
+        reference_process="a",
+    )
+
+
+def test_stuck_without_credit_names_the_loop_its_credited_products_leave_short() -> None:
+    system = _credited_loop()
+    assert stuck_without_credit(system, {}) == ["a", "b"]
+    without = system.model_copy(
+        update={
+            "processes": [
+                process.model_copy(
+                    update={"exchanges": [one for one in process.exchanges if not one.avoided]}
+                )
+                for process in system.processes
+            ]
+        }
+    )
+    assert stuck_without_credit(without, {}) == []
+
+
+def test_stuck_without_credit_returns_one_code_for_one_process() -> None:
+    process = Process(
+        id=uuid.uuid4(),
+        code="a",
+        name="a",
+        unit="kilogram",
+        location="GLO",
+        reference_product="a",
+        exchanges=[
+            Exchange(id=uuid.uuid4(), type="production", name="a", amount=1.0, unit="kilogram"),
+            Exchange(
+                id=uuid.uuid4(),
+                type="product",
+                name="a",
+                amount=1.2,
+                unit="kilogram",
+                input=ForegroundRef(code="a"),
+            ),
+            Exchange(
+                id=uuid.uuid4(),
+                type="product",
+                name="a, avoided",
+                amount=0.5,
+                unit="kilogram",
+                input=ForegroundRef(code="a"),
+                avoided=True,
+            ),
+        ],
+    )
+    system = ProductSystem(
+        id=uuid.uuid4(),
+        name="one",
+        database=FIXTURE_DATABASE,
+        processes=[process],
+        reference_process="a",
+    )
+    assert stuck_without_credit(system, {}) == ["a"]

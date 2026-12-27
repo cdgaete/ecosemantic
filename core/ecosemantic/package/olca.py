@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 
 import olca_schema as o
 from pydantic import ValidationError
@@ -182,3 +183,17 @@ def from_olca_uncertainty(
     if u is None or u.distribution_type is None:
         return None
     return _held(u, amount, written)
+
+
+def flipped_uncertainty(
+    raw: Mapping[str, object], amount: float, owner: str
+) -> dict[str, object] | None:
+    """The openLCA distribution of an exchange whose amount is negated, or None when it samples
+    nothing."""
+    held = from_olca_uncertainty(o.Uncertainty.from_dict(raw), amount, owner=owner)
+    if held is None:
+        return None
+    flipped = to_olca_uncertainty(held.scaled(-1.0))
+    if flipped is None:
+        return None
+    return flipped.to_dict()

@@ -42,9 +42,18 @@ from ecosemantic.model.entities import (
     Uncertainty,
     method_id,
 )
-from ecosemantic.model.refs import BackgroundRef, DemandItem, ForegroundRef
+from ecosemantic.model.refs import BackgroundRef, DemandItem, ElementaryFlowRef, ForegroundRef
 from tests.conftest import needs_pardiso
-from tests.engine.conftest import GWP_METHOD, SMALL, SMALL_GWP, WATER_METHOD, WIDGET
+from tests.engine.conftest import (
+    GWP_METHOD,
+    SMALL,
+    SMALL_GWP,
+    WATER_METHOD,
+    WIDGET,
+    exchange,
+    holder,
+    small,
+)
 
 LOOP_METHOD = Method(
     id=method_id(" > ".join(LOOP_GWP)),
@@ -81,8 +90,8 @@ def certain(system: ProductSystem) -> ProductSystem:
     """The system with no distribution on any exchange."""
     changed = system.model_copy(deep=True)
     for process in changed.processes:
-        for exchange in process.exchanges:
-            exchange.uncertainty = None
+        for one in process.exchanges:
+            one.uncertainty = None
     return changed
 
 
@@ -551,10 +560,8 @@ def test_a_draw_in_which_a_foreground_loop_delivers_nothing_is_dropped(
 
 def test_a_loop_holding_a_credit_is_not_judged_in_a_draw(calculation: Calculation) -> None:
     # the frame co-produces four widgets, a credit against the widget's use of the frame
-    spread = Uncertainty(
-        type="lognormal", params={"loc": math.log(4.0), "scale": math.log(1.5), "negative": True}
-    )
-    credited = feeding(host(), "frame", "widget", -4.0, spread)
+    credited = feeding(host(), "frame", "widget", 4.0, lognormal(4.0, 1.5))
+    credited.process("frame").exchanges[-1].avoided = True
     draws = list(Serial().run(sampler(calculation, credited), range(30)))
     assert all(d.short == () for d in draws)
 
@@ -755,3 +762,113 @@ def test_a_distribution_centred_on_zero_that_must_follow_an_amount_is_invalid(
 def test_a_singular_loop_block_is_invalid_naming_the_draw() -> None:
     with pytest.raises(Invalid, match="draw 7 leaves a loop of 2 activities singular"):
         on_block(block=np.ones((2, 2)), signs=np.ones(2), k=7)
+
+
+def test_a_treatment_loop_judged_at_its_widest_range_is_refused_and_a_narrower_taken() -> None:
+    background = small(["mill", "energy"], ["mill", "energy"], [1.0, 1.0], [False, False])
+    calculation = Calculation(background)
+    plant = holder(
+        "plant",
+        exchange("production", "plant", 1.0),
+        exchange("waste", "scrap", 1.0, ForegroundRef(code="treatment")),
+    )
+    treatment = holder(
+        "treatment",
+        exchange("production", "scrap", 1.0),
+        exchange("product", "plant", 0.9, ForegroundRef(code="plant")),
+        treats_waste=True,
+    )
+    system = ProductSystem(
+        id=uuid.uuid4(),
+        name="tight",
+        database=SMALL,
+        processes=[plant, treatment],
+        reference_process="plant",
+    )
+    demand = [DemandItem(ref=ForegroundRef(code="plant"), amount=1.0)]
+    spread = uniform(0.5, 1.5)
+    wide = system.model_copy(deep=True)
+    wide.process("plant").exchanges[1].uncertainty = spread
+    with pytest.raises(Invalid, match="plant, treatment feed each other"):
+        sampler(calculation, wide, demand, methods=[SMALL_GWP])
+    narrow = system.model_copy(deep=True)
+    narrow.process("plant").exchanges[1] = (
+        narrow.process("plant")
+        .exchanges[1]
+        .model_copy(update={"amount": 0.8, "uncertainty": uniform(0.5, 1.1)})
+    )
+    sampler(calculation, narrow, demand, methods=[SMALL_GWP])
+
+
+DRAWN_SYSTEM = uuid.UUID("6f1a9b1e-0000-4000-8000-000000000001")
+DRAWN_EXCHANGE = uuid.UUID("6f1a9b1e-0000-4000-8000-000000000002")
+
+
+def spread_on() -> Uncertainty:
+    return Uncertainty(type="lognormal", params={"loc": math.log(8.0), "scale": math.log(1.5)})
+
+
+def negated() -> Uncertainty:
+    return Uncertainty(
+        type="lognormal",
+        params={"loc": math.log(8.0), "scale": math.log(1.5), "negative": True},
+    )
+
+
+def sending(word: str | None, treating: bool) -> ProductSystem:
+    """A plant sending 8 of a supplier's own flow to it, drawn from a lognormal: as a waste or as
+    an avoided product where `word` names it, as a product of -8 with a negative distribution
+    where it does not. The supplier makes one of its product in every form; `treating` alone
+    says whether it treats a waste."""
+    drawn = Exchange(
+        id=DRAWN_EXCHANGE,
+        type="waste" if word == "waste" else "product",
+        name="scrap",
+        amount=8.0 if word is not None else -8.0,
+        unit="kilogram",
+        input=ForegroundRef(code="sink"),
+        uncertainty=spread_on() if word is not None else negated(),
+        avoided=word == "avoided",
+    )
+    plant = holder("plant", exchange("production", "plant", 1.0), drawn)
+    sink = holder(
+        "sink",
+        exchange("production", "scrap", 1.0),
+        exchange(
+            "elementary",
+            "co2",
+            1.0,
+            ElementaryFlowRef(database=SMALL.elementary_flows, id="co2"),
+        ),
+        treats_waste=treating,
+    )
+    return ProductSystem(
+        id=DRAWN_SYSTEM,
+        name="drawn",
+        database=SMALL,
+        processes=[plant, sink],
+        reference_process="plant",
+    )
+
+
+def drawn_scores(calculation: Calculation, system: ProductSystem) -> list[float | None]:
+    demand = [DemandItem(ref=ForegroundRef(code="plant"), amount=1.0)]
+    return scores(
+        list(Serial().run(sampler(calculation, system, demand, methods=[SMALL_GWP]), range(20)))
+    )
+
+
+def test_a_waste_of_eight_draws_what_a_product_of_minus_eight_negated_draws() -> None:
+    background = small(["mill", "energy"], ["mill", "energy"], [1.0, 1.0], [False, False])
+    calculation = Calculation(background)
+    signed = drawn_scores(calculation, sending(None, treating=True))
+    assert any(signed)
+    assert drawn_scores(calculation, sending("waste", treating=True)) == signed
+
+
+def test_an_avoided_product_of_eight_draws_what_a_product_of_minus_eight_negated_draws() -> None:
+    background = small(["mill", "energy"], ["mill", "energy"], [1.0, 1.0], [False, False])
+    calculation = Calculation(background)
+    signed = drawn_scores(calculation, sending(None, treating=False))
+    assert any(signed)
+    assert drawn_scores(calculation, sending("avoided", treating=False)) == signed

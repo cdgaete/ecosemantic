@@ -8,15 +8,8 @@ import hashlib
 import pytest
 
 from ecosemantic.errors import Invalid, NotFound
-from ecosemantic.ports.brand import (
-    JPEG_HEAD,
-    LOGO_BYTES,
-    PNG_HEAD,
-    Brand,
-    BrandLogo,
-    LogoKind,
-    no_logo,
-)
+from ecosemantic.ports.brand import LOGO_BYTES, Brand, BrandLogo, LogoKind, no_logo
+from ecosemantic.ports.images import JPEG_HEAD, PNG_HEAD
 
 PNG = PNG_HEAD + b"\x00" * 64
 JPEG = JPEG_HEAD + b"\x00" * 64

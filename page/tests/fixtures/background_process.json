@@ -20,7 +20,7 @@
         "side": "output",
         "supplier": null,
         "supplier_location": null,
-        "type": "product",
+        "type": "production",
         "unit": "kilogram"
       },
       {
@@ -80,6 +80,7 @@
       "kind": "background"
     },
     "reference_product": "steel",
+    "treats_waste": false,
     "unit": "kilogram",
     "url": null
   },

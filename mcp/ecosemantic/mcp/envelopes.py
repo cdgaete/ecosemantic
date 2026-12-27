@@ -6,7 +6,7 @@ import functools
 import inspect
 import json
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Generic, Literal, TypeVar
 
 from fastmcp import FastMCP
@@ -18,6 +18,7 @@ from mcp.types import CallToolRequestParams
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from ecosemantic.compute.consequences import Consequences
+from ecosemantic.compute.outline import PlacedEntry, WaitingEntry
 from ecosemantic.compute.reports import HydratedReport, NarrativeCheck
 from ecosemantic.errors import (
     EcoSemanticError,
@@ -112,6 +113,16 @@ class ReportWritten(BaseModel, Generic[T]):
     logged: ReportLogEntry
     view_url: str | None = None
     hint: str | None = None
+
+
+class TemplateSections(BaseModel):
+    """The report's seq after its template sections were added, the entries placed and waiting,
+    and the log entry appended where anything was placed."""
+
+    seq: int
+    placed: list[PlacedEntry]
+    waiting: list[WaitingEntry]
+    logged: ReportLogEntry | None
 
 
 class WrittenReport(BaseModel):
@@ -223,11 +234,14 @@ def empty_search_hint(filters: Mapping[str, object], words_match: bool, query: s
     return "no entry holds every word of the query; name fewer words"
 
 
-def empty_methods_hint(query: str) -> str:
-    """Names the vocabulary that lists every method when a method search returned nothing."""
+def families_hint(database: str, families: Sequence[str]) -> str:
+    """The words a method search takes: the names of a database's impact method families, or that
+    it holds none."""
+    if not families:
+        return f"{database!r} holds no impact method"
     return (
-        f"no method matches {query!r}; list_vocabulary names every impact_methods family "
-        "and every impact_categories pair"
+        f"the impact method families of {database!r} are {'; '.join(families)}: search one of "
+        "these names"
     )
 
 

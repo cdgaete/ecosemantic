@@ -28,6 +28,7 @@ from ecosemantic.package.canonical import (
 from ecosemantic.package.manifest import MANIFEST, Caveat, read_manifest
 from ecosemantic.package.olca import from_olca_uncertainty
 from ecosemantic.package.wholeness import makes, named_provider, provider_of, providers, treats
+from ecosemantic.ports.classifications import CATEGORY_SCHEME
 from ecosemantic.ports.types import Side, directed, side_of
 
 Key = tuple[str, str]
@@ -146,7 +147,7 @@ def _classifications(process: o.Process) -> list[tuple[str, str] | str]:
     tag as the package writes it; a process with neither carries none."""
     categorised: list[tuple[str, str] | str] = []
     if process.category:
-        categorised.append(("Category", process.category))
+        categorised.append((CATEGORY_SCHEME, process.category))
     return [*categorised, *(process.tags or [])]
 
 
@@ -502,7 +503,7 @@ class _Reader:
         )
         if provider is None:
             return []
-        sign = -1.0 if (e.is_avoided_product or kind == o.FlowType.WASTE_FLOW) else 1.0
+        sign = -1.0 if (kind == o.FlowType.WASTE_FLOW) != bool(e.is_avoided_product) else 1.0
         return [
             {
                 "input": (self.database, f"{provider}_{flow.entity.id}"),

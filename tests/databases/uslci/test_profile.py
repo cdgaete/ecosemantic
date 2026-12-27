@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from ecosemantic.databases.revision import read_corrections
 from ecosemantic.databases.uslci import profile as uslci_profile
 from ecosemantic.databases.uslci.profile import RELEASES, Pin, read_profile, versions
 from ecosemantic.errors import NotFound
@@ -54,3 +55,33 @@ def test_versions_are_newest_first(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     (tmp_path / "unlinked-1.2026-09.0.csv").write_text("", encoding="utf-8")
     monkeypatch.setattr(uslci_profile, "RELEASES", tmp_path)
     assert versions() == ("1.2027-01.0", "1.2026-09.0")
+
+
+AVERAGE_BOARD = "c245a252-0860-41d2-9789-802bab7984ab"
+RECYCLED_BOARD = "12ba204b-7438-49df-abbb-b8cbe817927e"
+
+
+def test_both_containerboards_say_which_of_their_emissions_is_biogenic() -> None:
+    profile = read_profile("1.2026-09.0")
+    assert profile.corrections is not None
+    noted = {
+        correction.id: correction
+        for correction in read_corrections(RELEASES / profile.corrections)
+        if correction.entity == "Process"
+    }
+
+    assert set(noted) == {AVERAGE_BOARD, RECYCLED_BOARD}
+    for correction in noted.values():
+        assert correction.field == "description"
+        # the publisher's text stands whole before the note, its own line ends included
+        assert "\r\n" in correction.published
+        note = correction.corrected.removeprefix(correction.published)
+        assert note != correction.corrected
+        assert note.startswith("\r\n\r\nEcoSemantic's note, not the publisher's: ")
+        assert "NCASI (2017), Table 19" in note
+    assert "The larger is the biogenic one" in noted[AVERAGE_BOARD].corrected
+    assert "The smaller is the biogenic one" in noted[RECYCLED_BOARD].corrected
+
+
+def test_a_release_whose_notes_grew_is_a_revision_of_its_own() -> None:
+    assert read_profile("1.2026-09.0").revision == 2

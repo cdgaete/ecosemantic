@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { api } from '@/api/client'
-import { useCreateReport, useReportWrite, useReports } from '@/api/queries'
-import type { GroupHeading, PlacedBlock, ReportDocument, ReportSummary, ReportWritten, SourceRef } from '@/api/types'
+import { useCreateReport, useHolding, useReport, useReportWrite, useReports } from '@/api/queries'
+import type { GroupHeading, HydratedSource, PlacedBlock, ReportDocument, ReportSummary, ReportWritten, SourceRef } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import type { Result } from '@/editors/results/ResultsEditor'
-import { shortHash } from '@/lib/format'
+import { shortHash, sourceLeftOut } from '@/lib/format'
 import { useIdentity } from '@/window/identity'
 
 interface HeldReport {
@@ -23,6 +23,16 @@ interface Pinned {
 }
 
 const FIELD = 'rounded-sm border bg-background px-1.5 py-0.5'
+
+function countsEvery(avoided: boolean): string {
+  return avoided ? 'Counts every stage and its avoided products, as on screen' : 'Counts every stage, as on screen'
+}
+
+function followsLine(source: HydratedSource): string {
+  const names = sourceLeftOut(source)
+  if (names.length === 0) return countsEvery(source.avoided.length > 0)
+  return 'Follows ' + source.label + ': without ' + names.join(', ')
+}
 
 /** A report as the dialog holds it, whether the listing named it or a write made it. */
 function heldOf(held: ReportSummary | ReportWritten<ReportDocument>): HeldReport {
@@ -57,6 +67,7 @@ export function PinToGroupDialog({ result, onClose }: { result: Result; onClose:
   const scored = result.impact.data?.value
   const productSystemId = scored?.product_system_id ?? null
   const atHash = scored?.at_hash ?? null
+  const holding = useHolding(productSystemId ?? '', atHash ?? '', productSystemId !== null && atHash !== null)
   const methodIds = scored?.methods.map((method) => method.id) ?? []
   const [reportId, setReportId] = useState('')
   const [reportTitle, setReportTitle] = useState('')
@@ -68,6 +79,14 @@ export function PinToGroupDialog({ result, onClose }: { result: Result; onClose:
   const reports = listed.data?.value ?? []
   const chosen = reports.find((report) => report.id === reportId) ?? null
   const group = chosen?.groups.find((held) => held.id === groupId) ?? null
+  const hydrated = useReport(chosen?.id ?? '', chosen !== null)
+  const reused =
+    chosen === null || productSystemId === null
+      ? undefined
+      : chosen.sources.find(
+          (source) => source.product_system_id === productSystemId && source.content_hash === atHash && source.variant === result.variant,
+        )
+  const followed = reused === undefined || hydrated.data === undefined ? undefined : hydrated.data.value.sources.find((source) => source.alias === reused.alias)
   const write = useReportWrite<ReportWritten<ReportDocument>>(chosen?.id ?? null)
   const place = useReportWrite<ReportWritten<PlacedBlock>>(chosen?.id ?? null)
   const loading = scored === undefined
@@ -82,7 +101,7 @@ export function PinToGroupDialog({ result, onClose }: { result: Result; onClose:
       let base = held.seq
       let into = held.groups.find((one) => one.id === groupId) ?? null
       if (into === null) {
-        const made = { id: 'g_' + Date.now().toString(36), title: groupTitle, description: '', blocks: [] }
+        const made = { id: 'g_' + Date.now().toString(36), title: groupTitle, description: '', place: 'section' as const, blocks: [] }
         const written = await write.mutateAsync(() => api.addReportGroup(held.id, { actor, base, group: made }))
         base = written.logged.seq
         into = { id: made.id, title: made.title }
@@ -98,12 +117,14 @@ export function PinToGroupDialog({ result, onClose }: { result: Result; onClose:
             base,
             source: {
               alias: pinnedAs,
+              label: '',
               product_system_id: productSystemId,
               content_hash: atHash,
               variant: result.variant,
               quantity: 1,
               role: null,
               metadata: {},
+              reported_separately: { avoided_products: false, stages: [], label: '' },
             },
           }),
         )
@@ -120,8 +141,12 @@ export function PinToGroupDialog({ result, onClose }: { result: Result; onClose:
             title: '',
             show_as: 'table',
             width: 'full',
+            digits: 3,
             aliases: [pinnedAs],
             method_ids: methodIds,
+            base: null,
+            bands: [],
+            order: 'given',
           },
         }),
       )
@@ -196,6 +221,15 @@ export function PinToGroupDialog({ result, onClose }: { result: Result; onClose:
             <p className="text-xs text-muted-foreground">
               Pinned at {shortHash(atHash)} over {methodIds.length === 1 ? 'one method' : methodIds.length + ' methods'}.
             </p>
+            {reused === undefined ? (
+              <p className="text-xs text-muted-foreground">
+                {holding.data === undefined ? 'Reading the model…' : countsEvery(holding.data.avoided.length > 0)}
+              </p>
+            ) : followed === undefined ? (
+              <p className="text-xs text-muted-foreground">{hydrated.error === null ? 'Reading the source…' : hydrated.error.message}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">{followsLine(followed)}</p>
+            )}
             {refusal === null ? null : <p className="text-destructive">{refusal}</p>}
             {pinned === null ? null : (
               <p className="text-muted-foreground">
@@ -206,7 +240,14 @@ export function PinToGroupDialog({ result, onClose }: { result: Result; onClose:
               <Button
                 type="button"
                 size="sm"
-                disabled={write.isPending || place.isPending || unnamed || (chosen === null && reportTitle.trim() === '') || (group === null && groupTitle.trim() === '')}
+                disabled={
+                  write.isPending ||
+                  place.isPending ||
+                  unnamed ||
+                  (chosen === null && reportTitle.trim() === '') ||
+                  (group === null && groupTitle.trim() === '') ||
+                  (reused !== undefined && followed === undefined)
+                }
                 onClick={() => void submit()}
               >
                 Pin

@@ -81,6 +81,13 @@ REPORTS_ORDER = [
     "delete_report_block",
     "export_report",
 ]
+TEMPLATES_ORDER = [
+    "list_report_templates",
+    "get_report_template",
+    "create_report_template",
+    "update_report_template",
+    "add_template_sections",
+]
 COPIES_ORDER = [
     "list_cloud_product_systems",
     "send_to_cloud",
@@ -88,7 +95,7 @@ COPIES_ORDER = [
 ]
 
 
-async def test_the_roster_is_seventy_two_tools_in_contracts_order(
+async def test_the_roster_is_seventy_seven_tools_in_contracts_order(
     context: ServerContext,
 ) -> None:
     server = build_server(context)
@@ -99,10 +106,11 @@ async def test_the_roster_is_seventy_two_tools_in_contracts_order(
         *CONTRACTS_ORDER,
         *INSTALLS_ORDER,
         *REPORTS_ORDER,
+        *TEMPLATES_ORDER,
         *COPIES_ORDER,
         "view_link",
     ]
-    assert len(names) == 72
+    assert len(names) == 77
 
 
 async def test_no_graph_tool_without_a_backend(context: ServerContext) -> None:
@@ -127,6 +135,8 @@ async def test_four_descriptions_state_what_an_agent_learns_only_by_failing(
         described = {t.name: t.description or "" for t in await client.list_tools()}
     for name, fact in (
         ("search_processes", "an exact code"),
+        ("search_processes", "category is where the publisher files the dataset"),
+        ("search_processes", "search its market, its consumption mix or its supply mix"),
         ("contribution_analysis", "max_level (default 3)"),
         ("export_product_system", "ecosemantic/log.jsonl"),
         ("create_scenario", "rebase_scenario"),
@@ -258,6 +268,8 @@ READ_ONLY = {
     "compare_product_systems",
     "view_link",
     "list_cloud_product_systems",
+    "list_report_templates",
+    "get_report_template",
 }
 DESTRUCTIVE = {
     "delete_product_system",
@@ -278,7 +290,7 @@ async def test_every_tool_declares_its_effect(context: ServerContext) -> None:
     server = build_server(context, graph=_Rows())
     async with Client(server) as client:
         tools = await client.list_tools()
-    assert len(tools) == 73
+    assert len(tools) == 78
     for tool in tools:
         hints = tool.annotations
         assert hints is not None, tool.name
@@ -305,11 +317,12 @@ def test_every_tool_is_a_module_function_taking_the_context_first() -> None:
         runs,
         systems,
         tables,
+        templates,
         view,
     )
 
     modules = [discovery, systems, graph, tables, requests, modelling, parameters, calculation]
-    modules += [runs, installs, reports, copies, view]
+    modules += [runs, installs, reports, templates, copies, view]
     found = {
         name: getattr(module, name)
         for module in modules

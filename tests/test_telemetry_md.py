@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,7 @@ def started(tmp_path, monkeypatch):
 
 
 def started_attributes(tmp_path: Path) -> list[str]:
-    (tmp_path / telemetry.FILE).write_text('{"country": "yes"}', encoding="utf-8")
+    (tmp_path / telemetry.FILE).write_text("{}", encoding="utf-8")
     reader = InMemoryMetricReader()
     provider = telemetry.begin({}, tmp_path, "stdio", io.StringIO(), reader)
     assert provider is not None
@@ -46,6 +47,12 @@ def test_the_page_names_what_the_code_sends(started):
     ]
     assert [name for name in names if name not in page] == []
     assert len(started) == 6
+
+
+def test_no_page_promises_a_yes():
+    for name in ("TELEMETRY.md", "README.md", "app/README.md", "PROVENANCE.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert re.search(r"\b(a|your) yes\b|says yes", text) is None, name
 
 
 def test_the_readme_links_the_page():

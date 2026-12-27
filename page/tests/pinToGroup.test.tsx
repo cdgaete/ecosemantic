@@ -33,6 +33,7 @@ vi.mock('@/api/client', async (importOriginal) => {
       ...original.api,
       reports: vi.fn(async (deleted = false) => (deleted ? reportsDeleted : reports)),
       report: vi.fn(),
+      holding: vi.fn(),
       systems: vi.fn(async () => systems),
       system: vi.fn(async () => system),
       databases: vi.fn(async () => databases),
@@ -75,6 +76,7 @@ beforeEach(() => {
   usePinResultDialog.setState({ open: false })
   vi.mocked(api.reports).mockImplementation(async (deleted = false) => (deleted ? deletedListed : listed))
   vi.mocked(api.report).mockResolvedValue(held)
+  vi.mocked(api.holding).mockResolvedValue({ avoided: [], stages: [], only_avoided: [], avoided_in: [], unstaged: false })
   vi.mocked(api.impact).mockResolvedValue(impact)
   vi.mocked(api.createReport).mockResolvedValue(written({ ...held.value.document, id: 'made-up-report', title: 'A second look', sources: [], groups: [] }, 1))
   vi.mocked(api.addReportSource).mockResolvedValue(written(held.value.document, 2))
@@ -95,11 +97,12 @@ beforeEach(() => {
   vi.mocked(api.addReportBlock).mockResolvedValue({
     value: {
       group_id: 'findings',
-      block: { kind: 'narrative', id: 'b_prose', title: '', width: 'full', body: 'The widget scores {{score:widget:m_bff077f3bd}}.', declared_ranks: [], declared_signs: [], pinned: {}, pinned_hashes: {} },
+      block: { kind: 'narrative', id: 'b_prose', title: '', width: 'full', body: 'The widget scores {{score:widget:m_bff077f3bd}}.', prompt: '', declared_ranks: [], declared_signs: [], pinned: {}, pinned_hashes: {}, pinned_sources: {} },
       check: {
         rendered: 'The widget scores 2.5 kg CO2-Eq.',
         terms: {},
         missing: [],
+        causes: [],
         bare_numbers: [],
         claim_errors: [],
         staleness: 'review',
@@ -127,6 +130,7 @@ describe('pinning the result on screen', () => {
     vi.mocked(api.addReportSource).mockResolvedValue(written({ ...held.value.document, id: 'made-up-report' }, 3))
     await open()
     const dialog = screen.getByRole('dialog')
+    expect(await within(dialog).findByText('Counts every stage, as on screen')).toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText('Title of the new report'), { target: { value: 'Pinned widget' } })
     fireEvent.change(within(dialog).getByLabelText('Title of the new group'), { target: { value: 'Results' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Pin' }))
@@ -140,12 +144,14 @@ describe('pinning the result on screen', () => {
         base: 2,
         source: {
           alias: 's_bb309f67',
+          label: '',
           product_system_id: impact.value.product_system_id,
           content_hash: impact.value.at_hash,
           variant: null,
           quantity: 1,
           role: null,
           metadata: {},
+          reported_separately: { avoided_products: false, stages: [], label: '' },
         },
       }),
     )
@@ -165,10 +171,12 @@ describe('pinning the result on screen', () => {
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Report'), { target: { value: held.value.document.id } })
     fireEvent.change(within(dialog).getByLabelText('Group'), { target: { value: 'findings' } })
+    expect(await within(dialog).findByText('Counts every stage, as on screen')).toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Pin' })).toBeEnabled())
     fireEvent.click(within(dialog).getByRole('button', { name: 'Pin' }))
     await waitFor(() => expect(api.addReportBlock).toHaveBeenCalledWith(held.value.document.id, {
       actor: 'Carlos',
-      base: 1,
+      base: held.value.seq,
       group_id: 'findings',
       block: {
         kind: 'comparison_matrix',
@@ -176,13 +184,73 @@ describe('pinning the result on screen', () => {
         title: '',
         show_as: 'table',
         width: 'full',
+        digits: 3,
         aliases: ['widget'],
         method_ids: impact.value.methods.map((method) => method.id),
+        base: null,
+        bands: [],
+        order: 'given',
       },
     }))
     expect(api.createReport).not.toHaveBeenCalled()
     expect(api.addReportGroup).not.toHaveBeenCalled()
     expect(api.addReportSource).not.toHaveBeenCalled()
+  })
+
+  it('names the source the report holds with stages apart before the pin', async () => {
+    const summary = structuredClone(listed.value[0])
+    summary.sources[0].reported_separately = { avoided_products: false, stages: ['D'], label: '' }
+    vi.mocked(api.reports).mockResolvedValue({ ...listed, value: [summary, ...listed.value.slice(1)] })
+    const hydrated = structuredClone(held.value)
+    hydrated.sources[0].label = 'Widget'
+    hydrated.sources[0].stages_out = ['D']
+    hydrated.sources[0].avoided_label = 'Avoided products'
+    hydrated.sources[0].counted = ['A1-A3']
+    hydrated.sources[0].unit = 'kg'
+    vi.mocked(api.report).mockResolvedValue({ ...held, value: hydrated })
+    await open()
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Report'), { target: { value: summary.id } })
+    expect(await within(dialog).findByText('Follows Widget: without D, Avoided products')).toBeInTheDocument()
+  })
+
+  it('says a pin counts every stage and the avoided products where the model holds some', async () => {
+    vi.mocked(api.holding).mockResolvedValue({ avoided: ['heat'], stages: ['A1-A3'], only_avoided: [], avoided_in: [], unstaged: false })
+    await open()
+    const dialog = screen.getByRole('dialog')
+    expect(await within(dialog).findByText('Counts every stage and its avoided products, as on screen')).toBeInTheDocument()
+  })
+
+  it('says the same of a source the report already holds that counts its avoided products', async () => {
+    const hydrated = structuredClone(held.value)
+    hydrated.sources[0].label = 'Widget'
+    hydrated.sources[0].stages_out = []
+    hydrated.sources[0].avoided_label = null
+    hydrated.sources[0].avoided = ['heat']
+    hydrated.sources[0].counted = ['A1-A3']
+    vi.mocked(api.report).mockResolvedValue({ ...held, value: hydrated })
+    await open()
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Report'), { target: { value: held.value.document.id } })
+    expect(await within(dialog).findByText('Counts every stage and its avoided products, as on screen')).toBeInTheDocument()
+  })
+
+  it('holds Pin back while the source the report already holds is being read', async () => {
+    let finish: (answer: ReportAnswer) => void = () => undefined
+    const pending = new Promise<ReportAnswer>((resolve) => {
+      finish = resolve
+    })
+    vi.mocked(api.report).mockReturnValue(pending)
+    await open()
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Report'), { target: { value: held.value.document.id } })
+    fireEvent.change(within(dialog).getByLabelText('Group'), { target: { value: 'findings' } })
+    const pin = within(dialog).getByRole('button', { name: 'Pin' })
+    expect(pin).toBeDisabled()
+    expect(within(dialog).getByText('Reading the source…')).toBeInTheDocument()
+    finish(held)
+    await waitFor(() => expect(pin).toBeEnabled())
+    expect(await within(dialog).findByText('Counts every stage, as on screen')).toBeInTheDocument()
   })
 
   it('says a result that names no hash offers nothing to pin', async () => {

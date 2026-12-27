@@ -9,7 +9,8 @@ import systems from './fixtures/systems.json'
 import validation from './fixtures/validation.json'
 import { renderAt } from './render'
 import { firstMethodOf } from './method'
-import { formatAmount } from '@/lib/format'
+import { formatAmount, formatShare } from '@/lib/format'
+import { UPSTREAM_LINE, UPSTREAM_RESULT, UPSTREAM_SHARE } from '@/lib/shares'
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
   return {
@@ -52,7 +53,8 @@ it('shows the path tree with a row per node and the total result unit', async ()
   renderAt(url, <App router={false} />)
   await waitFor(() => expect(screen.getByRole('heading', { name: /Contribution tree/ })).toBeInTheDocument())
   const table = await waitFor(() => screen.getByRole('table'))
-  for (const header of ['Contribution', 'Process', 'Total result', 'Unit']) expect(within(table).getByText(header)).toBeInTheDocument()
+  for (const header of [UPSTREAM_SHARE, 'Process', UPSTREAM_RESULT, 'Unit']) expect(within(table).getByText(header)).toBeInTheDocument()
+  expect(await screen.findByText(UPSTREAM_LINE)).toBeInTheDocument()
   await waitFor(() => expect(within(table).getByText(byPath.value.root.name)).toBeInTheDocument())
   for (const child of byPath.value.root.children.filter((c) => c.kind === 'process')) expect(within(table).getByText(new RegExp(child.name))).toBeInTheDocument()
 })
@@ -75,6 +77,7 @@ it('folds the total result and the unit under the process name below the panel w
   expect(folded).toBeDefined()
   expect(folded).toHaveTextContent(formatAmount(byPath.value.root.score))
   expect(folded).toHaveTextContent(byPath.value.total.unit)
+  expect(folded).toHaveTextContent(`${UPSTREAM_RESULT}:`)
 })
 
 it('draws the Sankey vertically with a node table beside it', async () => {
@@ -82,9 +85,11 @@ it('draws the Sankey vertically with a node table beside it', async () => {
   await waitFor(() => expect(screen.getByRole('heading', { name: /Sankey diagram/ })).toBeInTheDocument())
   const figure = await waitFor(() => screen.getByRole('figure', { name: /Sankey diagram/ }))
   expect(figure).toBeInTheDocument()
+  expect(within(figure).getByText(`${UPSTREAM_SHARE} ${formatShare(byPath.value.root.fraction)}`)).toBeInTheDocument()
   const tables = await waitFor(() => screen.getAllByRole('table'))
   const nodeTable = tables[0]
-  for (const header of ['Process', 'Upstream total', `Score [${byPath.value.total.unit}]`]) expect(within(nodeTable).getByText(header)).toBeInTheDocument()
+  for (const header of ['Process', UPSTREAM_SHARE, UPSTREAM_RESULT, byPath.value.total.unit]) expect(within(nodeTable).getByText(header)).toBeInTheDocument()
+  expect(await screen.findByText(UPSTREAM_LINE)).toBeInTheDocument()
   expect(within(nodeTable).getByText(new RegExp(byPath.value.root.name))).toBeInTheDocument()
 })
 
@@ -118,4 +123,22 @@ it('says whether each branch of the tree is open', async () => {
   expect(root).toHaveAttribute('aria-expanded', 'true')
   fireEvent.click(root)
   await waitFor(() => expect(root).toHaveAttribute('aria-expanded', 'false'))
+})
+
+it('pins its controls with the section title', async () => {
+  renderAt(url, <App router={false} />)
+  await waitFor(() => expect(document.getElementById('tree-cutoff')).not.toBeNull())
+  const cutoff = document.getElementById('tree-cutoff')!
+  const header = cutoff.closest('.sticky')
+  expect(header).not.toBeNull()
+  expect(header!.closest('section')).toBe(cutoff.closest('section'))
+  expect(within(header as HTMLElement).getByRole('button', { name: /Contribution tree/ })).toBeInTheDocument()
+})
+
+it('pins the headings of the hand-drawn tables', async () => {
+  renderAt(url, <App router={false} />)
+  const table = await waitFor(() => screen.getByRole('table'))
+  const heads = within(table).getAllByRole('columnheader')
+  expect(heads.length).toBeGreaterThan(0)
+  for (const head of heads) expect(head).toHaveClass('sticky')
 })

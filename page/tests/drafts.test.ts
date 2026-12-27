@@ -23,14 +23,30 @@ function documentOf(titles: string[]): ReportDocument {
     id: 'a-report',
     title: 'A report',
     description: '',
+    language: 'en',
     look: 'plain',
+    settings: {
+      text_size: null,
+      margins: null,
+      spacing: null,
+      paper: null,
+      primary: null,
+      accent: null,
+      contents: null,
+      section_page: null,
+      appendix: null,
+    },
+    template: null,
     cover: { client: '', author: '', version: '', date: '' },
     sources: [],
+    images: {},
+    title_pins: {},
     groups: [
       {
         id: 'findings',
         title: 'Findings',
         description: '',
+        place: 'section',
         blocks: titles.map((title, at) => ({ kind: 'source_table', id: 'b' + at, title, width: 'full' }) as ReportBlock),
       },
     ],
@@ -63,8 +79,12 @@ describe('sameValue', () => {
       title: '',
       show_as: 'chart',
       width: 'full',
+      digits: 3,
       aliases: ['widget'],
       method_ids: ['m_one', 'm_two'],
+      base: null,
+      bands: [],
+      order: 'given',
     }
     expect(sameValue(comparison, { ...comparison, method_ids: ['m_two', 'm_one'] })).toBe(false)
     expect(sameValue(comparison, { ...comparison, aliases: ['widget', 'widget'] })).toBe(false)
@@ -110,6 +130,22 @@ describe('a side panel draws its fields from a draft', () => {
     rerender({ current: { title: 'Results' }, seq: 2 })
     act(() => result.current.keepMine())
     expect(result.current.draft.title).toBe('What we found')
+    expect(result.current.moved).toBeNull()
+  })
+
+  it('keeps the field the person changed and takes the other from the version on screen', () => {
+    interface Pair {
+      title: string
+      description: string
+    }
+    const usePair = ({ current, seq }: { current: Pair; seq: number }) => useDraft(current, seq)
+    const { result, rerender } = renderHook(usePair, {
+      initialProps: { current: { title: 'Findings', description: 'First' }, seq: 1 },
+    })
+    act(() => result.current.set({ title: 'Mine' }))
+    rerender({ current: { title: 'Findings', description: 'Second' }, seq: 2 })
+    act(() => result.current.keepMine())
+    expect(result.current.draft).toEqual({ title: 'Mine', description: 'Second' })
     expect(result.current.moved).toBeNull()
   })
 

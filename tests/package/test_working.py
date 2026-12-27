@@ -4,8 +4,12 @@ import json
 import zipfile
 from pathlib import Path
 
+import pytest
+
+from ecosemantic.compute.parameters import evaluate
 from ecosemantic.conformance.dict_resolver import DictResolver
-from ecosemantic.model.refs import SystemRef, keygen
+from ecosemantic.model.entities import Parameter
+from ecosemantic.model.refs import SystemRef, keygen, split_native_id
 from ecosemantic.package.background import read_background
 from ecosemantic.package.release import build_release
 from ecosemantic.package.wholeness import misses
@@ -13,7 +17,7 @@ from ecosemantic.package.working import build_working, foreground_processes, res
 from tests.database_fixture import BASE, backgrounds, flows
 from tests.folder_storage import folder_storage
 from tests.openlca_fixture import FLOW_IDS, PROCESSES
-from tests.package.conftest import AGENT, BASE_DB, NOW, Bench
+from tests.package.conftest import AGENT, BASE_DB, NOW, Bench, WordBench
 
 
 async def test_a_working_database_saves_and_loads_every_system_at_its_state(
@@ -147,3 +151,72 @@ async def test_a_release_states_the_base_databases_own_location_record(
     assert {process["location"]["@id"] for process in processes} == {
         location["@id"] for location in locations
     }
+
+
+async def test_a_working_bundle_of_words_is_whole_restores_and_links_the_base_treatment(
+    word_bench: WordBench, tmp_path: Path
+) -> None:
+    target = tmp_path / "words-working.zip"
+    manifest = await build_working(
+        word_bench.storage,
+        word_bench.base_bundle,
+        word_bench.base_db,
+        "work",
+        "1",
+        target,
+        NOW,
+    )
+    assert manifest.mode == "working" and misses(target) == []
+    elsewhere = folder_storage(tmp_path / "elsewhere", word_bench.resolver)
+    assert await restore_systems(target, elsewhere) == {word_bench.system.id: "added"}
+    back = await elsewhere.get_product_system(word_bench.system.id)
+    assert back.hash == word_bench.system.hash and back.cases == word_bench.system.cases
+    with zipfile.ZipFile(target) as zipped:
+        document = json.loads(zipped.read(f"product_systems/{word_bench.system.id}.json"))
+    links = {(link["provider"]["@id"], link["process"]["@id"]) for link in document["processLinks"]}
+    provider = split_native_id(word_bench.treatment.id)[0]
+    main = str(word_bench.system.process("main").id)
+    assert (provider, main) in links
+
+
+async def test_a_working_bundle_negates_the_formula_and_spread_with_a_base_waste(
+    word_bench: WordBench, tmp_path: Path
+) -> None:
+    target = tmp_path / "formula-working.zip"
+    await build_working(
+        word_bench.storage,
+        word_bench.base_bundle,
+        word_bench.base_db,
+        "work",
+        "1",
+        target,
+        NOW,
+    )
+    main = word_bench.system.process("main")
+    base_flow = split_native_id(word_bench.treatment.id)[1]
+    with zipfile.ZipFile(target) as zipped:
+        process = json.loads(zipped.read(f"processes/{main.id}.json"))
+        parameters = {
+            json.loads(zipped.read(name))["name"]: json.loads(zipped.read(name))["value"]
+            for name in zipped.namelist()
+            if name.startswith("parameters/") and name.endswith(".json")
+        }
+    sent = next(e for e in process["exchanges"] if e.get("flow", {}).get("@id") == base_flow)
+    assert sent["amount"] != 0
+    spread = sent["uncertainty"]
+    assert spread["distributionType"] == "NORMAL_DISTRIBUTION"
+    assert (spread["mean"] > 0) == (sent["amount"] > 0)
+    formula = sent["amountFormula"]
+    _, amounts = evaluate(
+        [
+            Parameter(name=name, value=value, unit="")
+            for name, value in parameters.items()
+            if isinstance(value, int | float)
+        ],
+        {"sent": formula},
+    )
+    evaluated = amounts["sent"]
+    assert (evaluated > 0) == (sent["amount"] > 0)
+    assert evaluated == pytest.approx(sent["amount"])
+    matrix_value = -evaluated if sent["isInput"] else evaluated
+    assert matrix_value == pytest.approx(3.0)

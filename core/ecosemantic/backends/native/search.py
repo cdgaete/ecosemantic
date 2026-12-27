@@ -11,6 +11,7 @@ from ecosemantic.backends.native.catalog import Kind, method_from_row
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef
+from ecosemantic.ports.classifications import category_of
 from ecosemantic.ports.search import Phrase, browsed, phrases, spellings
 from ecosemantic.ports.types import (
     CompartmentName,
@@ -205,12 +206,14 @@ class _Listing:
 @dataclass(frozen=True)
 class _Answered:
     """One page of a listing: its rows, whether more follow it, the offset it starts at and the
-    number of rows the listing holds."""
+    number of rows the listing holds, and the ids of the processes that treat waste, none where
+    it lists something else."""
 
     rows: list[tuple]
     has_more: bool
     offset: int
     total: int
+    treating: frozenset[str]
 
 
 class NativeSearch:
@@ -218,15 +221,6 @@ class NativeSearch:
 
     def __init__(self, store: NativeStore) -> None:
         self.store = store
-
-    async def _fetch(
-        self, database: str, statement: str, parameters: dict[str, object]
-    ) -> list[tuple]:
-        """The rows the statement answers."""
-        return await self.store.run(
-            database,
-            lambda: self.store.catalog(database).execute(statement, parameters).fetchall(),
-        )
 
     async def _page(
         self,
@@ -244,45 +238,57 @@ class NativeSearch:
         nothing."""
         offset = page_start(cursor, limit)
         if found == []:
-            return _Answered(rows=[], has_more=False, offset=offset, total=0)
+            return _Answered(rows=[], has_more=False, offset=offset, total=0, treating=frozenset())
         by = listing.browse_order if found is None or order == "name" else _SCORED_ORDER
         filters = _given(listing.filters)
-        if item is not None and cursor is None:
-            statement, parameters = _position(
+
+        def read() -> _Answered:
+            catalog = self.store.catalog(database)
+            held_offset = offset
+            if item is not None and cursor is None:
+                statement, parameters = _position(
+                    kind=listing.kind,
+                    found=found,
+                    filters=filters,
+                    classifications=listing.classifications,
+                    order=by,
+                    item=item,
+                )
+                held = catalog.execute(statement, parameters).fetchall()
+                held_offset = page_holding(int(held[0][0]) if held else None, limit)
+            statement, parameters = _rows(
+                kind=listing.kind,
+                found=found,
+                columns=listing.columns,
+                filters=filters,
+                classifications=listing.classifications,
+                order=by,
+                limit=limit,
+                offset=held_offset,
+            )
+            rows = catalog.execute(statement, parameters).fetchall()
+            statement, parameters = _count(
                 kind=listing.kind,
                 found=found,
                 filters=filters,
                 classifications=listing.classifications,
                 order=by,
-                item=item,
             )
-            held = await self._fetch(database, statement, parameters)
-            offset = page_holding(int(held[0][0]) if held else None, limit)
-        statement, parameters = _rows(
-            kind=listing.kind,
-            found=found,
-            columns=listing.columns,
-            filters=filters,
-            classifications=listing.classifications,
-            order=by,
-            limit=limit,
-            offset=offset,
-        )
-        rows = await self._fetch(database, statement, parameters)
-        statement, parameters = _count(
-            kind=listing.kind,
-            found=found,
-            filters=filters,
-            classifications=listing.classifications,
-            order=by,
-        )
-        counted = await self._fetch(database, statement, parameters)
-        return _Answered(
-            rows=rows[:limit],
-            has_more=len(rows) > limit,
-            offset=offset,
-            total=int(counted[0][0]),
-        )
+            counted = catalog.execute(statement, parameters).fetchall()
+            treating = (
+                self.store.background(database).treating()
+                if listing.kind == "process"
+                else frozenset()
+            )
+            return _Answered(
+                rows=rows[:limit],
+                has_more=len(rows) > limit,
+                offset=held_offset,
+                total=int(counted[0][0]),
+                treating=treating,
+            )
+
+        return await self.store.run(database, read)
 
     async def processes(
         self,
@@ -302,7 +308,7 @@ class NativeSearch:
                 kind="process",
                 columns=(
                     "entity.native_id, entity.name, entity.reference_product, entity.location,"
-                    " entity.unit"
+                    " entity.unit, entity.classifications"
                 ),
                 filters={"location": location, "unit": unit},
                 browse_order="entity.name, entity.location, entity.row",
@@ -319,11 +325,13 @@ class NativeSearch:
                 ref=BackgroundRef(database=database, id=native_id),
                 name=name,
                 reference_product=product,
+                treats_waste=native_id in answered.treating,
                 location=place,
                 unit=unit_of,
+                category=category_of(stored),
                 relevance=score,
             )
-            for native_id, name, product, place, unit_of, score in answered.rows
+            for native_id, name, product, place, unit_of, stored, score in answered.rows
         ]
         return Page.at_offset(
             items=items,

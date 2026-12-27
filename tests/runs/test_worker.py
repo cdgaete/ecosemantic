@@ -15,12 +15,15 @@ from ecosemantic.backends.native.calculation import NativeCalculation
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.compute.parameters import materialize
-from ecosemantic.conformance.data import FIXTURE_DB
+from ecosemantic.conformance.data import CODES as FIXTURE_CODES
+from ecosemantic.conformance.data import FIXTURE_DATABASE, FIXTURE_DB
 from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.mcp.calculation import demand_of
 from ecosemantic.mcp.context import AGENT, ServerContext
 from ecosemantic.model.canonical import content_hash
-from ecosemantic.model.entities import ProductSystem
+from ecosemantic.model.entities import Exchange, Process, ProductSystem, state_of
+from ecosemantic.model.refs import BackgroundRef, ForegroundRef, SystemRef
+from ecosemantic.model.separate import Separate, counted_model
 from ecosemantic.package.resolver import InventoryResolver
 from ecosemantic.ports.types import MonteCarloConfig, Run, RunDraft, RunPatch, System
 from ecosemantic.runs.worker import carry_run, main, run_once
@@ -33,6 +36,8 @@ async def queued(
     runs_root: Path,
     system: ProductSystem,
     n: int,
+    separate: Separate | None = None,
+    seed: int = 12345,
 ) -> tuple[FilesystemRuns, uuid.UUID]:
     """A queued run over the fixture system, pinned at the hash it is stored under."""
     runs = FilesystemRuns(runs_root)
@@ -43,10 +48,98 @@ async def queued(
             at_hash=content_hash(system),
             demand=demand_of(system, None),
             methods=methods[:1],
-            config=MonteCarloConfig(n=n, n_min=1, n_max=200, seed=12345),
+            config=MonteCarloConfig(n=n, n_min=1, n_max=200, seed=seed),
+            separate=Separate() if separate is None else separate,
         )
     )
     return runs, run.id
+
+
+def staged(system: ProductSystem, stages: dict[str, str]) -> ProductSystem:
+    """A copy of the system whose named processes state the stage given, under an id of its own."""
+    processes = [
+        process.model_copy(
+            deep=True,
+            update={"metadata": {**process.metadata, "life_cycle_stage": stages[process.code]}},
+        )
+        if process.code in stages
+        else process.model_copy(deep=True)
+        for process in system.processes
+    ]
+    return system.model_copy(
+        deep=True,
+        update={"id": uuid.uuid4(), "name": f"{system.name}, staged", "processes": processes},
+    )
+
+
+def without_exchanges(whole: ProductSystem, stage: str) -> ProductSystem:
+    """The system with every own exchange of a process of that stage deleted, its production and
+    foreground inputs kept."""
+    processes = []
+    for process in whole.processes:
+        if process.metadata.get("life_cycle_stage") != stage:
+            processes.append(process)
+            continue
+        kept = [
+            exchange
+            for exchange in process.exchanges
+            if exchange.type == "production" or isinstance(exchange.input, ForegroundRef)
+        ]
+        processes.append(process.model_copy(update={"exchanges": kept}))
+    return whole.model_copy(update={"processes": processes})
+
+
+async def test_a_run_with_a_stage_reported_separately_samples_without_its_exchanges(
+    context: ServerContext,
+    systems_dir: Path,
+    bundle_dir: Path,
+    tmp_path: Path,
+    fixture_system_stored: ProductSystem,
+) -> None:
+    system = staged(fixture_system_stored, {"widget": "assembly", "frame": "use"})
+    await context.storage.put_product_system(system, context.actor, "created")
+    stored = await context.storage.get_product_system(system.id)
+    runs, run_id = await queued(
+        context, tmp_path, stored, 6, separate=Separate(stages=("use",)), seed=1
+    )
+    await asyncio.to_thread(run_once, systems_dir, bundle_dir, tmp_path, run_id)
+    done = await runs.get_run(run_id)
+    assert done.status == "done" and done.result is not None
+    deleted = without_exchanges(materialize(stored), "use")
+    expected = await context.calculation.monte_carlo(
+        System(database=deleted.database.name, product_system=deleted),
+        done.demand,
+        done.methods,
+        done.config,
+    )
+    assert [category.samples for category in done.result.categories] == [
+        category.samples for category in expected.categories
+    ]
+    assert done.result == expected
+
+
+async def test_a_run_with_nothing_reported_separately_samples_the_whole_system(
+    context: ServerContext,
+    systems_dir: Path,
+    bundle_dir: Path,
+    tmp_path: Path,
+    fixture_system_stored: ProductSystem,
+) -> None:
+    system = staged(fixture_system_stored, {"widget": "assembly", "frame": "use"})
+    await context.storage.put_product_system(system, context.actor, "created")
+    stored = await context.storage.get_product_system(system.id)
+    runs, run_id = await queued(context, tmp_path, stored, 6, separate=Separate(), seed=1)
+    await asyncio.to_thread(run_once, systems_dir, bundle_dir, tmp_path, run_id)
+    done = await runs.get_run(run_id)
+    assert done.status == "done" and done.result is not None
+    whole = materialize(stored)
+    expected = await context.calculation.monte_carlo(
+        System(database=whole.database.name, product_system=whole),
+        done.demand,
+        done.methods,
+        done.config,
+    )
+    assert done.result == expected
 
 
 async def test_the_worker_carries_a_queued_run_to_done(
@@ -274,3 +367,170 @@ async def test_carry_run_stops_a_run_asked_to_cancel(
     stopped = await runs.get_run(run_id)
     assert stopped.status == "cancelled"
     assert stopped.result is not None and 0 < stopped.result.n < 50
+
+
+async def test_a_run_reporting_avoided_products_samples_its_counted_model(
+    context: ServerContext,
+    systems_dir: Path,
+    bundle_dir: Path,
+    tmp_path: Path,
+    fixture_system_stored: ProductSystem,
+) -> None:
+    system = fixture_system_stored.model_copy(deep=True)
+    widget = system.process("widget")
+    elec = BackgroundRef(database=FIXTURE_DB, id=FIXTURE_CODES["elec"])
+    widget.exchanges.append(
+        Exchange(
+            id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker avoided electricity"),
+            type="product",
+            name="avoided electricity",
+            amount=3.0,
+            unit="kilowatt hour",
+            input=elec,
+            avoided=True,
+        )
+    )
+    system = system.model_copy(
+        deep=True,
+        update={
+            "id": uuid.uuid5(system.id, "worker avoided"),
+            "name": "worker avoided",
+            "processes": [widget, system.process("frame")],
+            "hash": None,
+        },
+    )
+    await context.storage.put_product_system(system, context.actor, "created")
+    stored = await context.storage.get_product_system(system.id)
+    runs, run_id = await queued(
+        context,
+        tmp_path,
+        stored,
+        4,
+        separate=Separate(avoided_products=True, stages=()),
+        seed=1,
+    )
+    await asyncio.to_thread(run_once, systems_dir, bundle_dir, tmp_path, run_id)
+    done = await runs.get_run(run_id)
+    assert done.status == "done" and done.result is not None
+    counted, counted_linked = counted_model(materialize(stored), {}, done.separate)
+    expected = await context.calculation.monte_carlo(
+        System.of(counted, counted_linked),
+        done.demand,
+        done.methods,
+        done.config,
+    )
+    assert done.result == expected
+
+
+async def test_a_run_of_a_counted_link_draws_the_counted_score_and_the_whole_with_nothing_said(
+    context: ServerContext,
+    systems_dir: Path,
+    bundle_dir: Path,
+    tmp_path: Path,
+) -> None:
+    steel = BackgroundRef(database=FIXTURE_DB, id=FIXTURE_CODES["steel"])
+    elec = BackgroundRef(database=FIXTURE_DB, id=FIXTURE_CODES["elec"])
+    inner_process = Process(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-process"),
+        code="p",
+        name="p",
+        unit="unit",
+        location="GLO",
+        reference_product="p",
+        exchanges=[
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-production"),
+                type="production",
+                name="p",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-steel"),
+                type="product",
+                name="steel",
+                amount=1.0,
+                unit="kilogram",
+                input=steel,
+            ),
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-avoided"),
+                type="product",
+                name="electricity avoided",
+                amount=2.0,
+                unit="kilowatt hour",
+                input=elec,
+                avoided=True,
+            ),
+        ],
+    )
+    inner = ProductSystem(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-system"),
+        name="worker_link",
+        database=FIXTURE_DATABASE,
+        processes=[inner_process],
+        reference_process="p",
+    )
+    await context.storage.put_product_system(inner, context.actor, "created")
+    stored_inner = await context.storage.get_product_system(inner.id)
+    host_process = Process(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-host-process"),
+        code="h",
+        name="h",
+        unit="unit",
+        location="GLO",
+        reference_product="h",
+        exchanges=[
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-host-production"),
+                type="production",
+                name="h",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-host-link"),
+                type="product",
+                name="p",
+                amount=1.0,
+                unit="unit",
+                input=SystemRef(product_system_id=stored_inner.id, at_hash=state_of(stored_inner)),
+            ),
+        ],
+    )
+    host = ProductSystem(
+        id=uuid.uuid5(uuid.NAMESPACE_DNS, "worker-link-host-system"),
+        name="worker_link_host",
+        database=FIXTURE_DATABASE,
+        processes=[host_process],
+        reference_process="h",
+    )
+    await context.storage.put_product_system(host, context.actor, "created")
+    stored_host = await context.storage.get_product_system(host.id)
+    runs, run_id = await queued(
+        context,
+        tmp_path,
+        stored_host,
+        3,
+        separate=Separate(avoided_products=True, stages=()),
+        seed=1,
+    )
+    await asyncio.to_thread(run_once, systems_dir, bundle_dir, tmp_path, run_id)
+    counted = await runs.get_run(run_id)
+    assert counted.status == "done" and counted.result is not None
+    assert all(
+        sample == pytest.approx(2.78)
+        for category in counted.result.categories
+        for sample in category.samples or []
+    )
+    whole_runs, whole_id = await queued(
+        context, tmp_path, stored_host, 3, separate=Separate(), seed=1
+    )
+    await asyncio.to_thread(run_once, systems_dir, bundle_dir, tmp_path, whole_id)
+    whole = await whole_runs.get_run(whole_id)
+    assert whole.status == "done" and whole.result is not None
+    assert all(
+        sample == pytest.approx(0.78)
+        for category in whole.result.categories
+        for sample in category.samples or []
+    )

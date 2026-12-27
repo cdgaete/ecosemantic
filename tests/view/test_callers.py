@@ -366,6 +366,39 @@ async def test_each_caller_s_pages_hold_their_store_alone(context: ServerContext
     assert (await ana.runs.get_run(ana_run)).status == "queued"
 
 
+async def test_each_caller_s_templates_hold_their_store_alone(context: ServerContext) -> None:
+    ana = store_of(context, f"{BASE}/ana")
+    ben = store_of(context, f"{BASE}/ben")
+    host = Host({"ana": (ana, ANA), "ben": (ben, BEN)})
+    view = _view(host)
+    async with _client(view, "ana") as mine, _client(view, "ben") as theirs:
+        made = await mine.post("/api/report-templates", json={"name": "Ana's template"})
+        assert made.status_code == 201, made.text
+        template_id = str(made.json()["value"]["id"])
+        mine_list = (await mine.get("/api/report-templates")).json()["value"]
+        theirs_list = (await theirs.get("/api/report-templates")).json()["value"]
+        stray_read = await theirs.get(f"/api/report-templates/{template_id}")
+        stray_write = await theirs.post(
+            f"/api/report-templates/{template_id}", json={"name": "Mine now"}
+        )
+        report = await _reported(ben, "ben-template-report")
+        stray_take = await theirs.post(f"/api/reports/{report}", json={"template": template_id})
+        stray_start = await theirs.post(
+            "/api/reports", json={"title": "Ben's started", "template": template_id}
+        )
+    assert [row["id"] for row in mine_list] == [template_id]
+    assert theirs_list == []
+    assert stray_read.status_code == 404
+    assert stray_read.json()["error"] == "not_found"
+    assert stray_write.status_code == 404
+    assert stray_write.json()["error"] == "not_found"
+    assert stray_take.status_code == 404
+    assert stray_take.json()["error"] == "not_found"
+    assert stray_start.status_code == 404
+    assert stray_start.json()["error"] == "not_found"
+    assert (await ana.templates.get(uuid.UUID(template_id))).document.name == "Ana's template"
+
+
 async def test_a_stream_receives_nothing_of_another_store(context: ServerContext) -> None:
     ana = store_of(context, f"{BASE}/ana")
     ben = store_of(context, f"{BASE}/ben")

@@ -5,7 +5,8 @@ import uuid
 import pytest
 
 from ecosemantic.errors import Invalid
-from ecosemantic.geometry import Link, LinkText, Placement, Port
+from ecosemantic.geometry import LinkText, Placement, Port
+from ecosemantic.model.arrows import Link
 from ecosemantic.routes import LABEL_GAP, LABEL_HEIGHT, LABEL_LIFT, Route
 from ecosemantic.routes import route as routed
 from ecosemantic.troubles import passes_through

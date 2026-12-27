@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel
 
 from ecosemantic.errors import Invalid
-from ecosemantic.geometry import linked_code
+from ecosemantic.model.arrows import linked_code
 from ecosemantic.model.entities import Exchange, Process, ProductSystem
 from ecosemantic.model.refs import ForegroundRef, LinkedProcessRef, SystemRef
 from ecosemantic.model.validation import linked_reference

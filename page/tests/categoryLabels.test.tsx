@@ -3,6 +3,7 @@ import { App } from '@/App'
 import { api } from '@/api/client'
 import type { Answer, ImpactResult } from '@/api/types'
 import { formatShare } from '@/lib/format'
+import { DIRECT_TOP_LINE, DIRECT_WORD } from '@/lib/shares'
 import byPath from './fixtures/contributions_path.json'
 import byProcess from './fixtures/contributions_process.json'
 import databases from './fixtures/databases.json'
@@ -113,7 +114,8 @@ it("an opened category's rows line up with the table's columns", async () => {
   const one = await openedImpact(`/systems/${system.value.id}/results/impact${search}&amount=5`)
   expect(within(one).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Name', 'Impact assessment result', 'Unit'])
   aligned(one)
-  expect(within(one).getByText(/electricity production/).closest('td')).toHaveTextContent(formatShare(byProcess.value.processes[0].fraction))
+  expect(within(one).getByText(/electricity production/).closest('td')).toHaveTextContent(`${DIRECT_WORD} ${formatShare(byProcess.value.processes[0].fraction)}`)
+  expect(within(one).getAllByText(DIRECT_TOP_LINE)).toHaveLength(1)
   cleanup()
 
   vi.mocked(api.impact).mockResolvedValue(twoFamilies as Answer<ImpactResult>)

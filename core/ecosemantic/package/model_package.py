@@ -10,13 +10,17 @@ import uuid
 from collections.abc import Mapping
 from pathlib import Path
 
+from ecosemantic.compute.edits import worded
 from ecosemantic.compute.links import pinned, pinned_documents, pins
+from ecosemantic.compute.treatments import treatments_in
 from ecosemantic.errors import Conflict, Invalid
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Actor, CopiedFrom, ProductSystem
+from ecosemantic.model.refs import BackgroundRef, SystemRef
 from ecosemantic.package.jsonld import DESCRIPTOR, Stated, read_jsonld
 from ecosemantic.package.package import read_package, unzip_package, write_package, zip_package
 from ecosemantic.package.sidecar import SIDECAR_DIR, read_sidecar
+from ecosemantic.ports.inventory import InventoryPort
 from ecosemantic.ports.resolver import Resolver
 from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import LogEntry
@@ -183,6 +187,32 @@ async def import_model_package(
     gives it, or else the one the package records; each linked system keeps its own. An import a
     caller gives an origin logs where the copy came from."""
     system, linked = await asyncio.to_thread(read_model_package, source)
+    return await store_model_package(system, linked, storage, actor, copied_from=copied_from)
+
+
+async def import_worded_package(
+    source: Path, storage: StoragePort, inventory: InventoryPort, actor: Actor
+) -> tuple[ProductSystem, LogEntry]:
+    """Store the product system a model package carries as a new one, with its exchanges worded
+    by the treatments its database holds and its links repinned to the worded systems."""
+    system, linked = await asyncio.to_thread(read_model_package, source)
+    treating = await treatments_in(inventory, [system, *linked])
+    if treating is not None:
+        system, linked = worded_package(system, linked, treating)
+    return await store_model_package(system, linked, storage, actor)
+
+
+async def store_model_package(
+    system: ProductSystem,
+    linked: list[ProductSystem],
+    storage: StoragePort,
+    actor: Actor,
+    *,
+    copied_from: CopiedFrom | None = None,
+) -> tuple[ProductSystem, LogEntry]:
+    """Store an already read model package as a new product system, logged as an import, after
+    each system it links that the store lacks. The root takes the copy origin a caller gives it,
+    or else the one the package records; each linked system keeps its own."""
     system = system.model_copy(update={"hash": None})
     if copied_from is None:
         message = f"imported product system {system.name}"
@@ -194,3 +224,35 @@ async def import_model_package(
     await _store_linked(system, linked, storage, actor)
     entry = await storage.put_product_system(system, actor, message, source="import")
     return system, entry
+
+
+def _repinned(document: ProductSystem, current: Mapping[uuid.UUID, str]) -> ProductSystem:
+    out = document.model_copy(deep=True)
+    for process in out.processes:
+        for exchange in process.exchanges:
+            ref = exchange.input
+            if (
+                isinstance(ref, SystemRef)
+                and ref.product_system_id in current
+                and ref.at_hash != current[ref.product_system_id]
+            ):
+                exchange.input = ref.model_copy(update={"at_hash": current[ref.product_system_id]})
+    return out
+
+
+def worded_package(
+    system: ProductSystem,
+    linked: list[ProductSystem],
+    treating: frozenset[BackgroundRef],
+) -> tuple[ProductSystem, list[ProductSystem]]:
+    """The root and linked systems worded, each link repinned to the content hash its target
+    words to."""
+    by_id = {document.id: worded(document, treating) for document in linked}
+    hashes: dict[uuid.UUID, str] = {}
+    for product_system_id in [d.id for d in _in_link_order(list(by_id.values()))]:
+        document = _repinned(by_id[product_system_id], hashes)
+        new_hash = content_hash(document)
+        hashes[product_system_id] = new_hash
+        by_id[product_system_id] = document.model_copy(update={"hash": new_hash})
+    root = _repinned(worded(system, treating), hashes)
+    return root, [by_id[document.id] for document in linked]

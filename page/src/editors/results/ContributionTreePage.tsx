@@ -3,12 +3,14 @@ import { useContributions } from '@/api/queries'
 import { useCategory } from '@/lib/address'
 import type { TreeNode } from '@/api/types'
 import { categoryLabel, formatAmount, formatShare, methodById } from '@/lib/format'
+import { UPSTREAM_LINE, UPSTREAM_RESULT, UPSTREAM_SHARE } from '@/lib/shares'
 import { cn } from '@/lib/utils'
 import { RequestAction } from '@/requests/RequestAction'
 import { EditorHeader } from '@/window/EditorHeader'
 import { NUMERIC } from '@/window/DataTable'
 import { Hint } from '@/window/Hint'
 import { Icon } from '@/window/Icon'
+import { PINNED_HEAD, TABLE } from '@/window/pinned'
 import { Section } from '@/window/Section'
 import { demandOf } from './params'
 import type { Result } from './ResultsEditor'
@@ -38,7 +40,7 @@ function Rows({ node, depth, unit, open, toggle, id }: { node: TreeNode; depth: 
             </span>
           )}
           <span className="block text-xs @lg:hidden">
-            <span className="text-muted-foreground">Total result:</span> <span className={NUMERIC}>{formatAmount(node.score)}</span> {unit}
+            <span className="text-muted-foreground">{UPSTREAM_RESULT}:</span> <span className={NUMERIC}>{formatAmount(node.score)}</span> {unit}
           </span>
         </td>
         <td className={cn('hidden border-r border-b px-2 text-right @lg:table-cell', NUMERIC)}>{formatAmount(node.score)}</td>
@@ -69,47 +71,54 @@ export function ContributionTreePage({ result }: { result: Result }) {
   return (
     <>
       <EditorHeader icon="result" page="Contribution tree" entity={system?.name ?? ''} state={state} />
-      <Section title="Contribution tree" sectionKey={`results:${id}:tree`} actions={<RequestAction systemId={id} entity="product_system" entityId={id} />}>
-        <div className="flex flex-wrap items-center gap-3 pb-2 text-xs">
-          <label className="flex min-w-0 max-w-full items-center gap-1">
-            Impact category
-            <select id="tree-category" className="min-w-0 max-w-full rounded-sm border bg-background px-1" value={chosen?.method_id ?? ''} onChange={(e) => choose(e.target.value)}>
-              {scores.map((s) => (
-                <option key={s.method_id} value={s.method_id}>
-                  {categoryLabel(methodById(methods, s.method_id))}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-1">
-            Max. number of levels
-            <input id="tree-depth" type="number" min="1" max="10" className="w-12 rounded-sm border bg-background px-1 text-right" value={maxLevel} onChange={(e) => setMaxLevel(Number(e.target.value))} />
-          </label>
-          <label className="flex items-center gap-1">
-            Max. nodes
-            <input id="tree-nodes" type="number" min="1" max="500" className="w-14 rounded-sm border bg-background px-1 text-right" value={maxNodes} onChange={(e) => setMaxNodes(Number(e.target.value))} />
-          </label>
-          <label className="flex items-center gap-1">
-            Min. contribution %
-            <input id="tree-cutoff" type="number" min="0" max="100" step="0.1" className="w-14 rounded-sm border bg-background px-1 text-right" value={cutoff} onChange={(e) => setCutoff(Number(e.target.value))} />
-          </label>
-        </div>
+      <Section
+        title="Contribution tree"
+        sectionKey={`results:${id}:tree`}
+        actions={<RequestAction systemId={id} entity="product_system" entityId={id} />}
+        controls={
+          <div className="flex flex-wrap items-center gap-3 pb-2 text-xs">
+            <label className="flex min-w-0 max-w-full items-center gap-1">
+              Impact category
+              <select id="tree-category" className="min-w-0 max-w-full rounded-sm border bg-background px-1" value={chosen?.method_id ?? ''} onChange={(e) => choose(e.target.value)}>
+                {scores.map((s) => (
+                  <option key={s.method_id} value={s.method_id}>
+                    {categoryLabel(methodById(methods, s.method_id))}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1">
+              Max. number of levels
+              <input id="tree-depth" type="number" min="1" max="10" className="w-12 rounded-sm border bg-background px-1 text-right" value={maxLevel} onChange={(e) => setMaxLevel(Number(e.target.value))} />
+            </label>
+            <label className="flex items-center gap-1">
+              Max. nodes
+              <input id="tree-nodes" type="number" min="1" max="500" className="w-14 rounded-sm border bg-background px-1 text-right" value={maxNodes} onChange={(e) => setMaxNodes(Number(e.target.value))} />
+            </label>
+            <label className="flex items-center gap-1">
+              Min. contribution %
+              <input id="tree-cutoff" type="number" min="0" max="100" step="0.1" className="w-14 rounded-sm border bg-background px-1 text-right" value={cutoff} onChange={(e) => setCutoff(Number(e.target.value))} />
+            </label>
+          </div>
+        }
+      >
         {tree.error ? <p className="text-destructive">{tree.error.message}</p> : null}
         {tree.data?.value.root ? (
           <>
-            <table className="w-full border-collapse border text-[12.5px]">
+            <table className={TABLE}>
               <thead>
                 <tr>
-                  <th className="border-r border-b bg-chrome px-2 py-1 text-right font-normal">Contribution</th>
-                  <th className="border-r border-b bg-chrome px-2 py-1 text-left font-normal">Process</th>
-                  <th className="hidden border-r border-b bg-chrome px-2 py-1 text-right font-normal @lg:table-cell">Total result</th>
-                  <th className="hidden border-r border-b bg-chrome px-2 py-1 text-left font-normal @lg:table-cell">Unit</th>
+                  <th className={cn(PINNED_HEAD, 'border-r border-b bg-chrome px-2 py-1 text-right font-normal')}>{UPSTREAM_SHARE}</th>
+                  <th className={cn(PINNED_HEAD, 'border-r border-b bg-chrome px-2 py-1 text-left font-normal')}>Process</th>
+                  <th className={cn(PINNED_HEAD, 'hidden border-r border-b bg-chrome px-2 py-1 text-right font-normal @lg:table-cell')}>{UPSTREAM_RESULT}</th>
+                  <th className={cn(PINNED_HEAD, 'hidden border-r border-b bg-chrome px-2 py-1 text-left font-normal @lg:table-cell')}>Unit</th>
                 </tr>
               </thead>
               <tbody>
                 <Rows node={tree.data.value.root} depth={0} unit={tree.data.value.total.unit} open={open} toggle={toggle} id="root" />
               </tbody>
             </table>
+            <p className="pt-1 text-xs text-muted-foreground">{UPSTREAM_LINE}</p>
             {tree.data.value.truncated ? <p className="pt-1 text-xs text-muted-foreground">Truncated at the depth and node limit above.</p> : null}
             <Hint of={tree.data} />
           </>

@@ -16,10 +16,15 @@ from pydantic import BaseModel, JsonValue, ValidationError
 from ecosemantic.compute.edits import invalid
 from ecosemantic.errors import Invalid
 from ecosemantic.ports.reports import (
+    GroupPlace,
     NamedGroup,
+    ProductImageBlock,
     ReportBlock,
     ReportDocument,
+    ReportedSeparately,
+    ReportImage,
     SourceRef,
+    TitlePins,
     aliases_of,
 )
 
@@ -31,6 +36,8 @@ def _dumped(value: object) -> object:
         return value.model_dump()
     if isinstance(value, list):
         return [_dumped(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _dumped(item) for key, item in value.items()}
     return value
 
 
@@ -94,9 +101,11 @@ def with_source_changed(
     variant: str | None,
     role: str | None,
     metadata: dict[str, JsonValue] | None,
+    label: str | None,
+    reported_separately: ReportedSeparately | None,
 ) -> ReportDocument:
     """The document with one source's fields replaced: a None leaves a field as it is, "" clears
-    `variant` or `role`, and `metadata` replaces the whole mapping."""
+    `variant`, `role` or `label`, and `metadata` and `reported_separately` replace the whole."""
     document.source(alias)
     fields: dict[str, object] = {}
     if quantity is not None:
@@ -107,6 +116,10 @@ def with_source_changed(
         fields["role"] = role or None
     if metadata is not None:
         fields["metadata"] = metadata
+    if label is not None:
+        fields["label"] = label
+    if reported_separately is not None:
+        fields["reported_separately"] = reported_separately
     return _validated(document, sources=_replacing(list(document.sources), alias, fields))
 
 
@@ -132,8 +145,9 @@ def with_hashes(document: ReportDocument, hashes: Mapping[str, str]) -> ReportDo
 
 
 def with_group(document: ReportDocument, group: NamedGroup, position: int | None) -> ReportDocument:
-    """The document with the group at the position given, appended where it names none; Invalid
-    for a group id the report holds and for a group holding a block id the report holds."""
+    """The document with the group at the position given, an opening at 0 where the position
+    names none and appended otherwise; Invalid for a group id the report holds, for a group
+    holding a block id the report holds and for a place the report refuses."""
     if any(held.id == group.id for held in document.groups):
         raise Invalid(f"report {document.id} holds a group {group.id!r} already")
     taken = {block.id for block in document.blocks()}
@@ -141,7 +155,8 @@ def with_group(document: ReportDocument, group: NamedGroup, position: int | None
     if repeated:
         raise Invalid(f"report {document.id} holds a block {repeated[0]!r} already")
     groups = [*document.groups]
-    groups.insert(_index(position, len(groups), "the groups of the report"), group)
+    landed = 0 if position is None and group.place == "opening" else position
+    groups.insert(_index(landed, len(groups), "the groups of the report"), group)
     return _validated(document, groups=groups)
 
 
@@ -151,31 +166,70 @@ def with_group_changed(
     title: str | None,
     description: str | None,
     position: int | None,
+    place: GroupPlace | None,
 ) -> ReportDocument:
-    """The document with a group's title or description replaced, and the group moved to the
-    position given; a None leaves a field and the group's place as they are."""
+    """The document with a group's title, description or place replaced, and the group moved to
+    the position given; a None leaves a field, the group's place and its position as they are, and
+    a group the call makes the opening lands at 0 where it names no position."""
     held = document.group(group_id)
     fields: dict[str, object] = {}
     if title is not None:
         fields["title"] = title
     if description is not None:
         fields["description"] = description
+    if place is not None:
+        fields["place"] = place
     changed = held.model_copy(update=fields)
     groups = [changed if group.id == group_id else group for group in document.groups]
-    if position is not None:
+    landed = position
+    if landed is None and changed.place == "opening" and held.place != "opening":
+        landed = 0
+    if landed is not None:
         moved = [group for group in groups if group.id != group_id]
-        moved.insert(_index(position, len(moved), "the groups of the report"), changed)
+        moved.insert(_index(landed, len(moved), "the groups of the report"), changed)
         groups = moved
     return _validated(document, groups=groups)
 
 
 def without_group(document: ReportDocument, group_id: str) -> tuple[ReportDocument, list[str]]:
-    """The document without the group, and the ids of the blocks removed with it."""
+    """The document without the group and the images and title pins of the blocks removed with it,
+    and those blocks' ids."""
     held = document.group(group_id)
     removed = [block.id for block in held.blocks]
-    return _validated(
-        document, groups=[group for group in document.groups if group.id != group_id]
-    ), removed
+    return (
+        _validated(
+            document,
+            groups=[group for group in document.groups if group.id != group_id],
+            images={key: one for key, one in document.images.items() if key not in removed},
+            title_pins={key: one for key, one in document.title_pins.items() if key not in removed},
+        ),
+        removed,
+    )
+
+
+def image_block(document: ReportDocument, block_id: str) -> ProductImageBlock:
+    """The product_image block of this id; Invalid for a block that is another kind."""
+    _, block = document.block(block_id)
+    if not isinstance(block, ProductImageBlock):
+        raise Invalid(f"block {block_id!r} is a {block.kind} block, not a product_image one")
+    return block
+
+
+def with_image(document: ReportDocument, block_id: str, image: ReportImage) -> ReportDocument:
+    """The document with the image of this block recorded; Invalid for a block that is no
+    product_image block."""
+    image_block(document, block_id)
+    return _validated(document, images={**document.images, block_id: image})
+
+
+def with_title_pins(
+    document: ReportDocument, block_id: str, pins: TitlePins | None
+) -> ReportDocument:
+    """The document with the title pins of this block set, or cleared where none are given."""
+    held = {key: one for key, one in document.title_pins.items() if key != block_id}
+    if pins is not None:
+        held[block_id] = pins
+    return _validated(document, title_pins=held)
 
 
 def with_block(
@@ -224,6 +278,16 @@ def with_block_moved(
 
 
 def without_block(document: ReportDocument, block_id: str) -> ReportDocument:
-    """The document without the block."""
+    """The document without the block, the image and the title pins the report held for it."""
     group, _ = document.block(block_id)
-    return _with_blocks(document, group.id, [one for one in group.blocks if one.id != block_id])
+    return _validated(
+        document,
+        groups=[
+            held.model_copy(update={"blocks": [one for one in held.blocks if one.id != block_id]})
+            if held.id == group.id
+            else held
+            for held in document.groups
+        ],
+        images={key: one for key, one in document.images.items() if key != block_id},
+        title_pins={key: one for key, one in document.title_pins.items() if key != block_id},
+    )

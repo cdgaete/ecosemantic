@@ -38,6 +38,6 @@ with es.open() as ws:
 - A search hit, a process handle or a product system handle goes wherever a tool takes a ref.
 - Each method answers what its tool answers, as typed objects: `.value` holds the result, and a write's answer also holds its log `entry` and the `consequences` it left.
 - A refusal raises the typed error the tool names, from `ecosemantic.errors`.
-- Waste sent to a treatment is a negative input of the treatment, whose production is negative; a negative input of a provider whose production is positive is a credit. Emissions and resources are `type="elementary"` exchanges on a flow from `db.search_elementary_flows`.
+- Each amount is positive and the exchange's type says which way it goes: `type="product"` takes a product from its supplier, `type="waste"` sends waste to a treatment (`treats_waste` on the hit), and `avoided` on a product or a waste reverses it, a credit. Emissions and resources are `type="elementary"` exchanges on a flow from `db.search_elementary_flows`.
 
 `help(es.Workspace)` lists the methods; the tools' descriptions, which an agent reads, describe each argument.

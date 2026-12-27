@@ -4,14 +4,31 @@ recorder about it."""
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from contextvars import ContextVar, Token
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from ecosemantic.model.entities import Method, ProductSystem
+from ecosemantic.model.refs import DemandItem
 from ecosemantic.ports.types import Origin
 
 if TYPE_CHECKING:
     from ecosemantic.mcp.context import ServerContext
+
+
+@dataclass(frozen=True)
+class Read:
+    """One product system a calculation read: the label it answers under, the system as its case
+    makes it, its linked systems, its demand, the quantity it was scored for and the methods it
+    was scored under."""
+
+    label: str
+    base: ProductSystem
+    linked: Mapping[uuid.UUID, ProductSystem]
+    demand: list[DemandItem]
+    quantity: float
+    methods: list[Method]
 
 
 @dataclass
@@ -25,6 +42,7 @@ class InProgress:
     origin: Origin
     answer: object = None
     product_system_id: uuid.UUID | None = None
+    read: list[Read] = field(default_factory=list)
 
 
 _call: ContextVar[InProgress | None] = ContextVar("ecosemantic_call", default=None)
@@ -65,3 +83,10 @@ def about(product_system_id: uuid.UUID) -> None:
     call = _call.get()
     if call is not None:
         call.product_system_id = product_system_id
+
+
+def reading(*read: Read) -> None:
+    """Hand the call in progress what the tool read. Outside a call nobody reads it."""
+    call = _call.get()
+    if call is not None:
+        call.read = list(read)

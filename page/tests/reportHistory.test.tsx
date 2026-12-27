@@ -50,6 +50,7 @@ const firstVersion = heldWith(
         id: 'first',
         title: 'First findings',
         description: 'As first written',
+        place: 'section',
         blocks: [{ kind: 'source_table', id: 'sources', title: 'Sources', width: 'full' }],
       },
     ],
@@ -58,9 +59,10 @@ const firstVersion = heldWith(
     {
       id: 'first',
       number: '1',
+      appendix: false,
       title: 'First findings',
       description: 'As first written',
-      items: [{ id: 'sources', number: null, label: null, caption: 'Sources', footnote: null, chart: null, table: true, width: 'full' }],
+      items: [{ id: 'sources', number: null, label: null, caption: 'Sources', footnote: null, chart: null, table: true, width: 'full', gap: null, layout: { transposed: false, wide: false, parts: [[0, 1, 2, 3]] } }],
     },
   ],
 )

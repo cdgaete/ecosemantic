@@ -18,8 +18,11 @@ PANELS: dict[str, str] = {
     "report": "ui://ecosemantic/report.html",
 }
 
+PANEL_KEY = "ecosemantic/panel"
+
 
 COMMON = "/* common */"
+COMMON_STYLE = "/* common style */"
 VERSION_PLACEHOLDER = "__ECOSEMANTIC_VERSION__"
 
 
@@ -36,12 +39,13 @@ def panel(name: str) -> AppConfig:
 
 
 def html(name: str) -> str:
-    """The panel's document, with the line `/* common */` replaced by the text of `common.js`,
-    the script every panel shares, and its `VERSION_PLACEHOLDER` by the installed `ecosemantic-mcp`
-    version the panel reports to its host, so each served panel is one self-contained
-    document."""
+    """The panel's document, with the line `/* common style */` replaced by the text of
+    `common.css` and `/* common */` by the text of `common.js`, the style and script every panel
+    shares, and its `VERSION_PLACEHOLDER` by the installed `ecosemantic-mcp` version the panel
+    reports to its host, so each served panel is one self-contained document."""
     return (
         _panel_file(f"{name}.html")
+        .replace(COMMON_STYLE, _panel_file("common.css"))
         .replace(COMMON, _panel_file("common.js"))
         .replace(VERSION_PLACEHOLDER, version("ecosemantic-mcp"))
     )

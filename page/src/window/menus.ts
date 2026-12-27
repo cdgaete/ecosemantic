@@ -1,6 +1,7 @@
 import { api } from '@/api/client'
 import { paths } from '@/lib/paths'
 import type { InspectorMode, Theme } from '@/store/ui'
+import { ACCOUNT_PARTS, type AccountPart } from './account'
 
 export interface MenuItem {
   key: string
@@ -24,6 +25,8 @@ export type ResultKind = 'impact' | 'contributions' | 'inventory'
 export interface MenuContext {
   systemId: string | null
   resultOpen: boolean
+  resultWidened: boolean
+  toggleResultWidened: () => void
   openRequests: number
   theme: Theme
   openNavigation: () => void
@@ -39,12 +42,22 @@ export interface MenuContext {
   newRequest: () => void
   reorganise: () => void
   resetLayout: () => void
+  openAccount: ((part: AccountPart) => void) | null
 }
 
 export function menus(context: MenuContext): Menu[] {
   const id = context.systemId
   const none = id === null
   const system = id ?? ''
+  const openAccount = context.openAccount
+  const accountItems: MenuItem[] = []
+  if (openAccount !== null) {
+    accountItems.push({
+      key: 'account',
+      label: 'Account',
+      items: ACCOUNT_PARTS.map(({ part, label }) => ({ key: `account-${part}`, label, run: () => openAccount(part) })),
+    })
+  }
   return [
     {
       key: 'file',
@@ -53,6 +66,7 @@ export function menus(context: MenuContext): Menu[] {
         { key: 'all-systems', label: 'All product systems', to: paths.home() },
         { key: 'reports', label: 'Reports', to: paths.reports() },
         { key: 'brand', label: 'Brand…', to: paths.brand() },
+        { key: 'templates', label: 'Report templates…', to: paths.templates() },
         { key: 'open', label: 'Open product system…', run: context.openNavigation },
         {
           key: 'export',
@@ -72,6 +86,7 @@ export function menus(context: MenuContext): Menu[] {
             { key: 'import-openlca', label: 'openLCA package…', run: () => context.importFile('openlca') },
           ],
         },
+        ...accountItems,
       ],
     },
     {
@@ -110,6 +125,7 @@ export function menus(context: MenuContext): Menu[] {
             { key: 'inspector-close', label: 'Close', disabled: !context.inspectorShown, run: context.closeInspector },
           ],
         },
+        { key: 'result-widen', label: context.resultWidened ? 'Return the result to width' : 'Widen the result', disabled: !context.resultOpen, run: context.toggleResultWidened },
         { key: 'navigation', label: 'Navigation', run: context.openNavigation },
         { key: 'reorganise', label: 'Reorganise the graph', disabled: none, run: context.reorganise },
         { key: 'reset-layout', label: 'Reset layout', disabled: none, run: context.resetLayout },

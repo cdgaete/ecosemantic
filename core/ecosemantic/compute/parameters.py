@@ -185,6 +185,18 @@ def _value(formula: str, owner: str, values: Mapping[str, float], reserved: set[
     return float(result)
 
 
+def negated(formula: str) -> str:
+    """A formula negated, answering a whole unary minus with its operand's own text."""
+    text = formula.strip()
+    node = ast.parse(text, mode="eval").body
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        operand = ast.get_source_segment(text, node.operand)
+        if operand is None:
+            raise Invalid(f"formula {formula!r} names no operand text")
+        return operand
+    return f"-({formula})"
+
+
 def evaluate(
     parameters: list[Parameter], formulas: Mapping[str, str]
 ) -> tuple[dict[str, float], dict[str, float]]:

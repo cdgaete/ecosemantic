@@ -11,5 +11,13 @@ export function widthWithin(width: number, viewport: number): number {
 
 /** Holds the result drawer at a width a person gave it; null returns it to its own width. */
 export function resizeResult(width: number | null): void {
-  useUi.getState().setResultWidth(width === null ? null : widthWithin(width, window.innerWidth))
+  const state = useUi.getState()
+  state.setResultWidth(width === null ? null : widthWithin(width, window.innerWidth))
+  state.setResultWidened(false)
+}
+
+/** Widens the result drawer over the graph or returns it to the width dragged. */
+export function toggleResultWidened(): void {
+  const state = useUi.getState()
+  state.setResultWidened(!state.resultWidened)
 }

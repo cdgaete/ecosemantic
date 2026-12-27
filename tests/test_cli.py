@@ -11,7 +11,6 @@ import subprocess
 import sys
 import uuid
 import zipfile
-from collections.abc import Sequence
 from pathlib import Path
 
 import duckdb
@@ -24,7 +23,7 @@ from ecosemantic.cli import _parser, main
 from ecosemantic.cli.clients import SERVER
 from ecosemantic.compute.edits import add_scenario
 from ecosemantic.conformance.background import served_build
-from ecosemantic.conformance.data import CODES, FIXTURE_DB, GWP, WATER
+from ecosemantic.conformance.data import FIXTURE_DB, GWP, WATER
 from ecosemantic.conformance.dict_resolver import DictResolver
 from ecosemantic.conformance.systems import frame_system, widget_linking
 from ecosemantic.databases.bafu import build as bafu_build
@@ -45,7 +44,6 @@ from ecosemantic.model.entities import (
     ProductSystem,
     method_id,
 )
-from ecosemantic.model.refs import BackgroundRef
 from ecosemantic.package.log import read_log
 from ecosemantic.package.manifest import read_manifest
 from ecosemantic.tables.folder import write_folder
@@ -1134,68 +1132,6 @@ def test_compute_refuses_a_folder_whose_system_links_another(
     ]
     assert main(argv) == 1
     assert "which the calculation was not given" in capsys.readouterr().err
-
-
-def test_compute_names_a_positive_input_to_a_treatment_in_every_table_it_writes(
-    fixture_system_stored: ProductSystem,
-    bundle_dir: Path,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def steel_treats(*_: object) -> frozenset[BackgroundRef]:
-        # the fixture background holds no treatment, so steel stands for one
-        return frozenset({BackgroundRef(database=FIXTURE_DB, id=CODES["steel"])})
-
-    monkeypatch.setattr("ecosemantic.cli.treatments_in", steel_treats)
-    folder = write_folder(tmp_path, fixture_system_stored)
-    argv = [
-        "compute",
-        "--data-dir",
-        str(bundle_dir),
-        "--folder",
-        str(folder),
-        "--method",
-        GWP_ID,
-        "--json",
-    ]
-    assert main([*argv, "--contributions", "--inventory"]) == 0
-    written = json.loads(capsys.readouterr().out)["written"]
-    named = ["frame · steel at 2.4", "widget · steel at 0.5"]
-    for run in written:
-        schema = yaml.safe_load((Path(run) / "schema.yaml").read_text(encoding="utf-8"))
-        # the folder's document lists its processes in its own order
-        assert sorted(schema["treatments_run_backwards"]) == named
-
-
-def test_compute_looks_the_treatments_up_once(
-    fixture_system_stored: ProductSystem,
-    bundle_dir: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls: list[Sequence[BackgroundRef]] = []
-    looked_up = NativeInventory.treatments
-
-    async def counted(self: NativeInventory, refs: Sequence[BackgroundRef]) -> list[BackgroundRef]:
-        calls.append(refs)
-        return await looked_up(self, refs)
-
-    monkeypatch.setattr(NativeInventory, "treatments", counted)
-    folder = write_folder(tmp_path, fixture_system_stored)
-    argv = [
-        "compute",
-        "--data-dir",
-        str(bundle_dir),
-        "--folder",
-        str(folder),
-        "--method",
-        GWP_ID,
-        "--contributions",
-        "--inventory",
-    ]
-    assert main(argv) == 0
-    assert len(calls) == 1
 
 
 def test_compute_scores_a_case_against_the_base(

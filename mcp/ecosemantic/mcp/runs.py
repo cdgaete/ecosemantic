@@ -6,17 +6,19 @@ import asyncio
 
 from fastmcp import FastMCP
 
+from ecosemantic.compute.boundary import holding, pinning_refusal, separate_of
 from ecosemantic.compute.links import linked_documents
 from ecosemantic.compute.parameters import materialize
-from ecosemantic.errors import RunOpen
+from ecosemantic.errors import Invalid, RunOpen
 from ecosemantic.mcp.calculation import demand_of, methods_for
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.effects import COMPUTE, READ, WRITE
 from ecosemantic.mcp.envelopes import Answer, as_uuid, bound, boundary
-from ecosemantic.mcp.treatments import named_backwards, treatments_of
 from ecosemantic.mcp.watcher import reap, watch
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.refs import DemandItem
+from ecosemantic.model.separate import counted_model
+from ecosemantic.ports.reports import ReportedSeparately
 from ecosemantic.ports.types import MonteCarloConfig, Run, RunDraft, RunPatch, RunState
 
 
@@ -32,6 +34,7 @@ async def start_monte_carlo(
     impact_method: str | None = None,
     demand: list[DemandItem] | None = None,
     monte_carlo: MonteCarloConfig | None = None,
+    reported_separately: ReportedSeparately | None = None,
 ) -> Answer[Run]:
     system_id = as_uuid(product_system_id)
     async with context.runs.slot():
@@ -40,8 +43,22 @@ async def start_monte_carlo(
             if settled.open:
                 raise RunOpen(settled.id, settled.product_system_id, settled.status)
         stored = await context.storage.get_product_system(system_id)
-        linked = await linked_documents(stored, context.storage.get_version)
         base = materialize(stored)
+        if reported_separately is not None and reported_separately.label != "":
+            raise Invalid("a run has no use for a label; give reported_separately without a label")
+        stated = reported_separately or ReportedSeparately()
+        choice = ReportedSeparately(
+            avoided_products=bool(stated.avoided_products),
+            stages=list(stated.stages or []),
+            label="",
+        )
+        linked = await linked_documents(base, context.storage.get_version)
+        found = holding(base, linked)
+        refusal = pinning_refusal(found, choice, stored.name)
+        if refusal is not None:
+            raise Invalid(refusal)
+        separate = separate_of(found, choice)
+        counted_model(base, linked, separate)
         methods, _ = await methods_for(
             context.inventory, stored.database.name, method_id, impact_method
         )
@@ -58,9 +75,7 @@ async def start_monte_carlo(
                 methods=methods,
                 weighting_sets=weightings,
                 config=monte_carlo or MonteCarloConfig(),
-                treatments_run_backwards=named_backwards(
-                    base, linked, await treatments_of(context.inventory, base, linked)
-                ),
+                separate=separate,
             )
         )
         pid = await asyncio.to_thread(context.launcher.start, posted.id)
@@ -101,9 +116,12 @@ def register(server: FastMCP) -> None:
         tags={COMPUTE},
         description=(
             "Start a Monte Carlo that outlives this call, pinned to the product system's "
-            "current hash, and answer the run. get_run polls it, cancel_run stops it. One "
-            "run at a time: a second start is refused while one is open. calculate_impact "
-            "takes a monte_carlo block instead when the iterations fit in one call."
+            "current hash, and answer the run. reported_separately says what the run leaves out "
+            "of its total: avoided_products, true or false, and stages, with no label; what it "
+            "leaves unsaid is counted, so a run that says nothing samples the whole model. get_run "
+            "polls it, cancel_run stops it. One run at a time: a second start is refused while one "
+            "is open. calculate_impact takes a monte_carlo block instead when the iterations fit "
+            "in one call."
         ),
     )(boundary(bound(start_monte_carlo)))
     server.tool(

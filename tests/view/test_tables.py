@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import csv
-import dataclasses
 import io
 import json
 import uuid
@@ -16,14 +15,12 @@ from starlette.testclient import TestClient
 
 from ecosemantic.cli import main
 from ecosemantic.compute.edits import set_parameter_space
-from ecosemantic.conformance.data import CODES, GWP
+from ecosemantic.conformance.data import GWP
 from ecosemantic.conformance.systems import frame_system
 from ecosemantic.mcp.context import ServerContext
-from ecosemantic.mcp.server import build_server
 from ecosemantic.model.entities import Method, Parameter, ProductSystem, method_id
 from ecosemantic.tables.folder import folder_name
 from ecosemantic.view.app import build_view
-from tests.memory_background import MemoryInventory
 
 GWP_ID = method_id(" > ".join(GWP))
 
@@ -178,27 +175,6 @@ def test_the_inventory_answers_a_run_folder(
     assert response.status_code == 200
     names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
     assert any(name.endswith("inventory.csv") for name in names)
-
-
-def test_each_run_folder_names_a_positive_input_to_a_treatment(
-    context: ServerContext, fixture_system_stored: ProductSystem
-) -> None:
-    # the fixture background holds no treatment, so steel stands for one
-    treating = dataclasses.replace(context, inventory=MemoryInventory({CODES["steel"]}))
-    view = build_view(treating, build_server(treating), static=Path("/nonexistent-static"))
-    base = f"/api/product-systems/{fixture_system_stored.id}"
-    named = ["widget · steel at 0.5", "frame · steel at 2.4"]
-    with TestClient(view) as client:
-        for table, body in (
-            ("impact", {"method_id": GWP_ID}),
-            ("contributions", {"method_id": GWP_ID}),
-            ("inventory", {}),
-        ):
-            response = client.post(f"{base}/{table}.zip", json=body)
-            assert response.status_code == 200
-            zipped = zipfile.ZipFile(io.BytesIO(response.content))
-            [schema] = [n for n in zipped.namelist() if n.endswith("schema.yaml")]
-            assert yaml.safe_load(zipped.read(schema))["treatments_run_backwards"] == named
 
 
 def test_an_impact_call_naming_no_method_arrives_as_the_envelope(

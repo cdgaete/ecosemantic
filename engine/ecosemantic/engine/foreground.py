@@ -16,6 +16,7 @@ from ecosemantic.engine.background import Background
 from ecosemantic.engine.chain import supply_chain
 from ecosemantic.engine.refine import refined
 from ecosemantic.errors import Invalid, NotFound
+from ecosemantic.model.direction import leaves, signed
 from ecosemantic.model.entities import Exchange, Process, ProductSystem, Uncertainty, state_of
 from ecosemantic.model.refs import (
     BackgroundRef,
@@ -42,21 +43,33 @@ class _Entry(NamedTuple):
     column: int
     amount: float
     flipped: bool
+    production: bool
     uncertainty: Uncertainty | None
     key: tuple[int, int]
     owner: str
 
 
+def _flipped(block: Block, process: Process, exchange: Exchange) -> bool:
+    """Whether an exchange enters its block negated: the own block holds what leaves as positive,
+    the uses block what enters, and the direct block negates nothing."""
+    if block == "direct":
+        return False
+    out = leaves(process, exchange)
+    return out if block == "uses" else not out
+
+
 @dataclass(frozen=True)
 class Entries:
     """One block's exchanges, one row each: its row and column in the block, its amount, whether
-    it enters negated, its distribution as stated, the ids of its system and of the exchange,
-    which key its random numbers, and the exchange as a refusal names it."""
+    it enters negated, whether it is the process's own reference, its distribution as stated, the
+    ids of its system and of the exchange, which key its random numbers, and the exchange as a
+    refusal names it."""
 
     rows: tuple[int, ...]
     columns: tuple[int, ...]
     amounts: tuple[float, ...]
     flipped: tuple[bool, ...]
+    production: tuple[bool, ...]
     uncertainties: tuple[Uncertainty | None, ...]
     keys: tuple[tuple[int, int], ...]
     owners: tuple[str, ...]
@@ -69,6 +82,7 @@ class Entries:
             columns=tuple(e.column for e in entries),
             amounts=tuple(e.amount for e in entries),
             flipped=tuple(e.flipped for e in entries),
+            production=tuple(e.production for e in entries),
             uncertainties=tuple(e.uncertainty for e in entries),
             keys=tuple(e.key for e in entries),
             owners=tuple(e.owner for e in entries),
@@ -116,6 +130,7 @@ class Foreground:
         self.index_of: dict[tuple[uuid.UUID, str], int] = {}
         self.owned_loops: list[OwnedLoop] = []
         self.linked_names: dict[uuid.UUID, str] = {}
+        self.reference_columns: dict[uuid.UUID, int] = {}
         self._lu: spla.SuperLU | None = None
 
     @classmethod
@@ -186,7 +201,13 @@ class Foreground:
                 f"the calculation was given {other.hash}"
             )
         reference = linked_reference(other, owner)
-        return self.index_of[(other.id, reference.code)]
+        found = self.index_of[(other.id, reference.code)]
+        self.reference_columns[other.id] = found
+        return found
+
+    def supplier_of(self, j: int, exchange: Exchange) -> tuple[Block, int]:
+        """The block and row of the supplier an exchange of column j takes."""
+        return self._place(j, self.columns[j], exchange, None)
 
     def _build(self, linked: Mapping[uuid.UUID, ProductSystem]) -> None:
         background = self.background
@@ -202,14 +223,15 @@ class Foreground:
                         row=at,
                         column=j,
                         amount=amount,
-                        flipped=block == "own" and exchange.type != "production",
+                        flipped=_flipped(block, column.process, exchange),
+                        production=exchange.type == "production",
                         uncertainty=exchange.uncertainty,
                         key=(column.system.int, exchange.id.int),
                         owner=f"{exchange.name} on {self.label(j)}",
                     )
                 )
                 if exchange.type == "production":
-                    self.production[j] += amount
+                    self.production[j] += signed(column.process, exchange)
         self.entries = {block: Entries.of(entries) for block, entries in placed.items()}
         n_activity = len(background.coords["activity"])
         n_flow = len(background.coords["flow"])
@@ -227,7 +249,7 @@ class Foreground:
         j: int,
         column: Column,
         exchange: Exchange,
-        linked: Mapping[uuid.UUID, ProductSystem],
+        linked: Mapping[uuid.UUID, ProductSystem] | None,
     ) -> tuple[Block, int]:
         """Which block an exchange enters and its row there."""
         background = self.background
@@ -238,7 +260,9 @@ class Foreground:
         if isinstance(ref, ForegroundRef):
             return "own", self.column_of(column.system, ref.code, code)
         if isinstance(ref, SystemRef):
-            return "own", self._link(ref, linked, code)
+            if linked is not None:
+                return "own", self._link(ref, linked, code)
+            return "own", self.reference_columns[ref.product_system_id]
         if isinstance(ref, BackgroundRef):
             if ref.database != background.database.name:
                 raise Invalid(f"{code} references database {ref.database!r}")
@@ -267,8 +291,9 @@ class Foreground:
                 continue
             if len(members) == 1:
                 j = members[0]
-                made = self.production[j]
-                used = made - self.technosphere[j, j]
+                sign = np.sign(self.production[j])
+                made = sign * self.production[j]
+                used = -sign * (self.technosphere[j, j] - self.production[j])
                 raise Invalid(
                     f"{self.label(j)} uses {used:g} of its own product and makes {made:g}; "
                     "it must make more than it uses to deliver any"

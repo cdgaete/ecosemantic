@@ -8,6 +8,8 @@ const nothing = (): void => undefined
 const all = menus({
   systemId: null,
   resultOpen: false,
+  resultWidened: false,
+  toggleResultWidened: nothing,
   openRequests: 0,
   theme: 'light',
   inspector: 'open',
@@ -23,6 +25,7 @@ const all = menus({
   newRequest: nothing,
   reorganise: nothing,
   resetLayout: nothing,
+  openAccount: null,
 })
 
 const go = nothing

@@ -6,6 +6,8 @@ import math
 import re
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Literal, overload
 
 from pydantic import JsonValue, ValidationError
@@ -15,12 +17,14 @@ from ecosemantic.compute.overrides import apply_scenario
 from ecosemantic.compute.parameters import (
     followed,
     materialize,
+    negated,
     refuse_double_spread,
     refuse_unfollowed_cases,
     require_centred,
 )
 from ecosemantic.errors import Conflict, Invalid, build_label, error_line
 from ecosemantic.model.canonical import base_pin, stale
+from ecosemantic.model.direction import agrees
 from ecosemantic.model.entities import (
     Case,
     Exchange,
@@ -43,10 +47,22 @@ from ecosemantic.model.refs import (
     ProcessInput,
     SystemRef,
 )
-from ecosemantic.model.validation import linked_reference
+from ecosemantic.model.validation import linked_reference, sign_remedy, supplier_treats
 
 ProcessClearable = Literal["comment"]
 ExchangeClearable = Literal["formula", "comment", "uncertainty"]
+
+
+@dataclass(frozen=True)
+class Supplier:
+    """What a write needs of a supplier: its own name, unit and whether it treats waste."""
+
+    name: str
+    unit: str
+    treats_waste: bool
+
+
+_NO_SUPPLIERS: Mapping[BackgroundRef, Supplier] = MappingProxyType({})
 
 
 def invalid(error: ValidationError) -> Invalid:
@@ -202,6 +218,7 @@ def add_process(
     comment: str | None = None,
     metadata: dict[str, JsonValue] | None = None,
     production_amount: float = 1.0,
+    treats_waste: bool = False,
 ) -> tuple[ProductSystem, Process]:
     """The document with a new process and its production exchange; the code must be free, and
     neither the name nor the reference product blank."""
@@ -217,6 +234,7 @@ def add_process(
             unit=unit,
             location=location,
             reference_product=reference_product,
+            treats_waste=treats_waste,
             comment=comment,
             metadata=metadata,
             exchanges=[
@@ -233,6 +251,7 @@ def add_process(
         raise invalid(error) from error
     out = system.model_copy(deep=True)
     out.processes.append(process)
+    positive_at_base(out, new=process.exchanges[0].id)
     return out, process
 
 
@@ -246,6 +265,7 @@ def patch_process(
     comment: str | None = None,
     metadata: dict[str, JsonValue] | None = None,
     unit: str | None = None,
+    treats_waste: bool | None = None,
     clear: Sequence[ProcessClearable] = (),
 ) -> tuple[ProductSystem, Process]:
     """The document with a process's fields replaced; the unit only while nothing consumes it,
@@ -261,7 +281,7 @@ def patch_process(
         "comment": comment,
     }
     given = {key: value for key, value in fields.items() if value is not None}
-    if not given and metadata is None and unit is None and not clear:
+    if not given and metadata is None and unit is None and treats_waste is None and not clear:
         raise Invalid("name at least one field to change")
     out = system.model_copy(deep=True)
     process = out.process(code)
@@ -279,6 +299,19 @@ def patch_process(
         for exchange in process.exchanges:
             if exchange.type == "production":
                 exchange.unit = unit
+    if treats_waste is not None:
+        consumers = consumers_of(out, code)
+        if consumers:
+            raise Invalid(
+                f"{code!r} is consumed by {consumers}; whether it treats waste cannot change"
+            )
+        scenarios = _swapping_scenarios(out, code)
+        if scenarios:
+            raise Invalid(
+                f"scenarios {scenarios} swap {code!r} in; whether it treats waste cannot change"
+            )
+        process.treats_waste = treats_waste
+        positive_at_base(out)
     return out, process
 
 
@@ -308,15 +341,134 @@ def same_unit(given: str | None, expected: str, owner: str) -> str:
     return expected
 
 
+def agreeing(exchange: Exchange, supplier: str, treats: bool) -> None:
+    """Invalid where the exchange's type disagrees with whether its supplier treats waste."""
+    if agrees(exchange.type, treats=treats):
+        return
+    if treats:
+        raise Invalid(
+            f"{supplier!r} treats waste: send waste to it with type waste, and a positive amount"
+        )
+    raise Invalid(
+        f"{supplier!r} makes a product: take it with type product, avoided where the "
+        "process's output replaces it. A material that leaves for recycling in a cut-off "
+        "database carries no burden and needs no exchange"
+    )
+
+
+def _carries_minus(amount: float) -> bool:
+    """Whether an amount carries a minus: a formula that evaluates to zero keeps the sign its
+    written form gave it, so -0.0 is a negative amount too."""
+    return math.copysign(1.0, amount) < 0
+
+
+def _turned_positive(exchange: Exchange, base_amount: float) -> None:
+    exchange.amount = 0.0 if base_amount == 0 else -base_amount
+    if exchange.formula is not None:
+        exchange.formula = negated(exchange.formula)
+    if exchange.uncertainty is not None:
+        exchange.uncertainty = exchange.uncertainty.scaled(-1.0)
+
+
+def worded(system: ProductSystem, treating: frozenset[BackgroundRef]) -> ProductSystem:
+    """The system with a negative production or product from a treatment of one of treating or
+    the system written positive as its supplier's word; Invalid naming any other negative
+    amount."""
+    base = materialize(system)
+    amounts = {e.id: e.amount for p in base.processes for e in p.exchanges}
+    current = {scenario.name for scenario in system.scenarios if not stale(system, scenario)}
+    out = system.model_copy(deep=True)
+    changed = False
+    turned: set[uuid.UUID] = set()
+    for process in out.processes:
+        for exchange in process.exchanges:
+            if (
+                exchange.type == "production"
+                and not process.treats_waste
+                and _carries_minus(amounts[exchange.id])
+            ):
+                process.treats_waste = True
+                _turned_positive(exchange, amounts[exchange.id])
+                turned.add(exchange.id)
+                changed = True
+    processes = {process.code: process for process in out.processes}
+    for process in out.processes:
+        for exchange in process.exchanges:
+            if (
+                exchange.type == "product"
+                and (
+                    _carries_minus(amounts[exchange.id])
+                    or (exchange.formula is None and amounts[exchange.id] == 0)
+                )
+                and supplier_treats(exchange.input, processes, (), treating) is True
+            ):
+                exchange.type = "waste"
+                _turned_positive(exchange, amounts[exchange.id])
+                turned.add(exchange.id)
+                changed = True
+    turned_types = {
+        exchange.id: exchange.type
+        for process in out.processes
+        for exchange in process.exchanges
+        if exchange.id in turned
+    }
+    for scenario in out.scenarios:
+        for override in scenario.overrides:
+            if (
+                isinstance(override, ExchangeOverride)
+                and override.exchange_id in turned
+                and override.amount is not None
+                and override.amount != 0
+            ):
+                raise Invalid(
+                    f"scenario {scenario.name!r} sets amount {override.amount!r} on exchange "
+                    f"{out.exchange_named(override.exchange_id)}: "
+                    f"{sign_remedy(turned_types[override.exchange_id])}"
+                )
+    if changed:
+        pin = base_pin(out)
+        for scenario in out.scenarios:
+            if scenario.name in current:
+                scenario.base_hash = pin
+    positive_at_base(materialize(out))
+    return out if changed else system
+
+
+def positive_at_base(system: ProductSystem, *, new: uuid.UUID | None = None) -> ProductSystem:
+    """The system as given, or Invalid naming every production, product and waste whose amount
+    at the base values is below zero; the exchange a write itself makes is named by its name and
+    its process."""
+    productions: list[str] = []
+    others: list[str] = []
+    for process in system.processes:
+        for exchange in process.exchanges:
+            if exchange.type == "elementary" or exchange.amount >= 0:
+                continue
+            named = (
+                f"{exchange.name} ({process.name})"
+                if exchange.id == new
+                else system.exchange_named(exchange.id)
+            )
+            (productions if exchange.type == "production" else others).append(named)
+    parts: list[str] = []
+    if productions:
+        parts.append(f"{'; '.join(productions)}: {sign_remedy('production')}")
+    if others:
+        parts.append(f"{'; '.join(others)}: {sign_remedy('product')}")
+    if parts:
+        raise Invalid("; ".join(parts))
+    return system
+
+
 def _link(
     system: ProductSystem,
     ref: SystemRef,
     linked: ProductSystem | None,
     unit: str | None,
     name: str | None,
-) -> tuple[str, str]:
-    """The unit and name of a link to another system's functional unit, checked against that
-    system as it stood at the pin."""
+) -> tuple[str, str, Supplier]:
+    """The unit, name and supplier of a link to another system's functional unit,
+    checked against that system as it stood at the pin."""
     if ref.product_system_id == system.id:
         raise Invalid(f"{system.name} cannot link itself")
     if linked is None or linked.id != ref.product_system_id or linked.hash != ref.at_hash:
@@ -329,6 +481,11 @@ def _link(
     return (
         same_unit(unit, target.unit, linked.name),
         name if name is not None else target.reference_product,
+        Supplier(
+            name=linked.name,
+            unit=target.unit,
+            treats_waste=target.treats_waste,
+        ),
     )
 
 
@@ -338,7 +495,7 @@ def _materialised(system: ProductSystem, exchange_id: uuid.UUID) -> tuple[Produc
     return out, exchange
 
 
-def _agreeing(
+def _amount_matches_formula(
     system: ProductSystem, exchange_id: uuid.UUID, amount: float | None, remedy: str
 ) -> tuple[ProductSystem, Exchange]:
     """The document materialised, an amount given beside the exchange's formula being the one
@@ -369,15 +526,21 @@ def add_exchange(
     name: str | None = None,
     comment: str | None = None,
     uncertainty: Uncertainty | None = None,
+    avoided: bool = False,
+    supplier: Supplier | None = None,
     linked: ProductSystem | None = None,
 ) -> tuple[ProductSystem, Exchange]:
     """The document with a new exchange on the process, its amount materialised; an amount given
     beside a formula is the one the formula evaluates to, so an exchange as a read answers it
-    writes back. A link takes `linked`, the linked system as it stood at the pin."""
+    writes back. A link takes `linked`, the linked system as it stood at the pin, and a
+    background supplier takes what the write needs of it."""
     if amount is None and formula is None:
         raise Invalid("give an amount, a formula or both")
+    if supplier is not None and not isinstance(input, BackgroundRef):
+        raise Invalid("a supplier is only for a background dataset")
     out = system.model_copy(deep=True)
     process = out.process(code)
+    resolved: Supplier | None = None
     if type == "production":
         if input is not None:
             raise Invalid("a production exchange takes no input")
@@ -385,22 +548,30 @@ def add_exchange(
             raise Invalid(f"{code!r} already has a production exchange")
         unit = same_unit(unit, process.unit, code)
         name = name if name is not None else process.reference_product
-    elif type == "product":
+    elif type != "elementary":
         if isinstance(input, ForegroundRef):
             target = out.process(input.code)
             unit = same_unit(unit, target.unit, target.code)
             name = name if name is not None else target.reference_product
+            resolved = Supplier(
+                name=target.name,
+                unit=target.unit,
+                treats_waste=target.treats_waste,
+            )
         elif isinstance(input, SystemRef):
-            unit, name = _link(out, input, linked, unit, name)
+            unit, name, linked_supplier = _link(out, input, linked, unit, name)
+            resolved = linked_supplier
         elif isinstance(input, BackgroundRef):
             if input.database != out.database.name:
                 raise Invalid(
                     f"{input.database!r} is not this product system's {out.database.name!r}"
                 )
-            if unit is None or name is None:
-                raise Invalid("a background input needs its unit and name resolved")
+            if unit is None or name is None or supplier is None:
+                raise Invalid("a background input needs its unit, name and supplier resolved")
+            unit = same_unit(unit, supplier.unit, supplier.name)
+            resolved = supplier
         else:
-            raise Invalid("a product exchange needs a process reference")
+            raise Invalid(f"a {type} exchange needs a process reference")
     else:
         if not isinstance(input, ElementaryFlowRef):
             raise Invalid("an elementary exchange needs an elementary flow reference")
@@ -421,11 +592,15 @@ def add_exchange(
             formula=formula,
             comment=comment,
             uncertainty=uncertainty,
+            avoided=avoided,
         )
     except ValidationError as error:
         raise invalid(error) from error
+    if resolved is not None:
+        agreeing(exchange, resolved.name, resolved.treats_waste)
     process.exchanges.append(exchange)
-    out, exchange = _agreeing(out, exchange.id, amount, "give the formula alone")
+    out, exchange = _amount_matches_formula(out, exchange.id, amount, "give the formula alone")
+    positive_at_base(out, new=exchange.id)
     refuse_double_spread(out)
     if exchange.uncertainty is not None:
         require_centred(
@@ -444,15 +619,20 @@ def patch_exchange(
     unit: str | None = None,
     comment: str | None = None,
     uncertainty: Uncertainty | None = None,
+    avoided: bool | None = None,
     clear: Sequence[ExchangeClearable] = (),
 ) -> tuple[ProductSystem, Exchange]:
     """The document with an exchange's fields replaced; type and input are fixed. An amount on
     an exchange that keeps a formula is the one the formula evaluates to."""
-    given = [amount, formula, name, unit, comment, uncertainty]
+    given = [amount, formula, name, unit, comment, uncertainty, avoided]
     if all(value is None for value in given) and not clear:
         raise Invalid("name at least one field to change")
     out = system.model_copy(deep=True)
     process, exchange = out.exchange(exchange_id)
+    if avoided is not None:
+        if not exchange.supplied():
+            raise Invalid(f"avoided marks a product or a waste; this exchange is {exchange.type}")
+        exchange.avoided = avoided
     if "formula" in clear:
         exchange.formula = None
     if "comment" in clear:
@@ -476,9 +656,11 @@ def patch_exchange(
         exchange.comment = comment
     if uncertainty is not None:
         exchange.uncertainty = uncertainty
-    out, exchange = _agreeing(
-        out, exchange_id, amount, "clear the formula to set an amount of its own"
-    )
+    if amount is not None or formula is not None or "formula" in clear:
+        out, exchange = _amount_matches_formula(
+            out, exchange_id, amount, "clear the formula to set an amount of its own"
+        )
+        positive_at_base(out)
     refuse_double_spread(out)
     owner = f"exchange {out.exchange_named(exchange.id)}"
     if uncertainty is not None:
@@ -656,21 +838,32 @@ def set_parameter_space(
             )
     refuse_double_spread(out)
     refuse_unfollowed_cases(out)
-    return materialize(out)
+    return positive_at_base(materialize(out))
 
 
-def _resolved_swap(system: ProductSystem, override: Override) -> Override:
+def _resolved_swap(
+    system: ProductSystem,
+    override: Override,
+    suppliers: Mapping[BackgroundRef, Supplier],
+) -> Override:
     """The override with its swapped supplier checked against the exchange and the name it gives
     the exchange: a foreground supplier's reference product, or the one a background swap states.
-    A swap of an exchange that is no product is left as given, for the dry run to refuse."""
+    A swap of an exchange that is neither product nor waste is left as given, for the dry run to
+    refuse."""
     if not isinstance(override, ExchangeOverride) or override.input is None:
         return override
     _, exchange = system.exchange(override.exchange_id)
-    if exchange.type != "product":
+    if not exchange.supplied():
         return override
     if isinstance(override.input, ForegroundRef):
         target = system.process(override.input.code)
         same_unit(exchange.unit, target.unit, target.name)
+        resolved = Supplier(
+            name=target.name,
+            unit=target.unit,
+            treats_waste=target.treats_waste,
+        )
+        agreeing(exchange, resolved.name, resolved.treats_waste)
         if override.name is None:
             return override.model_copy(update={"name": target.reference_product})
         return override
@@ -678,11 +871,22 @@ def _resolved_swap(system: ProductSystem, override: Override) -> Override:
         raise Invalid(
             f"a swap of {exchange.name!r} to a background dataset names the supplier it swaps in"
         )
+    supplier = suppliers.get(override.input)
+    if supplier is None:
+        raise Invalid(
+            f"a swap of {exchange.name!r} to a background dataset needs its supplier resolved"
+        )
+    agreeing(exchange, supplier.name, supplier.treats_waste)
     return override
 
 
 def add_scenario(
-    system: ProductSystem, *, name: str, description: str, overrides: Sequence[Override]
+    system: ProductSystem,
+    *,
+    name: str,
+    description: str,
+    overrides: Sequence[Override],
+    suppliers: Mapping[BackgroundRef, Supplier] = _NO_SUPPLIERS,
 ) -> tuple[ProductSystem, Scenario]:
     """The document with a new scenario, its swaps resolved against the exchanges they change and
     applied once to prove it, pinned to the base pin."""
@@ -692,7 +896,7 @@ def add_scenario(
         scenario = Scenario(
             name=name,
             description=description,
-            overrides=[_resolved_swap(system, o) for o in overrides],
+            overrides=[_resolved_swap(system, o, suppliers) for o in overrides],
             base_hash=base_pin(system),
         )
     except ValidationError as error:

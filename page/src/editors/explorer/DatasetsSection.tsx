@@ -64,8 +64,8 @@ export function DatasetsSection({ name }: { name: string }) {
   if (schemes.data === undefined) return <p className="p-3 text-muted-foreground">Loading…</p>
   if (listed.length === 0) {
     return (
-      <div className="min-h-0 flex-1 overflow-auto p-3">
-        <p className="pb-2 text-xs text-muted-foreground">This database carries no classification. Search the whole database instead.</p>
+      <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
+        <p className="pt-3 pb-2 text-xs text-muted-foreground">This database carries no classification. Search the whole database instead.</p>
         <ProcessTable name={name} scheme={null} node={null} everywhere />
       </div>
     )

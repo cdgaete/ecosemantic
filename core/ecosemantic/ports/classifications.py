@@ -22,6 +22,8 @@ CODE_LEVELS: dict[str, tuple[int, ...]] = {"ISIC": (2, 3), "CPC": (1, 2, 3, 4), 
 
 ISIC_STRUCTURE = Path(__file__).parent / "data" / "isic_rev4_english_structure.csv"
 
+CATEGORY_SCHEME = "Category"
+
 SchemeKind = Literal["code", "path", "flat"]
 
 
@@ -36,6 +38,15 @@ def isic_names() -> dict[str, str]:
             for row in rows
             if len(row["Code"]) in CODE_LEVELS["ISIC"]
         }
+
+
+def category_of(classifications: Sequence[str]) -> str | None:
+    """The category a process's publisher files it under, among its stored classifications; none
+    where it is filed under code schemes alone."""
+    prefix = f"{CATEGORY_SCHEME}: "
+    return next(
+        (value.removeprefix(prefix) for value in classifications if value.startswith(prefix)), None
+    )
 
 
 def _rest(scheme: str, value: ClassificationValue) -> str:

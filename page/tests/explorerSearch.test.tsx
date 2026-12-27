@@ -219,6 +219,22 @@ it('pages a method search to its next page, as the other searches page', async (
   await waitFor(() => expect(readSearchMethods.mock.calls.at(-1)?.[1].cursor).toBe('m-cursor-1'))
 })
 
+it('marks a treatment hit beside its name without a column of its own', async () => {
+  readSearchProcesses.mockResolvedValue({
+    ...processesPage,
+    items: [{ ...processesPage.items[0], name: 'scrap metal, to landfill', reference_product: 'scrap metal', treats_waste: true }],
+  })
+  renderAt('/databases/fixture/search/processes?q=landfill', <Screens />)
+  const rows = await listing('Processes')
+  const link = await rows.findByRole('link', { name: 'scrap metal, to landfill' })
+  const row = link.closest('tr')!
+  const tag = within(row).getByText('Treats waste')
+  expect(link.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(tag.parentElement).toBe(link.parentElement)
+  expect(tag.parentElement?.className).not.toContain('flex')
+  expect(rows.queryByRole('columnheader', { name: 'Treats waste' })).toBeNull()
+})
+
 it("shows its pager, not the tool's cursor hint, when a search has more", async () => {
   readSearchProcesses.mockResolvedValue({ ...processesPage, hint: "more results; call again with cursor='proc-cursor-1'" })
   renderAt('/databases/fixture/search/processes?q=hinted', <Screens />)

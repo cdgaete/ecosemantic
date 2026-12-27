@@ -10,7 +10,9 @@ import { AppLink } from '@/lib/router'
 import { databaseOfPath, paths } from '@/lib/paths'
 import { useUi } from '@/store/ui'
 import { places } from '@/editors/explorer/sections'
+import { sectionName } from '@/editors/reports/sections'
 import { CanvasBadge, MovedMark } from './Badges'
+import { FilterField } from './FilterField'
 import { Icon } from './Icon'
 import { Profile } from './Profile'
 import { NARROW_BELOW } from './inspector'
@@ -176,7 +178,7 @@ function ReportNode({ report, depth }: { report: ListedReport; depth: number }) 
             <Node
               key={group.id}
               icon={<Icon name="folder" />}
-              label={group.number + ' ' + group.title}
+              label={sectionName(group)}
               to={paths.reportSection(report.id, group.id)}
               depth={depth + 1}
             />
@@ -200,13 +202,7 @@ export function NavPane() {
   const kept = (reports.data?.value ?? []).filter((report) => beginsAWord(filter, [report.title]))
   return (
     <div className="flex h-full min-w-0 flex-col bg-background text-[12.5px]">
-      <input
-        id="nav-filter"
-        className="m-2 rounded-sm border bg-background px-1.5 py-0.5 text-xs"
-        placeholder="Filter…"
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-      />
+      <FilterField id="nav-filter" label="Filter" placeholder="Filter…" value={filter} onChange={setFilter} className="m-2" />
       <div className="min-h-0 flex-1 overflow-auto pb-2">
         <Node icon={<Icon name="system" />} label="Product systems" to={paths.home()} depth={0} count={String(cards.length)} />
         {cards.map((card) => (

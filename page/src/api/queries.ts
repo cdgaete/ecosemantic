@@ -22,6 +22,7 @@ export const keys = {
   openTrail: (agent: string) => ['open-trail', agent] as const,
   requests: (id: string) => ['requests', id] as const,
   version: (id: string, hash: string) => ['version', id, hash] as const,
+  holding: (id: string, hash: string) => ['holding', id, hash] as const,
   background: (database: string, ref: string) => ['background', database, ref] as const,
   flow: (database: string, id: string) => ['flow', database, id] as const,
   flows: (database: string, ids: string[]) => ['flows', database, [...ids].sort()] as const,
@@ -52,6 +53,10 @@ export const keys = {
   deletedReports: ['reports', 'deleted'] as const,
   report: (id: string) => ['report', id] as const,
   reportVersion: (id: string, seq: number) => ['report-version', id, seq] as const,
+  reportTemplates: ['report-templates'] as const,
+  retiredReportTemplates: ['report-templates', 'retired'] as const,
+  reportLooks: ['report-looks'] as const,
+  reportTemplate: (id: string) => ['report-template', id] as const,
   copy: (pending: string) => ['copy', pending] as const,
 }
 
@@ -88,7 +93,10 @@ export function openTrailQuery(agent: string, systemId: string) {
 export const useOpenTrail = (agent: string, systemId: string) => useQuery(openTrailQuery(agent, systemId))
 export const useRerun = () => useMutation({ mutationFn: (callId: string) => api.rerun(callId) })
 export const useRequests = (id: string) => useQuery({ queryKey: keys.requests(id), queryFn: () => api.requests(id), ...forever })
-export const useVersion = (id: string, hash: string) => useQuery({ queryKey: keys.version(id, hash), queryFn: () => api.version(id, hash), ...forever })
+export const useVersion = (id: string, hash: string, enabled = true) =>
+  useQuery({ queryKey: keys.version(id, hash), queryFn: () => api.version(id, hash), enabled, ...forever })
+export const useHolding = (id: string, hash: string, enabled = true) =>
+  useQuery({ queryKey: keys.holding(id, hash), queryFn: () => api.holding(id, hash), enabled, ...forever })
 export const useBackgroundProcess = (database: string, ref: string, enabled = true) =>
   useQuery({ queryKey: keys.background(database, ref), queryFn: () => api.backgroundProcess(database, ref), enabled, ...forever })
 export const useElementaryFlow = (database: string, id: string, enabled = true) =>
@@ -173,11 +181,52 @@ export function useBrandWrite() {
   })
 }
 export const useReports = () => useQuery({ queryKey: keys.reports, queryFn: () => api.reports(), ...forever })
+export const useReportLooks = () => useQuery({ queryKey: keys.reportLooks, queryFn: api.reportLooks, ...forever })
 export const useDeletedReports = () => useQuery({ queryKey: keys.deletedReports, queryFn: () => api.reports(true), ...forever })
-export const useReport = (id: string) => useQuery({ queryKey: keys.report(id), queryFn: () => api.report(id), ...forever })
+export const useReport = (id: string, enabled = true) =>
+  useQuery({ queryKey: keys.report(id), queryFn: () => api.report(id), enabled, ...forever })
 export const useReportVersion = (id: string, seq: number) =>
   useQuery({ queryKey: keys.reportVersion(id, seq), queryFn: () => api.report(id, seq), ...forever })
+export const useReportTemplates = (retired = false) =>
+  useQuery({
+    queryKey: retired ? keys.retiredReportTemplates : keys.reportTemplates,
+    queryFn: () => api.reportTemplates(retired),
+    refetchOnMount: 'always',
+    ...forever,
+  })
+export const useReportTemplate = (id: string, revision?: number, enabled = true) =>
+  useQuery({
+    queryKey: revision === undefined ? keys.reportTemplate(id) : ([...keys.reportTemplate(id), revision] as const),
+    queryFn: () => api.reportTemplate(id, revision),
+    enabled,
+    refetchOnMount: 'always',
+    ...forever,
+  })
 export const usePendingCopy = (pending: string) => useQuery({ queryKey: keys.copy(pending), queryFn: () => api.pendingCopy(pending) })
+
+/** Reads the template listing again, and one template where its id is named. */
+export function rereadTemplates(client: QueryClient, id: string | null): void {
+  void client.invalidateQueries({ queryKey: keys.reportTemplates })
+  if (id !== null) void client.invalidateQueries({ queryKey: keys.reportTemplate(id) })
+}
+
+export function useCreateReportTemplate() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Parameters<typeof api.createReportTemplate>[0]) => api.createReportTemplate(body),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.reportTemplates }),
+  })
+}
+
+/** The writes of one report template, each re-reading the listing and the template after it. */
+export function useReportTemplateWrite<T = unknown>(id: string | null = null) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (send: () => Promise<T>) => send(),
+    onSuccess: () => rereadTemplates(client, id),
+    onError: () => rereadTemplates(client, id),
+  })
+}
 
 /** The confirmation that sends a pending copy's package, re-reading the systems and the home table
  * the log entry it appends changes. */
@@ -200,7 +249,7 @@ export function useCancelCopy(pending: string) {
 export function useCreateReport() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (body: { actor: string | null; title: string; description: string }) => api.createReport(body),
+    mutationFn: (body: { actor: string | null; title: string; description: string; template?: string }) => api.createReport(body),
     onSuccess: () => void client.invalidateQueries({ queryKey: keys.reports }),
   })
 }

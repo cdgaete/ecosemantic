@@ -1,15 +1,16 @@
 {
   "value": {
-    "at_hash": "07a6bf4ddc0b9dd36be657b755ddd13e908b50af2fb6538e4ed633217c07be59",
-    "hash_now": "f91e47f3ae08c28e8c522a058e430636b15174362a6981b055c38026a107c05d",
+    "at_hash": "4d28582801ab61e9e358dfe88e31c84ff33da9570723d9f62a0a5b6d7837063c",
+    "hash_now": "e07cbf56fa14e0654a04f2ea403fc7ea6988ac31f292d299eb6325247e10ea11",
     "result": {
       "hint": null,
       "value": {
-        "at_hash": "f91e47f3ae08c28e8c522a058e430636b15174362a6981b055c38026a107c05d",
+        "at_hash": "e07cbf56fa14e0654a04f2ea403fc7ea6988ac31f292d299eb6325247e10ea11",
+        "credit_inside": [],
         "credit_loops": [],
         "database": {
           "elementary_flows": "fixture-biosphere",
-          "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
           "name": "fixture",
           "revision": null,
           "scheme": "olca",
@@ -46,7 +47,7 @@
           }
         ],
         "product_system": "bottle",
-        "product_system_id": "e628098b-fc3f-4674-8e6d-3a36c01c33a1",
+        "product_system_id": "b7f31920-33c5-4e54-bfa5-c05a2479dc66",
         "scores": [
           {
             "method_id": "m_bff077f3bd",
@@ -55,7 +56,6 @@
           }
         ],
         "totals": [],
-        "treatments_run_backwards": [],
         "uncertainty": null,
         "variants": []
       },

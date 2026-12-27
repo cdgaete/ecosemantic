@@ -244,13 +244,20 @@ async def test_a_decomposition_whose_total_is_0_shows_its_largest_parts_without_
     assert [(h.name, h.score) for h in found.items] == [("maker assembly", 28.0)]
     assert found.items[0].fraction is None
     assert (found.cut.below, found.cut.unlisted) == (0, 1)
-    assert (found.cut.share, found.cut.unlisted_share) == (None, None)
-    assert found.cut.unlisted_score == pytest.approx(-28.0)
+    assert (found.cut.unlisted_burdens, found.cut.unlisted_credits) == (
+        0,
+        pytest.approx(-28.0),
+    )
     flows = await calculation.flow_hotspots(cancelling_system(), maker, GWP, top_n=5)
     assert flows.total.value == pytest.approx(0.0)
     assert [flow.fraction for flow in flows.items] == [None, None]
     assert (flows.cut.below, flows.cut.unlisted) == (0, 0)
-    assert (flows.cut.share, flows.cut.unlisted_share) == (None, None)
+    assert (
+        flows.cut.below_burdens,
+        flows.cut.below_credits,
+        flows.cut.unlisted_burdens,
+        flows.cut.unlisted_credits,
+    ) == (0, 0, 0, 0)
     tree = await calculation.contribution_tree(cancelling_system(), maker, GWP)
     assert tree.total.value == pytest.approx(0.0)
     assert tree.root.fraction is None

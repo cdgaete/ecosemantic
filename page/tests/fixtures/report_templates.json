@@ -1,0 +1,40 @@
+{
+  "hint": null,
+  "value": [
+    {
+      "description": "A short briefing",
+      "groups": [],
+      "id": "a930798c-6a8e-43f5-9130-88029137f082",
+      "language": "en",
+      "look": "briefing",
+      "name": "Brief report",
+      "retired": false,
+      "revision": 1,
+      "updated_at": "2026-12-25T04:05:25.465858Z",
+      "updated_by": {
+        "id": null,
+        "kind": "person",
+        "name": "Carlos"
+      }
+    },
+    {
+      "description": "The firm's sections",
+      "groups": [
+        "Appendix"
+      ],
+      "id": "bf97dcdc-7031-42a9-be61-d46d43baa8c5",
+      "language": "en",
+      "look": "plain",
+      "name": "Firm report",
+      "retired": false,
+      "revision": 1,
+      "updated_at": "2026-12-25T04:05:25.464006Z",
+      "updated_by": {
+        "id": null,
+        "kind": "person",
+        "name": "Carlos"
+      }
+    }
+  ],
+  "view_url": null
+}

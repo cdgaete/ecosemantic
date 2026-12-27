@@ -1,11 +1,12 @@
 {
   "hint": null,
   "value": {
-    "at_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+    "at_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+    "credit_inside": [],
     "credit_loops": [],
     "database": {
       "elementary_flows": "fixture-biosphere",
-      "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+      "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
       "name": "fixture",
       "revision": null,
       "scheme": "olca",
@@ -51,7 +52,6 @@
       }
     ],
     "totals": [],
-    "treatments_run_backwards": [],
     "uncertainty": {
       "categories": [
         {
@@ -85,7 +85,7 @@
       "credit_loops": [],
       "database": {
         "elementary_flows": "fixture-biosphere",
-        "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+        "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
         "name": "fixture",
         "revision": null,
         "scheme": "olca",
@@ -151,7 +151,6 @@
         ],
         "total_deltas": [],
         "totals": [],
-        "treatments_run_backwards": [],
         "uncertainty": {
           "categories": [
             {
@@ -185,7 +184,7 @@
           "credit_loops": [],
           "database": {
             "elementary_flows": "fixture-biosphere",
-            "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
             "name": "fixture",
             "revision": null,
             "scheme": "olca",
@@ -251,7 +250,6 @@
         ],
         "total_deltas": [],
         "totals": [],
-        "treatments_run_backwards": [],
         "uncertainty": {
           "categories": [
             {
@@ -285,7 +283,7 @@
           "credit_loops": [],
           "database": {
             "elementary_flows": "fixture-biosphere",
-            "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
             "name": "fixture",
             "revision": null,
             "scheme": "olca",

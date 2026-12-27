@@ -1,0 +1,53 @@
+{
+  "hint": null,
+  "value": {
+    "classifications": [],
+    "comment": null,
+    "exchanges": [
+      {
+        "amount": 1.0,
+        "cut_off": null,
+        "flow": "scrap metal",
+        "input": {
+          "database": "fixture",
+          "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+          "kind": "background"
+        },
+        "reference": true,
+        "side": "input",
+        "supplier": null,
+        "supplier_location": null,
+        "type": "production",
+        "unit": "kilogram"
+      },
+      {
+        "amount": 0.05,
+        "cut_off": null,
+        "flow": "Methane, fossil",
+        "input": {
+          "database": "fixture-biosphere",
+          "id": "0c722450-3926-581f-8be4-c0360f458cde",
+          "kind": "elementary_flow"
+        },
+        "reference": false,
+        "side": "output",
+        "supplier": null,
+        "supplier_location": null,
+        "type": "elementary",
+        "unit": "kilogram"
+      }
+    ],
+    "location": "GLO",
+    "name": "scrap metal, to landfill",
+    "ref": {
+      "database": "fixture",
+      "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+      "kind": "background"
+    },
+    "reference_product": "scrap metal",
+    "treats_waste": true,
+    "unit": "kilogram",
+    "url": null
+  },
+  "view_url": null
+}

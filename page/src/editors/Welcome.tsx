@@ -1,39 +1,50 @@
+import { useState } from 'react'
 import { useDatabases, useHome, useSources } from '@/api/queries'
 import type { LogEntry, SystemCard, SystemRow } from '@/api/types'
+import { useAddress } from '@/lib/address'
 import { copyOrigin } from '@/lib/copies'
-import { formatAgo } from '@/lib/format'
+import { formatAgo, shortHash } from '@/lib/format'
+import { beginsAWord } from '@/lib/matching'
 import { distinguishingId, sharedNames } from '@/lib/names'
 import { paths, useGo } from '@/lib/paths'
 import { AppLink } from '@/lib/router'
 import { useUi } from '@/store/ui'
 import { CanvasBadge, ValidationMark } from '@/window/Badges'
 import { DataTable, type Column } from '@/window/DataTable'
+import { FilterField } from '@/window/FilterField'
 import { Icon } from '@/window/Icon'
 import { NARROW_BELOW } from '@/window/inspector'
+import { PinnedPage } from '@/window/PinnedPage'
 import { useMinWidth } from '@/window/useMinWidth'
+import { validationState } from '@/window/validation'
 import { SourceList } from './databases/SourceList'
 
-function Name({ card, shared, current }: { card: SystemCard; shared: Set<string>; current: boolean }) {
+const VALIDATION_OPTIONS = [
+  { value: '', label: 'any' },
+  { value: 'valid', label: 'valid' },
+  { value: 'issues', label: 'with issues' },
+  { value: 'unvalidated', label: 'not validated' },
+]
+
+function Name({ card, shared, current, open }: { card: SystemCard; shared: Set<string>; current: boolean; open: boolean }) {
   const id = distinguishingId(card, shared)
   const origin = copyOrigin(card.copied_from)
   const narrow = !useMinWidth(NARROW_BELOW)
   return (
     <span className="block min-w-0">
-      <AppLink to={paths.systemEntry(card.id, narrow)} aria-current={current ? 'true' : undefined} className="flex items-center gap-2 font-medium hover:underline">
+      <AppLink to={paths.systemEntry(card.id, narrow)} aria-current={current ? 'true' : undefined} className="flex items-center gap-2 text-[13.5px] font-semibold hover:underline">
         <Icon name="system" />
         <span className="break-words">{card.name}</span>
         {id ? <span className="shrink-0 text-xs font-normal text-muted-foreground">{id}</span> : null}
         {current ? <CanvasBadge /> : null}
       </AppLink>
       {card.description ? (
-        <span className="line-clamp-2 text-xs text-muted-foreground" title={card.description}>
+        <span className={open ? 'block text-xs text-muted-foreground' : 'block truncate text-xs text-muted-foreground'}>
           {card.description}
         </span>
       ) : null}
-      {origin ? (
-        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]" title={origin}>
-          {origin}
-        </span>
+      {open ? (
+        <span className="block text-xs text-muted-foreground">{origin ?? `content hash ${shortHash(card.hash)}`}</span>
       ) : null}
     </span>
   )
@@ -60,7 +71,14 @@ function OpenRequests({ id, open }: { id: string; open: number }) {
 
 function columns(shared: Set<string>, canvasSystemId: string | null): Column<SystemRow>[] {
   return [
-    { key: 'name', header: 'Name', width: 'rest', render: (row) => <Name card={row.system} shared={shared} current={row.system.id === canvasSystemId} /> },
+    {
+      key: 'name',
+      header: 'Name',
+      width: 'rest',
+      clamp: true,
+      toggles: true,
+      render: (row, open) => <Name card={row.system} shared={shared} current={row.system.id === canvasSystemId} open={open} />,
+    },
     { key: 'database', header: 'Database', width: 'content', render: (row) => row.system.database },
     { key: 'processes', header: 'Processes', align: 'right', width: 'content', render: (row) => row.processes },
     { key: 'change', header: 'Last change', width: 'content', render: (row) => <LastChange last={row.last} /> },
@@ -86,10 +104,29 @@ export function Welcome() {
   const sources = useSources()
   const canvasSystemId = useUi((s) => s.canvasSystemId)
   const go = useGo()
+  const address = useAddress()
+  const q = address.read('q')
+  const chosenDatabase = address.read('database')
+  const chosenValidation = address.read('validation')
+  const [open, setOpen] = useState<Set<string>>(new Set())
   const rows = home.data?.value ?? []
   const shared = sharedNames(rows.map((row) => row.system))
   const installed = databases.data?.value ?? []
   const database = installed[0]?.name ?? null
+  const databaseNames = [...new Set(rows.map((row) => row.system.database))].sort()
+  const shown = rows.filter(
+    (row) =>
+      beginsAWord(q, [row.system.name]) &&
+      (chosenDatabase === '' || row.system.database === chosenDatabase) &&
+      (chosenValidation === '' || validationState(row) === chosenValidation),
+  )
+  const toggleRow = (id: string) =>
+    setOpen((seen) => {
+      const next = new Set(seen)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   return (
     <div className="p-4 text-sm">
       <h1 className="mb-2 text-base font-semibold">Product systems</h1>
@@ -99,7 +136,65 @@ export function Welcome() {
         </p>
       ) : null}
       {home.error ? <p className="text-destructive">{home.error.message}</p> : null}
-      {rows.length > 0 ? <DataTable columns={columns(shared, canvasSystemId)} rows={rows} rowKey={(row) => row.system.id} /> : null}
+      {rows.length > 0 ? (
+        <PinnedPage
+          bar={
+            <div className="flex flex-wrap items-center gap-2 pb-2 text-xs">
+              <FilterField
+                id="systems-filter"
+                label="Filter the product systems"
+                placeholder="Filter by name…"
+                value={q}
+                onChange={(value) => address.write({ q: value })}
+                className="min-w-0 flex-1 basis-60"
+              />
+              <span className="flex min-w-0 items-center gap-1">
+                <label htmlFor="systems-database">Database</label>
+                <select
+                  id="systems-database"
+                  className="min-w-0 max-w-full rounded-sm border bg-background px-1"
+                  value={chosenDatabase}
+                  onChange={(event) => address.write({ database: event.target.value })}
+                >
+                  <option value="">any</option>
+                  {databaseNames.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <span className="flex min-w-0 items-center gap-1">
+                <label htmlFor="systems-validation">Validation</label>
+                <select
+                  id="systems-validation"
+                  className="min-w-0 max-w-full rounded-sm border bg-background px-1"
+                  value={chosenValidation}
+                  onChange={(event) => address.write({ validation: event.target.value })}
+                >
+                  {VALIDATION_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <span className="ml-auto text-muted-foreground">
+                {shown.length} of {rows.length}
+              </span>
+            </div>
+          }
+        >
+          <DataTable
+            columns={columns(shared, canvasSystemId)}
+            rows={shown}
+            rowKey={(row) => row.system.id}
+            empty="No product system matches."
+            open={open}
+            onToggle={toggleRow}
+          />
+        </PinnedPage>
+      ) : null}
       {home.data && rows.length === 0 && databases.data && installed.length === 0 ? (
         <div className="flex max-w-md flex-col gap-2">
           <p className="text-muted-foreground">No background database is installed. Install one to model on:</p>

@@ -4,69 +4,34 @@
 <meta charset="utf-8">
 <title>Impact</title>
 <style>
-  :root { color-scheme: light dark; font: 13px var(--font-sans, system-ui, sans-serif); background: var(--color-background-primary, Canvas); color: var(--color-text-primary, CanvasText); }
-  body { margin: 0; padding: 12px; }
-  h1 { font-size: 14px; margin: 0 0 8px; }
-  #status { font-size: 12px; margin: 0 0 8px; color: var(--color-text-secondary, #6b7280); }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--color-border-primary, rgba(128,128,128,.3)); }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .bar { height: 10px; background: #2f7f77; display: inline-block; vertical-align: middle; }
-  .bar.variant { background: #b8860b; }
-  svg { width: 100%; height: 120px; }
-  a { color: inherit; }
-  footer { margin-top: 10px; font-size: 12px; color: var(--color-text-secondary, #6b7280); }
-  .pin { display: grid; gap: 4px; margin-top: 6px; }
+  /* common style */
 </style>
 </head>
 <body>
 <h1 id="title">Impact</h1>
 <p id="status" hidden></p>
-<div id="view"></div>
+<div id="view" class="parts"></div>
+<div id="actions"></div>
 <footer id="footer"></footer>
 <script>
 /* common */
-  const specOf = (value, methodId) => value.methods.find((m) => m.id === methodId).spec;
-  function variants(value) {
-    const rows = value.scores.map((score, i) => {
-      const cells = value.variants.map((v) => `<td class="num">${fmt(v.scores[i].value)} (${v.deltas[i] >= 0 ? "+" : ""}${fmt(v.deltas[i])})</td>`).join("");
-      return `<tr><td>${esc(specOf(value, score.method_id))}</td><td class="num">${fmt(score.value)} ${esc(score.unit)}</td>${cells}</tr>`;
-    }).join("");
-    const heads = value.variants.map((v) => `<th class="num">${esc(v.name)}</th>`).join("");
-    return `<table><tr><th>Category</th><th class="num">Base</th>${heads}</tr>${rows}</table>`;
-  }
-  function histogram(value, category) {
-    const s = category.summary;
-    const spread = `2.5th to 97.5th percentile ${fmt(s.percentiles[0])} to ${fmt(s.percentiles[1])}`;
-    const medianInterval = s.median_ci95 === null ? "no interval of the median" : `95% interval of the median ${fmt(s.median_ci95[0])} to ${fmt(s.median_ci95[1])}`;
-    const interval = `${spread}, ${medianInterval}`;
-    const paragraph = `<p>${esc(specOf(value, category.method_id))}: mean ${fmt(s.mean)}, median ${fmt(s.median)}, ${interval}, n ${s.n}</p>`;
-    const counts = category.histogram ? category.histogram.counts : counted(category.samples);
-    if (counts === null) return paragraph;
-    const bins = counts.length, top = Math.max(...counts);
-    const rects = counts.map((c, i) => `<rect x="${(i * 100 / bins).toFixed(2)}%" y="${(100 - 100 * c / top).toFixed(2)}%" width="${(100 / bins).toFixed(2)}%" height="${(100 * c / top).toFixed(2)}%" fill="#2f7f77"></rect>`).join("");
-    return `${paragraph}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${rects}</svg>`;
-  }
-  function counted(samples) {
-    if (!Array.isArray(samples) || !samples.length) return null;
-    const ordered = samples.slice().sort((a, b) => a - b);
-    const bins = 20, lo = ordered[0], hi = ordered[ordered.length - 1], width = (hi - lo) || 1;
-    const counts = new Array(bins).fill(0);
-    ordered.forEach((s) => { counts[Math.min(bins - 1, Math.floor((s - lo) / width * bins))] += 1; });
-    return counts;
-  }
-  function render(content) {
-    const value = content.value;
-    document.getElementById("title").innerHTML = esc(`Impact of ${value.product_system}`);
-    let html = "";
-    if (value.uncertainty && value.uncertainty.categories.length) html = value.uncertainty.categories.map((c) => histogram(value, c)).join("");
-    else if (value.variants && value.variants.length) html = variants(value);
-    else html = `<table>${value.scores.map((s) => `<tr><td>${esc(specOf(value, s.method_id))}</td><td class="num">${fmt(s.value)} ${esc(s.unit)}</td></tr>`).join("")}</table>`;
-    document.getElementById("view").innerHTML = html;
-    const footer = document.getElementById("footer");
-    footer.innerHTML = content.view_url ? `<a href="#" id="open">Open the product system in the browser</a>` : "";
-    if (content.view_url) document.getElementById("open").onclick = (e) => { e.preventDefault(); openLink(content.view_url); };
-    pin(footer, content, (alias) => ({ kind: "comparison_matrix", aliases: [alias], method_ids: value.methods.map((method) => method.id) }));
+  function render(content, panel) {
+    const drew = drawnOf(panel, content, (body) => [
+      headlineOf(body),
+      factsOf(body),
+      warningsOf(body),
+      chartsOf(body),
+      rowsOf(body, 20),
+      notesOf(body),
+    ].join(""));
+    if (!drew) return;
+    const body = panel.body;
+    const rest = body.rows.length > 20 ? rowsOf({ ...body, rows: body.rows.slice(20) }, body.rows.length) : "";
+    const makes = body.headline !== null && body.charts.length === 0 ? {
+      words: "See what makes it",
+      press: () => askHost(`What makes ${panel.result}? Show me the contribution by life-cycle stage, or by process where the model has no stages.`),
+    } : null;
+    actionsOf([makes, openInBrowser(content.view_url), addToReport(panel)], rest);
   }
 </script>
 </body>

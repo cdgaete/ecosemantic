@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ReactFlow, ReactFlowProvider, type Node } from '@xyflow/react'
+import { ReactFlow, ReactFlowProvider, type Node, type NodeProps } from '@xyflow/react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useMemo } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { Process, ProductSystem } from '@/api/types'
-import { LinkedMenuItems, ProcessMenuItems } from '@/editors/graph/CardMenu'
+import { CardToolbar, LinkedMenuItems, ProcessMenuItems } from '@/editors/graph/CardMenu'
 import { clearArea, POINTER_WIDTH, toolbarFor, TOOLBAR_OFFSET } from '@/editors/graph/layout'
 import { LinkedNode } from '@/editors/graph/LinkedNode'
 import { ProcessNode } from '@/editors/graph/ProcessNode'
@@ -158,6 +158,16 @@ describe("a card's menu", () => {
     expect(received).toEqual([{ show: process.code }])
   })
 
+  it('zooms to the card', () => {
+    const received = onCanvas()
+    renderAt('/', <ProcessMenuItems systemId={doc.id} process={process} />)
+    const zoom = screen.getByRole('button', { name: 'Zoom to card' })
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(buttons.indexOf('Zoom to card')).toBe(buttons.indexOf('Center card') + 1)
+    fireEvent.click(zoom)
+    expect(received).toEqual([{ zoom: process.code }])
+  })
+
   it('asks for a change to the process', () => {
     renderAt('/', <ProcessMenuItems systemId={doc.id} process={process} />)
     fireEvent.click(screen.getByRole('button', { name: 'Request a change' }))
@@ -170,6 +180,16 @@ describe("a card's menu", () => {
     expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe(target)
     fireEvent.click(screen.getByRole('button', { name: 'Center card' }))
     expect(received).toEqual([{ show: node }])
+  })
+
+  it('zooms to a linked system', () => {
+    const received = onCanvas()
+    renderAt('/', <LinkedMenuItems to={target} node={node} />)
+    const zoom = screen.getByRole('button', { name: 'Zoom to card' })
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(buttons.indexOf('Zoom to card')).toBe(buttons.indexOf('Center card') + 1)
+    fireEvent.click(zoom)
+    expect(received).toEqual([{ zoom: node }])
   })
 })
 
@@ -219,6 +239,32 @@ function Canvas({ at, clicked = null }: { at: { x: number; y: number }; clicked?
   )
 }
 
+type ButtonRowData = { count: number }
+type ButtonRowNode = Node<ButtonRowData, 'buttons'>
+
+function ButtonRow({ data }: NodeProps<ButtonRowNode>) {
+  return (
+    <CardToolbar size={CARD_SIZE} shown>
+      {Array.from({ length: data.count }, (_, n) => (
+        <button key={n} type="button">{`Item ${n + 1}`}</button>
+      ))}
+    </CardToolbar>
+  )
+}
+
+const BUTTON_NODE_TYPES = { buttons: ButtonRow }
+
+function MenuCanvas({ at, count }: { at: { x: number; y: number }; count: number }) {
+  const nodes = useMemo<ButtonRowNode[]>(() => [{ id: 'card', type: 'buttons', position: at, measured: CARD_SIZE, data: { count } }], [at, count])
+  return (
+    <MemoryRouter>
+      <ReactFlowProvider>
+        <ReactFlow nodes={nodes} nodeTypes={BUTTON_NODE_TYPES} proOptions={{ hideAttribution: true }} />
+      </ReactFlowProvider>
+    </MemoryRouter>
+  )
+}
+
 function measuringRow(): void {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const bar = this.getAttribute('aria-label') === 'Card'
@@ -226,6 +272,16 @@ function measuringRow(): void {
     const wrapped = bar && given < NATURAL.width
     const width = bar ? (wrapped ? given : NATURAL.width) : 0
     const height = bar ? (wrapped ? WRAPPED_HEIGHT : NATURAL.height) : 0
+    return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height, toJSON: () => ({}) } as DOMRect
+  })
+}
+
+function measuringButtons(): void {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const bar = this.getAttribute('aria-label') === 'Card'
+    const given = bar ? Number.parseFloat((this as HTMLElement).style.width) : Number.NaN
+    const width = bar ? (Number.isFinite(given) ? given : 100 * this.querySelectorAll('button').length) : 0
+    const height = bar ? 34 : 0
     return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height, toJSON: () => ({}) } as DOMRect
   })
 }
@@ -370,5 +426,18 @@ describe("the card toolbar's place on the canvas", () => {
     expect(await screen.findByRole('toolbar', { name: 'Card' })).toBeInTheDocument()
     act(() => useUi.getState().chooseProcess(process.id))
     await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Card' })).not.toBeInTheDocument())
+  })
+
+  it('measures its row again when its items change, and keeps the new row inside the clear area', async () => {
+    measuringButtons()
+    const at = { x: 300, y: 300 }
+    const { rerender } = render(<MenuCanvas at={at} count={3} />)
+    await screen.findByRole('toolbar', { name: 'Card' })
+    rerender(<MenuCanvas at={at} count={5} />)
+    const bar = await screen.findByRole('toolbar', { name: 'Card' })
+    const clear = clearArea(canvasSize, CLEARANCE)
+    const placed = toolbarFor({ card: { ...at, ...CARD_SIZE }, natural: { width: 500, height: 34 }, height: 34, clear })
+    await waitFor(() => expect(bar.parentElement?.style.translate).toBe(`${placed.left - at.x}px 0px`))
+    expect(placed.left + 500).toBeLessThanOrEqual(clear.x + clear.width)
   })
 })

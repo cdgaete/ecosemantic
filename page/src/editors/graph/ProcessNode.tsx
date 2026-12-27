@@ -1,6 +1,9 @@
 import { Handle, Position, useStore, type NodeProps } from '@xyflow/react'
 import { memo, type CSSProperties, type ReactNode } from 'react'
 import type { CardGeometry, Exchange } from '@/api/types'
+import { ExchangeWord } from '@/editors/ExchangeWord'
+import { TreatsWaste } from '@/editors/TreatsWaste'
+import { exchangeWord } from '@/editors/exchangeColumns'
 import { formatAmount, formatShare } from '@/lib/format'
 import { paths } from '@/lib/paths'
 import { rowsOf } from '@/lib/placement'
@@ -68,15 +71,15 @@ function Row({ exchange, systemId, hot, scaled, card }: { exchange: Exchange; sy
   const amount = amountCell(exchange, scaled, values)
   const name =
     exchange.input?.kind === 'background' ? (
-      <DetailLink to={paths.dataset(systemId, exchange.input.database, exchange.input.id)} title={exchange.name} className="truncate hover:underline nodrag nopan">
+      <DetailLink to={paths.dataset(systemId, exchange.input.database, exchange.input.id)} title={exchange.name} className="min-w-[33%] truncate hover:underline nodrag nopan">
         {exchange.name}
       </DetailLink>
     ) : exchange.input?.kind === 'foreground' ? (
-      <DetailLink to={paths.process(systemId, exchange.input.code)} title={exchange.name} className="truncate hover:underline nodrag nopan">
+      <DetailLink to={paths.process(systemId, exchange.input.code)} title={exchange.name} className="min-w-[33%] truncate hover:underline nodrag nopan">
         {exchange.name}
       </DetailLink>
     ) : (
-      <span title={exchange.name} className="truncate">
+      <span title={exchange.name} className="min-w-[33%] truncate">
         {exchange.name}
       </span>
     )
@@ -85,7 +88,8 @@ function Row({ exchange, systemId, hot, scaled, card }: { exchange: Exchange; sy
       data-zero={exchange.amount === 0}
       style={{ height: card.row_height }}
       className={cn(
-        'grid grid-cols-[16px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md px-1',
+        exchangeWord(exchange) === null ? 'grid-cols-[16px_minmax(0,1fr)_auto_auto]' : 'grid-cols-[16px_minmax(0,1fr)_auto_auto_auto]',
+        'grid items-center gap-2 rounded-md px-1',
         exchange.type === 'production' && 'font-semibold',
         exchange.amount === 0 && 'text-muted-foreground opacity-60',
         hot && 'flash shadow-[0_0_0_2px_rgb(var(--highlight))]',
@@ -93,6 +97,7 @@ function Row({ exchange, systemId, hot, scaled, card }: { exchange: Exchange; sy
     >
       <Icon name={iconOf(exchange)} />
       {name}
+      <ExchangeWord exchange={exchange} compact />
       <span className="text-right tabular-nums">{amount}</span>
       <span className="text-muted-foreground">{exchange.unit}</span>
     </div>
@@ -129,14 +134,23 @@ function ProcessNodeComponent({ data }: NodeProps<ProcessNodeType>) {
           <Handle key={port.exchange_id} type="target" position={Position.Left} id={port.exchange_id} style={{ top: port.y }} className="!bg-link-stroke" />
         ))}
         <Handle type="source" position={Position.Right} id="out" style={{ top: placement.output }} className="!bg-link-stroke" />
-        <div style={{ height: detail === 'rows' ? card.header_height : '100%' }} className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 overflow-hidden px-3 font-semibold leading-snug', detail === 'rows' ? 'content-start items-start py-1' : 'content-start items-start py-3 text-2xl')}>
+        <div
+          style={{ height: detail === 'rows' ? card.header_height : '100%' }}
+          className={cn(
+            'grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 overflow-hidden px-3 font-semibold leading-snug',
+            detail === 'rows' ? 'content-start items-start py-1' : 'content-start items-start py-3 text-2xl',
+          )}
+        >
           <Icon name="process" />
           <DetailLink to={paths.process(systemId, process.code)} data-title title={process.name} className={cn('min-w-0 hover:underline nodrag nopan', detail === 'rows' ? 'line-clamp-1 break-all' : 'line-clamp-3 [overflow-wrap:anywhere]')}>
             {process.name}
           </DetailLink>
           <span className="shrink-0 rounded-full bg-muted px-1.5 font-normal text-muted-foreground">{process.location}</span>
-          {supplies === null ? null : (
-            <span className="col-start-2 row-start-2 text-xs font-normal leading-tight text-muted-foreground">{`supplies ${supplies.processes} processes in ${supplies.stages} stages`}</span>
+          {supplies === null && !(detail === 'rows' && process.treats_waste) ? null : (
+            <span className="col-span-2 col-start-2 row-start-2 flex min-w-0 items-center gap-1.5 text-xs font-normal leading-tight text-muted-foreground">
+              {supplies === null ? null : <span className="min-w-0">{'supplies ' + supplies.processes + ' processes in ' + supplies.stages + ' stages'}</span>}
+              {detail === 'rows' && process.treats_waste ? <TreatsWaste /> : null}
+            </span>
           )}
         </div>
         {detail === 'rows' ? (

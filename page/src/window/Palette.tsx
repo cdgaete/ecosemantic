@@ -1,6 +1,6 @@
 import { Command } from 'cmdk'
 import { useLocation } from 'react-router-dom'
-import { useDatabases, useReports, useSystem, useSystems } from '@/api/queries'
+import { useDatabases, useReportTemplates, useReports, useSystem, useSystems } from '@/api/queries'
 import { places } from '@/editors/explorer/sections'
 import { beginsAWord } from '@/lib/matching'
 import { distinguishingId, sharedNames } from '@/lib/names'
@@ -32,6 +32,7 @@ export function Palette({ menus, go }: { menus: Menu[]; go: (path: string) => vo
   const systems = useSystems()
   const databases = useDatabases()
   const reports = useReports()
+  const templates = useReportTemplates()
   const system = useSystem(systemId ?? '', systemId !== null)
   const listed = systems.data?.value ?? []
   const shared = sharedNames(listed)
@@ -89,6 +90,13 @@ export function Palette({ menus, go }: { menus: Menu[]; go: (path: string) => vo
           {(reports.data?.value ?? []).map((report) => (
             <Command.Item key={report.id} value={`report ${report.id}`} keywords={[report.title]} className={ITEM} onSelect={() => run(() => go(paths.report(report.id)))}>
               <span className="min-w-0 break-words">{report.title}</span>
+            </Command.Item>
+          ))}
+        </Command.Group>
+        <Command.Group heading="Report templates" className={GROUP}>
+          {(templates.data?.value ?? []).map((template) => (
+            <Command.Item key={template.id} value={`template ${template.id}`} keywords={[template.name]} className={ITEM} onSelect={() => run(() => go(paths.template(template.id)))}>
+              <span className="min-w-0 break-words">{template.name}</span>
             </Command.Item>
           ))}
         </Command.Group>

@@ -9,17 +9,19 @@ from datetime import UTC, datetime
 import pytest
 
 from ecosemantic.errors import Conflict, NotFound
+from ecosemantic.model.separate import Separate
 from ecosemantic.ports import posted
 from ecosemantic.ports.types import MonteCarloConfig, RunDraft, RunPatch, RunProgress
 
 
-def draft(system: uuid.UUID) -> RunDraft:
+def draft(system: uuid.UUID, separate: Separate | None = None) -> RunDraft:
     return RunDraft(
         product_system_id=system,
         at_hash="9c1d" + "0" * 60,
         demand=[],
         methods=[],
         config=MonteCarloConfig(),
+        separate=Separate() if separate is None else separate,
     )
 
 
@@ -30,6 +32,13 @@ class RunConformance:
         read = await runs.get_run(posted.id)
         assert read.status == "queued" and read.product_system_id == system
         assert read.at_hash == posted.at_hash
+        assert read.separate == Separate()
+
+    async def test_a_posted_run_reads_back_what_it_reports_separately(self, runs) -> None:
+        separate = Separate(avoided_products=True, stages=("use", "end of life"))
+        posted = await runs.post_run(draft(uuid.UUID(int=1), separate))
+        read = await runs.get_run(posted.id)
+        assert read.separate == separate
 
     async def test_a_patch_changes_only_what_it_names(self, runs) -> None:
         posted = await runs.post_run(draft(uuid.UUID(int=1)))

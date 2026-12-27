@@ -8,7 +8,7 @@
     "copied_from": null,
     "database": {
       "elementary_flows": "fixture-biosphere",
-      "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+      "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
       "name": "fixture",
       "revision": null,
       "scheme": "olca",
@@ -16,7 +16,7 @@
       "version": "1"
     },
     "description": "",
-    "hash": "f91e47f3ae08c28e8c522a058e430636b15174362a6981b055c38026a107c05d",
+    "hash": "e07cbf56fa14e0654a04f2ea403fc7ea6988ac31f292d299eb6325247e10ea11",
     "id": "b7f31920-33c5-4e54-bfa5-c05a2479dc66",
     "name": "bottle",
     "notes": "",
@@ -28,6 +28,7 @@
         "exchanges": [
           {
             "amount": 1.0,
+            "avoided": false,
             "comment": null,
             "formula": null,
             "id": "fe0fa9fd-5485-4f02-9c38-066394248ed5",
@@ -39,6 +40,7 @@
           },
           {
             "amount": 0.6,
+            "avoided": false,
             "comment": null,
             "formula": null,
             "id": "83a0b3c9-fe45-458d-af5f-0f274210f630",
@@ -62,6 +64,7 @@
         },
         "name": "bottle",
         "reference_product": "bottle",
+        "treats_waste": false,
         "unit": "kilogram"
       }
     ],

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
 
 from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import Actor
+from ecosemantic.ports.images import ReportImage
 from ecosemantic.ports.reports import (
     ReportDocument,
     ReportLogEntry,
@@ -15,6 +15,7 @@ from ecosemantic.ports.reports import (
     ReportSummary,
     StoredReport,
     moved_report,
+    next_entry,
     report_deleted_already,
     report_is_deleted,
     report_not_deleted,
@@ -58,20 +59,11 @@ class StoredReports:
             raise moved_report(report_id)
         return held
 
-    def _written(self, record: StoredReport | None, actor: Actor, message: str) -> ReportLogEntry:
-        """The log entry of the next write of this record, or of a report it holds not."""
-        return ReportLogEntry(
-            seq=1 if record is None else record.seq + 1,
-            timestamp=datetime.now(UTC),
-            actor=actor,
-            message=message,
-        )
-
     async def put_report(
         self, document: ReportDocument, actor: Actor, message: str, *, base: int | None
     ) -> ReportLogEntry:
         held = None if base is None else await self._held(document.id, base)
-        entry = self._written(held, actor, message)
+        entry = next_entry([] if held is None else held.log, actor, message)
         log = [entry] if held is None else [*held.log, entry]
         await self.records.commit(StoredReport(document=document, log=log), base=base)
         return entry
@@ -94,7 +86,7 @@ class StoredReports:
             return summary_of(record)
         if record.deleted:
             raise report_deleted_already(report_id)
-        entry = self._written(record, actor, "deleted the report")
+        entry = next_entry(record.log, actor, "deleted the report")
         deleted = StoredReport(document=record.document, log=[*record.log, entry], deleted=True)
         await self.records.commit(deleted, base=record.seq)
         return summary_of(deleted)
@@ -115,10 +107,19 @@ class StoredReports:
             version_in_log(record, seq)
             version = await self.records.version(report_id, seq)
             document, message = version, f"restored seq {seq}"
-        entry = self._written(record, actor, message)
+        entry = next_entry(record.log, actor, message)
         restored = StoredReport(document=document, log=[*record.log, entry])
         await self.records.commit(restored, base=record.seq)
         return restored
+
+    async def put_image(self, report_id: uuid.UUID, content: bytes) -> ReportImage:
+        """The image the content makes, kept beside the report the store holds; the store's miss
+        stands for a report it holds not."""
+        return await self.records.put_image(report_id, content)
+
+    async def image(self, report_id: uuid.UUID, sha256: str) -> bytes:
+        """The bytes of an image the report holds, and the store's miss for one it holds not."""
+        return await self.records.image(report_id, sha256)
 
     def changes(self) -> AsyncIterator[uuid.UUID]:
         return self.records.changes()

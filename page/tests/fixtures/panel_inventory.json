@@ -1,0 +1,128 @@
+{
+  "_meta": {
+    "ecosemantic/panel": {
+      "again": null,
+      "body": {
+        "charts": [],
+        "facts": [
+          "per 1 unit widget",
+          "Base case",
+          "Every elementary flow",
+          "by compartment, then name",
+          "fixture"
+        ],
+        "headline": null,
+        "notes": [],
+        "rows": [
+          {
+            "key": "7033761e_a295_5042_bedc_164a1623396b",
+            "label": "Carbon dioxide, fossil",
+            "level": 0,
+            "printed": "3.850",
+            "separate": false,
+            "share": "",
+            "under": "air \u00b7 widget",
+            "unit": "kilogram"
+          },
+          {
+            "key": "0c722450_3926_581f_8be4_c0360f458cde",
+            "label": "Methane, fossil",
+            "level": 0,
+            "printed": "0.01100",
+            "separate": false,
+            "share": "",
+            "under": "air \u00b7 frame",
+            "unit": "kilogram"
+          }
+        ],
+        "rows_heading": "",
+        "title": "widget",
+        "warnings": [],
+        "words": {
+          "amount": "Amount",
+          "appendix": "Appendix",
+          "base": "Base",
+          "case": "Case",
+          "central": "central 95 %",
+          "change": "Change",
+          "contents": "Contents",
+          "continued": "continued",
+          "draft_version": "Draft \u00b7 version",
+          "figure": "Figure",
+          "median": "Median",
+          "reported": "Reported",
+          "running": "Running total",
+          "share": "Share",
+          "sources": "Sources",
+          "stage": "Stage",
+          "supplies": "Supplies",
+          "table": "Table",
+          "total": "Total",
+          "variation": "Change",
+          "version": "version"
+        }
+      },
+      "place": "This computer",
+      "reports": "some",
+      "result": "the inventory of widget (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9), case Base case"
+    }
+  },
+  "structuredContent": {
+    "credit_loops": [],
+    "database": {
+      "elementary_flows": "fixture-biosphere",
+      "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+      "name": "fixture",
+      "revision": null,
+      "scheme": "olca",
+      "system_model": "unit process",
+      "version": "1"
+    },
+    "dropped": 0,
+    "floor": 3.85e-34,
+    "has_more": false,
+    "hint": null,
+    "items": [
+      {
+        "amount": 3.85,
+        "compartment": "air",
+        "flow": {
+          "database": "fixture-biosphere",
+          "id": "7033761e-a295-5042-bedc-164a1623396b",
+          "kind": "elementary_flow"
+        },
+        "flow_type": "emission",
+        "name": "Carbon dioxide, fossil",
+        "side": "output",
+        "source": {
+          "code": "widget",
+          "kind": "foreground"
+        },
+        "sub_compartment": null,
+        "unit": "kilogram"
+      },
+      {
+        "amount": 0.011000000000000001,
+        "compartment": "air",
+        "flow": {
+          "database": "fixture-biosphere",
+          "id": "0c722450-3926-581f-8be4-c0360f458cde",
+          "kind": "elementary_flow"
+        },
+        "flow_type": "emission",
+        "name": "Methane, fossil",
+        "side": "output",
+        "source": {
+          "code": "frame",
+          "kind": "foreground"
+        },
+        "sub_compartment": null,
+        "unit": "kilogram"
+      }
+    ],
+    "linked_credit_loops": [],
+    "next_cursor": null,
+    "variant": null,
+    "view_url": null
+  }
+}

@@ -2,30 +2,59 @@
   "hint": null,
   "value": [
     {
-      "block_count": 5,
+      "block_count": 14,
       "groups": [
+        {
+          "id": "opening",
+          "number": null,
+          "title": "Overview"
+        },
         {
           "id": "findings",
           "number": "1",
           "title": "Findings"
         }
       ],
-      "id": "d7920d96-a1cf-43b3-8b82-071346c6a3e6",
+      "id": "5f224a75-ed47-493d-831d-d96186313c3d",
       "moved": [],
-      "seq": 1,
+      "seq": 3,
       "sources": [
         {
           "alias": "widget",
-          "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "label": "",
+          "metadata": {
+            "boundary": "Cradle to gate",
+            "declared_unit": "one finished widget"
+          },
+          "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+          "quantity": 1.0,
+          "reported_separately": {
+            "avoided_products": null,
+            "label": "",
+            "stages": []
+          },
+          "role": "baseline",
+          "variant": null
+        },
+        {
+          "alias": "lighter",
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "label": "",
           "metadata": {},
           "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
           "quantity": 1.0,
-          "role": "baseline",
-          "variant": null
+          "reported_separately": {
+            "avoided_products": null,
+            "label": "",
+            "stages": []
+          },
+          "role": "case",
+          "variant": "lighter"
         }
       ],
       "title": "Widget study",
-      "updated_at": "2026-12-14T15:39:56.998375Z",
+      "updated_at": "2026-12-22T19:56:21.278832Z",
       "updated_by": {
         "id": null,
         "kind": "person",

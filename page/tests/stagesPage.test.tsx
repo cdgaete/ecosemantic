@@ -3,6 +3,7 @@ import { App } from '@/App'
 import { api } from '@/api/client'
 import type { Answer, ContributionResult, StageInput, StagePart, StageProcess } from '@/api/types'
 import { formatAmount } from '@/lib/format'
+import { OWN_LINE, OWN_SHARE } from '@/lib/shares'
 import databases from './fixtures/databases.json'
 import impact from './fixtures/impact.json'
 import recorded from './fixtures/contributions_stage.json'
@@ -119,6 +120,14 @@ it('a negative share is printed with its sign', async () => {
   expect(paints.some((style) => style.includes('rgb(var(--stage-1) / 1)'))).toBe(true)
 })
 
+it('heads the share as own and says what each stage counts', async () => {
+  vi.mocked(api.contributions).mockResolvedValue(splitOf(SPLIT, TOTAL))
+  renderAt(at(6), <App router={false} />)
+  const table = await waitFor(() => screen.getByRole('table'))
+  expect(within(table).getByRole('columnheader', { name: OWN_SHARE })).toBeInTheDocument()
+  expect(await screen.findByText(OWN_LINE)).toBeInTheDocument()
+})
+
 it('a system without stages reads one part of no stage', async () => {
   vi.mocked(api.contributions).mockResolvedValue(splitOf([{ stage: null, score: TOTAL, fraction: 1, processes: [WIDGET, FRAME] }], TOTAL))
   renderAt(at(4), <App router={false} />)
@@ -133,4 +142,109 @@ it('the split is read under the case and the category', async () => {
   await waitFor(() =>
     expect(api.contributions).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ by: 'stage', method_id: 'm_bff077f3bd', variant: 'heavy' })),
   )
+})
+
+it('pins its controls with the section title', async () => {
+  vi.mocked(api.contributions).mockResolvedValue(splitOf(SPLIT, TOTAL))
+  renderAt(at(7), <App router={false} />)
+  await waitFor(() => expect(document.getElementById('stages-cutoff')).not.toBeNull())
+  const cutoff = document.getElementById('stages-cutoff')!
+  const header = cutoff.closest('.sticky')
+  expect(header).not.toBeNull()
+  expect(header!.closest('section')).toBe(cutoff.closest('section'))
+  expect(within(header as HTMLElement).getByRole('button', { name: /Stage contributions/ })).toBeInTheDocument()
+})
+
+function withAvoided(): Answer<ContributionResult> {
+  const baseAnswer = splitOf(SPLIT, 3.158)
+  return {
+    ...baseAnswer,
+    value: {
+      ...baseAnswer.value,
+      total: { ...baseAnswer.value.total, value: 3.158 },
+      without_avoided: { ...baseAnswer.value.total, value: 4.158 },
+      avoided_total: { ...baseAnswer.value.total, value: -1.0 },
+      avoided_products: [
+        {
+          taken_by: { kind: 'foreground', code: 'widget' },
+          taken_by_name: 'widget assembly',
+          stage: 'assembly',
+          exchange_id: 'exchange-avoided',
+          type: 'product',
+          ref: { kind: 'background', database: 'fixture', id: 'steel' },
+          name: 'steel, avoided',
+          location: 'RER',
+          score: -1.0,
+          counted: false,
+        },
+      ],
+    },
+  }
+}
+
+it('lists avoided products apart from the stages, before the total', async () => {
+  vi.mocked(api.contributions).mockResolvedValue(withAvoided())
+  renderAt(at(8), <App router={false} />)
+  const table = await waitFor(() => screen.getByRole('table'))
+  await waitFor(() => expect(within(table).getByText('Avoided products')).toBeInTheDocument())
+  const rows = within(table).getAllByRole('row').map((row) => row.textContent ?? '')
+  const without = rows.findIndex((text) => text.includes('Without avoided products'))
+  const avoided = rows.findIndex((text) => text.includes('Avoided products'))
+  const item = rows.findIndex(
+    (text) => text.includes('steel, avoided') && text.includes('RER') && text.includes('widget'),
+  )
+  const total = rows.findIndex((text) => text.includes('Total'))
+  expect(without).toBeGreaterThan(0)
+  expect(avoided).toBeGreaterThan(without)
+  expect(item).toBeGreaterThan(avoided)
+  expect(total).toBeGreaterThan(item)
+  expect(rows[without]).toContain(formatAmount(4.158))
+  expect(rows[without]).toContain('100.0 %')
+  expect(rows[avoided]).toContain(formatAmount(-1))
+  expect(rows[avoided]).toContain('–')
+  expect(rows[item]).toContain(formatAmount(-1))
+  expect(rows[item]).toContain('–')
+  expect(rows[item]).toContain('widget assembly')
+  expect(rows[total]).toContain('–')
+  const paints = [...table.querySelectorAll('span[style]')].map((span) => span.getAttribute('style') ?? '')
+  expect(paints.some((style) => style.includes('muted-foreground') && !style.includes('--stage-'))).toBe(true)
+  expect(table.textContent).not.toContain('the stages add up to the total')
+})
+
+it('a linked process row links nowhere and two linked processes keep distinct keys', async () => {
+  const linkedPart: StagePart = {
+    stage: 'assembly',
+    score: 1.0,
+    fraction: 1 / TOTAL,
+    processes: [
+      {
+        ref: { kind: 'linked', product_system_id: 'system-a', at_hash: 'a'.repeat(64), code: 'same' },
+        name: 'linked one',
+        location: 'SE',
+        score: 0.6,
+        fraction: 0.6 / TOTAL,
+        direct: 0.6,
+        inputs: [],
+      },
+      {
+        ref: { kind: 'linked', product_system_id: 'system-b', at_hash: 'b'.repeat(64), code: 'same' },
+        name: 'linked two',
+        location: 'SE',
+        score: 0.4,
+        fraction: 0.4 / TOTAL,
+        direct: 0.4,
+        inputs: [],
+      },
+    ],
+  }
+  vi.mocked(api.contributions).mockResolvedValue(splitOf([linkedPart], TOTAL))
+  renderAt(at(9), <App router={false} />)
+  const table = await waitFor(() => screen.getByRole('table'))
+  await waitFor(() => expect(within(table).getByText('linked one')).toBeInTheDocument())
+  expect(within(table).getByText('linked two')).toBeInTheDocument()
+  for (const name of ['linked one', 'linked two']) {
+    const row = within(table).getByText(name).closest('tr') as HTMLElement
+    expect(row.querySelector('a[href]')).toBeNull()
+  }
+  expect(await screen.findByText(OWN_LINE)).toBeInTheDocument()
 })

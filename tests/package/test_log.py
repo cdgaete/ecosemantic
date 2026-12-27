@@ -80,3 +80,16 @@ def test_log_round_trips_through_jsonl(product_system: ProductSystem, tmp_path: 
     assert (tmp_path / "ecosemantic" / "log.jsonl").read_text(encoding="utf-8").count("\n") == 1
     assert read_log(tmp_path) == [entry]
     assert read_log(tmp_path / "missing") == []
+
+
+def test_a_changed_word_is_one_update_that_names_its_field(product_system: ProductSystem) -> None:
+    after = product_system.model_copy(deep=True)
+    after.process("yarn").exchanges[2].avoided = True
+    after.process("fabric").treats_waste = True
+    changes = diff_product_systems(product_system, after)
+    assert {(c.entity, c.field) for c in changes} == {
+        ("exchange", "avoided"),
+        ("process", "treats_waste"),
+    }
+    avoided = next(c for c in changes if c.entity == "exchange")
+    assert avoided.before is False and avoided.after is True

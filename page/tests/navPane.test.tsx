@@ -131,11 +131,13 @@ describe('the navigation', () => {
 
   it('opens a report to its numbered sections and its history', async () => {
     const held = listedReports.value[0]
+    const section = held.groups.find((group) => group.number !== null)
+    if (section === undefined) throw new Error('the recorded report holds no numbered group')
     renderAt('/', <NavPane />)
     fireEvent.click(within(await rowOf(held.title)).getByRole('button', { name: 'Expand' }))
-    expect(screen.getByRole('link', { name: `${held.groups[0].number} ${held.groups[0].title}` })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: `${section.number} ${section.title}` })).toHaveAttribute(
       'href',
-      paths.reportSection(held.id, held.groups[0].id),
+      paths.reportSection(held.id, section.id),
     )
     expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute('href', paths.reportHistory(held.id))
   })
@@ -144,7 +146,7 @@ describe('the navigation', () => {
     const held = listedReports.value[0]
     renderAt('/', <NavPane />)
     await screen.findByRole('link', { name: held.title })
-    fireEvent.change(screen.getByPlaceholderText('Filter…'), { target: { value: 'cobre' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filter' }), { target: { value: 'cobre' } })
     expect(screen.queryByRole('link', { name: held.title })).toBeNull()
     expect(screen.getByRole('link', { name: /^Reports/ })).toHaveTextContent('0')
   })

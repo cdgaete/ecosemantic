@@ -12,10 +12,10 @@ from ecosemantic.backends.native.catalog import catalog_rows, write_catalog
 from ecosemantic.backends.native.search import NativeSearch
 from ecosemantic.backends.native.store import FORMAT, Entry, NativeStore
 from ecosemantic.conformance.data import PROCESSES
-from ecosemantic.engine.background import FORMAT as BACKGROUND_FORMAT
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import Database
 from ecosemantic.package.background import Import, ImportedMethod
+from ecosemantic.package.compile import compile_background
 
 NAME = "ranking"
 # a background manifest stands in for the compiled background the store checks before a catalog
@@ -141,11 +141,7 @@ def search(tmp_path_factory: pytest.TempPathFactory) -> Iterator[NativeSearch]:
     build = target / "builds" / "fixed"
     build.mkdir(parents=True)
     write_catalog(build / "catalog.duckdb", catalog_rows(imported()))
-    background = build / "background"
-    background.mkdir()
-    (background / "background.json").write_text(
-        json.dumps({"format": BACKGROUND_FORMAT}), encoding="utf-8"
-    )
+    compile_background(imported(), DATABASE).save(build / "background")
     entry = Entry(format=FORMAT, database=DATABASE, bundle="0" * 64)
     (build / "entry.json").write_text(entry.model_dump_json(), encoding="utf-8")
     (target / "current").write_text("fixed", encoding="utf-8")

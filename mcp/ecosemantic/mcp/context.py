@@ -31,6 +31,7 @@ from ecosemantic.ports.resolver import Resolver
 from ecosemantic.ports.run import RunLauncher, RunPort
 from ecosemantic.ports.search import SearchPort
 from ecosemantic.ports.storage import StoragePort
+from ecosemantic.ports.templates import TemplatePort
 from ecosemantic.ports.types import Account, CredentialKind
 
 if TYPE_CHECKING:
@@ -99,6 +100,7 @@ class ServerContext:
     installer: InstallLauncher
     reports: ReportPort
     brand: BrandPort
+    templates: TemplatePort
     systems_dir: Path
     data_dir: Path
     uploads_dir: Path

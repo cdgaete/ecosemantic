@@ -8,6 +8,7 @@ from fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
 from ecosemantic.compute.labels import short_label
+from ecosemantic.errors import Invalid
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.effects import READ
 from ecosemantic.mcp.envelopes import (
@@ -16,14 +17,14 @@ from ecosemantic.mcp.envelopes import (
     applied_filters,
     bound,
     boundary,
-    empty_methods_hint,
     empty_search_hint,
+    families_hint,
     listing,
     stranger,
 )
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import BackgroundRef, Database, ElementaryFlowRef
-from ecosemantic.ports.search import require_term
+from ecosemantic.ports.search import NO_TERM, has_term, require_term
 from ecosemantic.ports.types import (
     BackgroundProcess,
     ElementaryFlow,
@@ -177,8 +178,10 @@ async def search_methods(
     cursor: str | None = None,
 ) -> MethodListing:
     """A page of a database's impact methods, each hit labelled by the short name it is picked
-    by."""
-    require_term(query)
+    by; a query that has no term, or matches nothing, is told the names to search."""
+    if not has_term(query):
+        families = await _method_families(context, database)
+        raise Invalid(f"{NO_TERM}; {families_hint(database, list(families))}")
     page = await context.search.methods(database, query, limit, cursor)
     labelled = Page[LabelledMethod](
         items=[
@@ -196,7 +199,9 @@ async def search_methods(
         for family in sorted({method.impact_method for method in page.items})
     }
     if not page.items:
-        return MethodListing.weighted(listing(labelled, empty_methods_hint(query)), weightings)
+        families = await _method_families(context, database)
+        hint = f"no method matches {query!r}; {families_hint(database, list(families))}"
+        return MethodListing.weighted(listing(labelled, hint), weightings)
     return MethodListing.weighted(listing(labelled), weightings)
 
 
@@ -236,6 +241,14 @@ async def get_elementary_flow(
     return Answer[ElementaryFlow](value=await context.inventory.get_elementary_flow(ref))
 
 
+async def _method_families(context: ServerContext, database: str) -> dict[str, int]:
+    """A database's impact method families by name, each with how many methods it holds."""
+    counts: dict[str, int] = {}
+    for method in await context.inventory.list_methods(database):
+        counts[method.impact_method] = counts.get(method.impact_method, 0) + 1
+    return dict(sorted(counts.items()))
+
+
 async def list_vocabulary(
     context: ServerContext, database: str, kind: VocabularyKind
 ) -> Answer[list[Term]]:
@@ -256,11 +269,8 @@ async def list_vocabulary(
                     for sub in compartment.sub_compartments
                 ]
         case "impact_methods":
-            counts: dict[str, int] = {}
-            for method in await context.inventory.list_methods(database):
-                counts[method.impact_method] = counts.get(method.impact_method, 0) + 1
             terms = []
-            for name, n in sorted(counts.items()):
+            for name, n in (await _method_families(context, database)).items():
                 sets = [
                     weighting.name or "an unnamed set"
                     for weighting in await context.inventory.weighting_sets(database, name)
@@ -295,7 +305,14 @@ def register(server: FastMCP) -> None:
         annotations=READ,
         description=(
             "Search a background database for unit processes by name and reference product. "
-            "Returns a page; pass next_cursor to continue. location matches an exact code, such "
+            "Each hit says in treats_waste whether the process treats a waste (send to it "
+            "with type waste) or makes a product (take from it with type product), which its "
+            "name may not. category is where the publisher files the dataset, null where it "
+            "files it under codes alone: read it before choosing among hits named alike. For a "
+            "grid's electricity search its market, its consumption mix or its supply mix; a hit "
+            "filed under one class of plant, such as COAL, GAS or MIXED, is not the grid. "
+            "Returns a page; pass next_cursor "
+            "to continue. location matches an exact code, such "
             "as CH, RER or GLO, never a region that holds it: list_vocabulary with kind "
             "'locations' lists the codes, and get_background_process answers a dataset's "
             'comment, where its geography is qualified. Example: {"database": '
@@ -335,10 +352,12 @@ def register(server: FastMCP) -> None:
         name="get_background_process",
         annotations=READ,
         description=(
-            "One background process by its native id. With exchanges, every exchange of the "
-            "dataset: its flow and its supplier apart, its side and whether it is the dataset's "
-            "reference output, and, for an input the install cut off, the reason it carries and "
-            "no input."
+            "One background process by its native id, saying whether it treats waste. With "
+            "exchanges, every exchange of the dataset: its type, product, waste, elementary or "
+            "production, its flow and its supplier apart, whether it is the dataset's own "
+            "reference, and, for an input the install cut off, the reason it carries and no "
+            "input. An amount that runs against its supplier is negative there, the "
+            "publisher's credit or correction."
         ),
     )(boundary(bound(get_background_process)))
     server.tool(

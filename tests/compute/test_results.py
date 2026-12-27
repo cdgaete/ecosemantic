@@ -53,11 +53,11 @@ def test_a_decomposition_dumps_the_rows_its_axis_names_and_no_others() -> None:
     cut = Cut(
         cutoff=0.01,
         below=0,
-        share=0.0,
-        below_score=0.0,
+        below_burdens=0.0,
+        below_credits=0.0,
         unlisted=0,
-        unlisted_share=0.0,
-        unlisted_score=0.0,
+        unlisted_burdens=0.0,
+        unlisted_credits=0.0,
     )
     by_process = ContributionResult(
         database=FIXTURE_DATABASE,
@@ -117,3 +117,42 @@ def test_a_summary_without_a_demand_carries_none() -> None:
         .demand
         is None
     )
+
+
+@pytest.mark.parametrize(
+    ("by", "rows"),
+    [
+        ("process", {"processes": []}),
+        ("flow", {"flows": []}),
+        (
+            "path",
+            {
+                "root": TreeNode(
+                    name="the process", location=None, score=1.0, fraction=1.0, level=0
+                ),
+                "truncated": False,
+            },
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("avoided_products", []),
+        ("without_avoided", TOTAL),
+        ("avoided_total", TOTAL),
+    ],
+)
+def test_a_decomposition_other_than_a_stage_refuses_avoided_products(
+    by: str, rows: dict[str, object], field: str, value: object
+) -> None:
+    with pytest.raises(ValidationError, match="not avoided_products"):
+        ContributionResult(
+            database=FIXTURE_DATABASE,
+            by=by,
+            method=GWP,
+            total=TOTAL,
+            credit_loops=[],
+            **rows,
+            **{field: value},
+        )

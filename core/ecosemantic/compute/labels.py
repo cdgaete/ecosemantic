@@ -1,5 +1,6 @@
-"""The labels a report is read by: a method's short and full name, the columns of a table told
-apart, a content hash shortened, and the name each source of a report is told apart by."""
+"""The labels a report is read by and the keys it cites them under: a method's short and full
+name, the columns of a table told apart, a content hash shortened, the name each source of a
+report is told apart by, and the key of a row or of a life-cycle stage."""
 
 from __future__ import annotations
 
@@ -8,9 +9,12 @@ import uuid
 from collections import Counter
 from collections.abc import Mapping, Sequence
 
+from ecosemantic.compute.words import WORDS, said
 from ecosemantic.model.entities import Method
-from ecosemantic.ports.reports import SourceRef
+from ecosemantic.model.refs import slug
+from ecosemantic.ports.reports import Language, SourceRef
 
+NO_STAGE_KEY = "no_stage"
 PARENTHESISED = re.compile(r"\(([^()]*)\)")
 ACRONYM = re.compile(r"[A-Za-z0-9]*[A-Z][A-Za-z0-9]*")
 
@@ -53,19 +57,76 @@ def column_labels(methods: Sequence[Method]) -> list[str]:
     ]
 
 
+def row_key(identifier: str) -> str:
+    """The key a row is cited by: the identifier as a slug, and `row` where it holds no letter or
+    digit."""
+    return slug(identifier, "_") or "row"
+
+
+def avoided_word(stage: str) -> bool:
+    """Whether a stage carries the word avoided products is read by in any language."""
+    return stage in WORDS["avoided_products"].values()
+
+
+def stage_key(stage: str | None) -> str:
+    """The key a stage's node is held by, `no_stage` for the processes stating no stage and
+    `avoided_products` for the word avoided products is read by in any language."""
+    if stage is None:
+        return NO_STAGE_KEY
+    if avoided_word(stage):
+        return "avoided_products"
+    return row_key(stage)
+
+
+def stage_label(stage: str | None, language: Language) -> str:
+    """The label a stage's node states."""
+    return said("no_stage", language) if stage is None else stage
+
+
+def separate_label(stage: str | None, language: Language) -> str:
+    """The label a part reported separately states: its stage's label and the words for reported
+    separately."""
+    return said("separate_row", language, stage=stage_label(stage, language))
+
+
+def distinct_keys(keys: Sequence[str]) -> list[str]:
+    """The keys with those two of them that share one told apart: the first of a key keeps it and
+    each later one takes the suffix `_2`, `_3` and so on, in order."""
+    counts: dict[str, int] = {}
+    for key in keys:
+        counts[key] = counts.get(key, 0) + 1
+    taken: dict[str, int] = {}
+    answer: list[str] = []
+    for key in keys:
+        if counts[key] == 1:
+            answer.append(key)
+            continue
+        taken[key] = taken.get(key, 0) + 1
+        order = taken[key]
+        answer.append(key if order == 1 else f"{key}_{order}")
+    return answer
+
+
 def short_hash(content_hash: str) -> str:
     """A content hash as the page prints it: its first six characters and its last four."""
     return f"{content_hash[:6]}…{content_hash[-4:]}"
 
 
 def source_labels(sources: Sequence[SourceRef], names: Mapping[uuid.UUID, str]) -> dict[str, str]:
-    """Each source's label, by alias: a source sharing its product system with another source of
-    the sequence is labelled by its variant, or by its alias where it names none, and one alone on
-    its system by the name the names mapping holds for it, or by its alias where it holds none."""
-    shared = Counter(source.product_system_id for source in sources)
+    """Each source's label, by alias: its own label where it holds one, else its variant, else the
+    name the names mapping holds for its system, else its alias; two sources answering one label
+    are each told apart by their alias in brackets."""
+    found = {
+        source.alias: source.label
+        or source.variant
+        or names.get(source.product_system_id)
+        or source.alias
+        for source in sources
+    }
+    shared = Counter(found.values())
     return {
-        source.alias: (source.variant or source.alias)
-        if shared[source.product_system_id] > 1
-        else names.get(source.product_system_id, source.alias)
+        source.alias: f"{found[source.alias]} ({source.alias})"
+        if shared[found[source.alias]] > 1
+        else found[source.alias]
         for source in sources
     }

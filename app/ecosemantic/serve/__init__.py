@@ -479,7 +479,7 @@ async def run(
                 update=relay.update(),
             )
 
-        door = Door(opening=engine_opening, update=named_release, place=engine_place)
+        door = Door(opening=engine_opening, update=named_release, place=engine_place, reports=True)
     else:
         account = None
         door = ENGINE_DOOR

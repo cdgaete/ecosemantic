@@ -6,10 +6,10 @@ import pytest
 
 from ecosemantic.conformance.systems import frame_system, widget_linking
 from ecosemantic.errors import Invalid
-from ecosemantic.geometry import linked_code
+from ecosemantic.model.arrows import linked_code
 from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import Database, Exchange, Process, ProductSystem
-from ecosemantic.model.refs import ForegroundRef, LinkedProcessRef, SystemRef
+from ecosemantic.model.refs import BackgroundRef, ForegroundRef, LinkedProcessRef, SystemRef
 from ecosemantic.ports.types import Activity
 from ecosemantic.scaling import scale, scaled_rows
 
@@ -153,3 +153,27 @@ def test_a_linked_system_without_a_supplied_reference_process_is_refused_by_name
             {frame.id: frame},
             [Activity(ref=ForegroundRef(code="widget"), level=1.0)],
         )
+
+
+def test_a_waste_and_an_avoided_product_show_the_positive_amounts_written() -> None:
+    ref = BackgroundRef(database="b", id="sink")
+    waste = Exchange(id=uuid.uuid4(), type="waste", name="scrap", amount=8.0, unit="kg", input=ref)
+    credit = Exchange(
+        id=uuid.uuid4(),
+        type="product",
+        name="heat",
+        amount=4.0,
+        unit="kg",
+        input=ref,
+        avoided=True,
+    )
+    process = _process("p", 1.0, waste, credit)
+    system = ProductSystem(
+        id=uuid.uuid4(), name="s", database=DATABASE, processes=[process], reference_process="p"
+    )
+    found = scale(system, {}, [Activity(ref=ForegroundRef(code="p"), level=0.5)])
+    assert found["p"].amounts == {
+        process.exchanges[0].id: 0.5,
+        waste.id: 4.0,
+        credit.id: 2.0,
+    }

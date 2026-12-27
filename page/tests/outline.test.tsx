@@ -46,10 +46,11 @@ function withSecondSection(): HydratedReport {
   const copy = structuredClone(held.value)
   const source = copy.blocks['sources']
   const made: ReportBlock[] = ['s-a', 's-b'].map((blockId) => ({ kind: 'source_table', id: blockId, title: blockId, width: 'full' }))
-  copy.document.groups.push({ id: 'second', title: 'Comparison', description: '', blocks: made })
+  copy.document.groups.push({ id: 'second', title: 'Comparison', description: '', place: 'section', blocks: made })
   copy.sections.push({
     id: 'second',
     number: '2',
+    appendix: false,
     title: 'Comparison',
     description: '',
     items: made.map((block, at) => ({
@@ -61,6 +62,8 @@ function withSecondSection(): HydratedReport {
       chart: null,
       table: true,
       width: 'full',
+      gap: null,
+      layout: { transposed: false, wide: false, parts: [[0, 1, 2, 3]] },
     })),
   })
   for (const block of made) {
@@ -123,10 +126,22 @@ describe('the outline of a report being edited', () => {
     expect(within(outline()).getByRole('button', { name: '1 Findings' })).toBeInTheDocument()
     expect(within(outline()).getByRole('button', { name: '2 Comparison' })).toBeInTheDocument()
     expect(within(outline()).getByRole('button', { name: 'Table 1.1 Sources' })).toBeInTheDocument()
-    expect(within(outline()).getByRole('button', { name: 'Figure 1.3 Climate change of widget, by process' })).toBeInTheDocument()
+    expect(within(outline()).getByRole('button', { name: 'Figure 1.5 Climate change of widget, by process' })).toBeInTheDocument()
     expect(within(outline()).getByRole('button', { name: 'Consistency check' })).toBeInTheDocument()
     expect(within(outline()).getByRole('button', { name: 'Table 2.2 Scores s-b' })).toBeInTheDocument()
     expect(within(outline()).getByRole('button', { name: '+ add a section' })).toBeInTheDocument()
+  })
+
+  it("names each item by the report's words", async () => {
+    vi.mocked(api.report).mockResolvedValue({
+      ...held,
+      value: { ...held.value, words: { ...held.value.words, table: 'Tabla', figure: 'Figura' } },
+    })
+    renderAt(address, <Screens />)
+    await screen.findByRole('navigation', { name: 'Outline' })
+    expect(within(outline()).getByRole('button', { name: 'Tabla 1.1 Sources' })).toBeInTheDocument()
+    expect(within(outline()).getByRole('button', { name: 'Figura 1.5 Climate change of widget, by process' })).toBeInTheDocument()
+    expect(within(outline()).queryByRole('button', { name: /^(Table|Figure) / })).toBeNull()
   })
 
   it('moves a block into the section its row is dropped on', async () => {
@@ -155,7 +170,7 @@ describe('the outline of a report being edited', () => {
     const row = await screen.findByRole('button', { name: '1 Findings' })
     fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true })
     await waitFor(() =>
-      expect(api.changeReportGroup).toHaveBeenCalledWith(id, 'findings', { actor: 'Carlos', base: held.value.seq, position: 1 }),
+      expect(api.changeReportGroup).toHaveBeenCalledWith(id, 'findings', { actor: 'Carlos', base: held.value.seq, position: 2 }),
     )
   })
 
@@ -177,5 +192,94 @@ describe('the outline of a report being edited', () => {
     await waitFor(() =>
       expect(api.moveReportBlock).toHaveBeenCalledWith(id, 'gate', { actor: 'Carlos', base: held.value.seq, group_id: 'findings', position: 0 }),
     )
+  })
+})
+
+describe('the opening of a report being edited', () => {
+  function places(prefix: string): string[] {
+    return [...outline().querySelectorAll('[data-place^="' + prefix + ':"]')].map((found) => found.getAttribute('data-place') ?? '')
+  }
+
+  it('stands first with its blocks, named by their captions alone', async () => {
+    vi.mocked(api.report).mockResolvedValue({ ...held, value: withSecondSection() })
+    renderAt(address, <Screens />)
+    await screen.findByRole('navigation', { name: 'Outline' })
+    const opening = within(outline()).getByRole('button', { name: 'Overview' })
+    const headline = within(outline()).getByRole('button', { name: 'Carbon footprint' })
+    const model = within(outline()).getByRole('button', { name: 'Widget stages' })
+    const image = within(outline()).getByRole('button', { name: 'Finished widget' })
+    const first = within(outline()).getByRole('button', { name: '1 Findings' })
+    expect(opening.compareDocumentPosition(headline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(headline.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(model.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(image.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(outline()).queryByRole('button', { name: 'Figure  Widget stages' })).toBeNull()
+  })
+
+  it('draws no place for a section above it, and sends nothing for a section dropped there', async () => {
+    vi.mocked(api.report).mockResolvedValue({ ...held, value: withSecondSection() })
+    renderAt(address, <Screens />)
+    const row = await screen.findByRole('button', { name: '1 Findings' })
+    fireEvent.dragStart(row, { dataTransfer: carried() })
+    expect(places('section')).toEqual(['section:0', 'section:1', 'section:2'])
+    const opening = within(outline()).getByRole('button', { name: 'Overview' })
+    expect(opening.compareDocumentPosition(place('section:0')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.drop(place('section:0'), { dataTransfer: carried() })
+    expect(api.changeReportGroup).not.toHaveBeenCalled()
+  })
+
+  it('steps no section above it, and the opening itself nowhere', async () => {
+    vi.mocked(api.report).mockResolvedValue({ ...held, value: withSecondSection() })
+    renderAt(address, <Screens />)
+    fireEvent.keyDown(await screen.findByRole('button', { name: '1 Findings' }), { key: 'ArrowUp', altKey: true })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Overview' }), { key: 'ArrowDown', altKey: true })
+    expect(api.changeReportGroup).not.toHaveBeenCalled()
+  })
+
+  it('lands a section dropped under it just below it', async () => {
+    vi.mocked(api.report).mockResolvedValue({ ...held, value: withSecondSection() })
+    renderAt(address, <Screens />)
+    fireEvent.dragStart(await screen.findByRole('button', { name: '2 Comparison' }), { dataTransfer: carried() })
+    fireEvent.drop(place('section:0'), { dataTransfer: carried() })
+    await waitFor(() =>
+      expect(api.changeReportGroup).toHaveBeenCalledWith(id, 'second', { actor: 'Carlos', base: held.value.seq, position: 1 }),
+    )
+  })
+
+  it('steps the section after it up to stand just under it', async () => {
+    vi.mocked(api.report).mockResolvedValue({ ...held, value: withSecondSection() })
+    renderAt(address, <Screens />)
+    fireEvent.keyDown(await screen.findByRole('button', { name: '2 Comparison' }), { key: 'ArrowUp', altKey: true })
+    await waitFor(() =>
+      expect(api.changeReportGroup).toHaveBeenCalledWith(id, 'second', { actor: 'Carlos', base: held.value.seq, position: 1 }),
+    )
+  })
+
+  it('moves a block out of the opening and into it again', async () => {
+    renderAt(address, <Screens />)
+    fireEvent.dragStart(await screen.findByRole('button', { name: 'Carbon footprint' }), { dataTransfer: carried() })
+    fireEvent.drop(place('outline:findings:0'), { dataTransfer: carried() })
+    await waitFor(() =>
+      expect(api.moveReportBlock).toHaveBeenCalledWith(id, 'result', { actor: 'Carlos', base: held.value.seq, group_id: 'findings', position: 0 }),
+    )
+    vi.mocked(api.moveReportBlock).mockClear()
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Consistency check' }), { dataTransfer: carried() })
+    fireEvent.drop(place('outline:opening:3'), { dataTransfer: carried() })
+    await waitFor(() =>
+      expect(api.moveReportBlock).toHaveBeenCalledWith(id, 'gate', { actor: 'Carlos', base: held.value.seq, group_id: 'opening', position: 3 }),
+    )
+  })
+
+  it('adds a section at the foot of the document, after the opening', async () => {
+    renderAt(address, <Screens />)
+    fireEvent.click(await screen.findByRole('button', { name: '+ add a section' }))
+    await waitFor(() => expect(api.addReportGroup).toHaveBeenCalled())
+    const [, body] = vi.mocked(api.addReportGroup).mock.calls[0]
+    expect(body).toMatchObject({
+      actor: 'Carlos',
+      base: held.value.seq,
+      position: held.value.document.groups.length,
+      group: { title: 'New section', description: '', place: 'section', blocks: [] },
+    })
   })
 })

@@ -49,7 +49,8 @@ interface Held<T> {
  * Holds the fields of a side panel over the value the version on screen answers: an untouched
  * draft follows every write, a touched one keeps what the person typed and names the value that
  * changed under it, and one the version on screen holds exactly is caught up to it, so a write
- * of the person's own is not offered back as another's change.
+ * of the person's own is not offered back as another's change. Keeping mine keeps the fields the
+ * person changed and takes the rest from the version on screen.
  */
 export function useDraft<T extends object>(current: T, seq: number): Draft<T> {
   const [held, setHeld] = useState<Held<T>>(() => ({ seq, base: current, draft: current }))
@@ -64,7 +65,14 @@ export function useDraft<T extends object>(current: T, seq: number): Draft<T> {
     moved: touched && !sameValue(current, held.base) ? current : null,
     set,
     reset: () => setHeld({ seq, base, draft: base }),
-    keepMine: () => setHeld({ seq, base: current, draft }),
+    keepMine: () =>
+      setHeld((state) => {
+        const kept = { ...current }
+        for (const key of Object.keys(state.draft) as (keyof T)[]) {
+          if (!sameValue(state.draft[key], state.base[key])) kept[key] = state.draft[key]
+        }
+        return { seq, base: current, draft: kept }
+      }),
     takeCurrent: () => setHeld({ seq, base: current, draft: current }),
   }
 }

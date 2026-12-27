@@ -11,3 +11,7 @@ export function splitBackgroundExchanges(exchanges: BackgroundExchange[]): { inp
 function referenceFirst(a: BackgroundExchange, b: BackgroundExchange): number {
   return Number(b.reference) - Number(a.reference)
 }
+
+export function amountTitle(exchange: BackgroundExchange): string | undefined {
+  return exchange.amount < 0 ? "This amount runs against its supplier: the publisher's credit or correction." : undefined
+}

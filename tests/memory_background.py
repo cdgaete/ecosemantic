@@ -16,11 +16,14 @@ from ecosemantic.conformance.data import (
     FLOWS,
     METHODS,
     PROCESSES,
+    TREATMENTS,
 )
 from ecosemantic.errors import NotFound
-from ecosemantic.model.entities import Method, method_named
+from ecosemantic.model.direction import outgoing
+from ecosemantic.model.entities import ExchangeType, Method, Side, method_named
 from ecosemantic.model.refs import BackgroundRef, Database, ElementaryFlowRef
 from ecosemantic.package.canonical import cas_number
+from ecosemantic.ports.classifications import category_of
 from ecosemantic.ports.inventory import no_database, no_flow
 from ecosemantic.ports.search import Phrase, browsed, phrases, spellings
 from ecosemantic.ports.terms import tokens
@@ -50,6 +53,7 @@ from ecosemantic.ports.types import (
 
 LOCATION = "GLO"
 LOCATION_NAME = "Global"
+TREATING = frozenset(CODES[key] for key in TREATMENTS)
 
 
 def _compartment(categories: tuple[str, ...]) -> tuple[CompartmentName, str | None]:
@@ -59,6 +63,16 @@ def _compartment(categories: tuple[str, ...]) -> tuple[CompartmentName, str | No
 
 def _flow_type(categories: tuple[str, ...]) -> FlowType:
     return "natural resource" if categories and categories[0] == "natural resource" else "emission"
+
+
+def _side(kind: ExchangeType, treats_waste: bool) -> Side:
+    """The side an exchange of this word stands on."""
+    return "output" if outgoing(kind, avoided=False, treats_waste=treats_waste) else "input"
+
+
+def _treats_waste(code: str, treating: Collection[str]) -> bool:
+    """Whether the process of this code treats waste in the fixture or as a test names it."""
+    return code in TREATING or code in treating
 
 
 def _cas(key: str) -> tuple[str | None, str | None]:
@@ -163,15 +177,17 @@ class MemoryInventory:
     async def get_process(self, ref: BackgroundRef, exchanges: bool = False) -> BackgroundProcess:
         key = self._key(ref.id)
         name, product, unit, inputs, emissions = PROCESSES[key]
+        treats_waste = _treats_waste(ref.id, self.treating)
         return BackgroundProcess(
             ref=ref,
             name=name,
             reference_product=product,
+            treats_waste=treats_waste,
             location=LOCATION,
             unit=unit,
             classifications=_stored(key),
             url=None,
-            exchanges=self._exchanges(inputs, emissions, key) if exchanges else None,
+            exchanges=self._exchanges(inputs, emissions, key, treats_waste) if exchanges else None,
         )
 
     async def get_elementary_flow(self, ref: ElementaryFlowRef) -> ElementaryFlow:
@@ -226,7 +242,7 @@ class MemoryInventory:
     async def treatments(self, refs: Sequence[BackgroundRef]) -> list[BackgroundRef]:
         for ref in refs:
             _known(ref.database)
-        return [ref for ref in refs if ref.id in self.treating]
+        return [ref for ref in refs if _treats_waste(ref.id, self.treating)]
 
     async def list_methods(self, database: str, impact_method: str | None = None) -> list[Method]:
         _known(database)
@@ -319,14 +335,14 @@ class MemoryInventory:
         raise NotFound(f"no process {native_id!r} in {FIXTURE_DB!r}")
 
     def _exchanges(
-        self, inputs: dict[str, float], emissions: dict[str, float], key: str
+        self, inputs: dict[str, float], emissions: dict[str, float], key: str, treats_waste: bool
     ) -> list[BackgroundExchange]:
         name, product, unit, _, _ = PROCESSES[key]
         return [
             BackgroundExchange(
                 input=BackgroundRef(database=FIXTURE_DB, id=CODES[key]),
-                type="product",
-                side="output",
+                type="production",
+                side=_side("production", treats_waste),
                 reference=True,
                 flow=product,
                 supplier=None,
@@ -338,17 +354,20 @@ class MemoryInventory:
             *(
                 BackgroundExchange(
                     input=BackgroundRef(database=FIXTURE_DB, id=CODES[provider]),
-                    type="product",
-                    side="input",
+                    type=kind,
+                    side=_side(kind, treats_waste),
                     reference=False,
                     flow=PROCESSES[provider][1],
                     supplier=PROCESSES[provider][0],
                     supplier_location=LOCATION,
-                    amount=amount,
+                    amount=-amount if kind == "waste" else amount,
                     unit=PROCESSES[provider][2],
                     cut_off=None,
                 )
                 for provider, amount in inputs.items()
+                for kind in (
+                    "waste" if _treats_waste(CODES[provider], self.treating) else "product",
+                )
             ),
             *(
                 BackgroundExchange(
@@ -393,8 +412,10 @@ class MemorySearch:
                 ref=BackgroundRef(database=database, id=CODES[key]),
                 name=name,
                 reference_product=product,
+                treats_waste=_treats_waste(CODES[key], ()),
                 location="GLO",
                 unit=process_unit,
+                category=category_of(_stored(key)),
                 relevance=relevance,
             )
             for key, (name, product, process_unit, _, _) in sorted(

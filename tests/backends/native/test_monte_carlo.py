@@ -325,9 +325,10 @@ async def test_a_run_names_the_loops_holding_a_credit(calculation: NativeCalcula
             id=uuid.uuid4(),
             type="product",
             name="widget",
-            amount=-4.0,
+            amount=4.0,
             unit="unit",
             input=ForegroundRef(code="widget"),
+            avoided=True,
         )
     )
     result = await calculation.monte_carlo(

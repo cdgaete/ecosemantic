@@ -6,7 +6,12 @@ import uuid
 import pytest
 
 from ecosemantic.compute.draws import ParameterDraws
-from ecosemantic.compute.edits import patch_product_system, set_parameter_space
+from ecosemantic.compute.edits import (
+    add_exchange,
+    add_process,
+    patch_product_system,
+    set_parameter_space,
+)
 from ecosemantic.compute.overrides import apply_case, apply_scenario, apply_variant, case_pin
 from ecosemantic.conformance.systems import ORGANIC
 from ecosemantic.errors import Invalid, NotFound, StaleScenario
@@ -333,3 +338,66 @@ def test_a_scenario_multiplying_a_parameter_driven_exchange_keeps_its_spread(
     assert len(set(base)) == 20
     # the parameter is drawn from the same stream, so the variant scales every draw by two
     assert scaled == pytest.approx([2.0 * value for value in base], rel=1e-12)
+
+
+def test_apply_scenario_swaps_a_waste_without_repeating_the_words_check(
+    product_system: ProductSystem,
+) -> None:
+    system, _ = add_process(
+        product_system,
+        code="sink",
+        name="scrap treatment",
+        unit="kilogram",
+        reference_product="scrap",
+        treats_waste=True,
+    )
+    system, waste = add_exchange(
+        system, "fabric", type="waste", input=ForegroundRef(code="sink"), amount=0.1
+    )
+    product_swap = Scenario(
+        name="waste_to_product",
+        overrides=[
+            ExchangeOverride(
+                exchange_id=waste.id,
+                input=ForegroundRef(code="organic_yarn"),
+                name="organic cotton yarn",
+            )
+        ],
+    )
+    swapped_product = apply_scenario(system, product_swap).process("fabric").exchanges[-1]
+    assert (swapped_product.input, swapped_product.name) == (
+        ForegroundRef(code="organic_yarn"),
+        "organic cotton yarn",
+    )
+    system, _ = add_process(
+        system,
+        code="burn",
+        name="Combustion of magazines",
+        unit="kilogram",
+        reference_product="magazines",
+        treats_waste=True,
+    )
+    allowed = Scenario(
+        name="waste_to_burn",
+        overrides=[
+            ExchangeOverride(
+                exchange_id=waste.id, input=ForegroundRef(code="burn"), name="scrap to burn"
+            )
+        ],
+    )
+    swapped = apply_scenario(system, allowed).process("fabric").exchanges[-1]
+    assert (swapped.input, swapped.name) == (ForegroundRef(code="burn"), "scrap to burn")
+    yarn = system.process("fabric").exchanges[1]
+    product_to_treatment = Scenario(
+        name="yarn_to_burn",
+        overrides=[
+            ExchangeOverride(
+                exchange_id=yarn.id, input=ForegroundRef(code="burn"), name="magazines"
+            )
+        ],
+    )
+    swapped_product = apply_scenario(system, product_to_treatment).process("fabric").exchanges[1]
+    assert (swapped_product.input, swapped_product.name) == (
+        ForegroundRef(code="burn"),
+        "magazines",
+    )

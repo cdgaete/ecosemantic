@@ -71,6 +71,7 @@ def ex(
     formula: str | None = None,
     comment: str | None = None,
     uncertainty: Uncertainty | None = None,
+    avoided: bool = False,
 ) -> Exchange:
     return Exchange(
         id=uid("ex", code, str(n)),
@@ -82,6 +83,7 @@ def ex(
         formula=formula,
         comment=comment,
         uncertainty=uncertainty,
+        avoided=avoided,
     )
 
 
@@ -422,6 +424,55 @@ def split_system() -> System:
     frame = frame_system()
     frame = frame.model_copy(update={"hash": content_hash(frame)})
     return System.of(widget_linking(frame), {frame.id: frame})
+
+
+def in_words_system() -> System:
+    """The fixture's widget written in the words: it sends scrap to a treatment of its own and
+    its output replaces 0.1 kg of steel, so its score holds a burden and a credit."""
+    steel = BackgroundRef(database=FIXTURE_DB, id=FIXTURE_CODES["steel"])
+    elec = BackgroundRef(database=FIXTURE_DB, id=FIXTURE_CODES["elec"])
+    co2 = ElementaryFlowRef(database=FIXTURE_BIO, id=FIXTURE_FLOWS["co2"])
+    widget = Process(
+        id=uid("fixture-act", "words-widget"),
+        code="widget",
+        name="widget assembly, in words",
+        unit="unit",
+        location="GLO",
+        reference_product="widget",
+        exchanges=[
+            ex("words-widget", 0, "production", "widget", 1.0, "unit"),
+            ex("words-widget", 1, "product", "steel", 0.5, "kilogram", steel),
+            ex("words-widget", 2, "product", "electricity", 1.0, "kilowatt hour", elec),
+            ex("words-widget", 3, "waste", "scrap", 0.25, "kilogram", ForegroundRef(code="sink")),
+            ex(
+                "words-widget", 4, "product", "steel, avoided", 0.1, "kilogram", steel, avoided=True
+            ),
+            ex("words-widget", 5, "elementary", "Carbon dioxide, fossil", 0.1, "kilogram", co2),
+        ],
+    )
+    sink = Process(
+        id=uid("fixture-act", "words-sink"),
+        code="sink",
+        name="scrap treatment",
+        unit="kilogram",
+        location="GLO",
+        reference_product="scrap",
+        treats_waste=True,
+        exchanges=[
+            ex("words-sink", 0, "production", "scrap", 1.0, "kilogram"),
+            ex("words-sink", 1, "elementary", "Carbon dioxide, fossil", 1.0, "kilogram", co2),
+        ],
+    )
+    return System(
+        database=FIXTURE_DB,
+        product_system=ProductSystem(
+            id=uid("fixture-product_system", "words"),
+            name="words",
+            database=FIXTURE_DATABASE,
+            processes=[widget, sink],
+            reference_process="widget",
+        ),
+    )
 
 
 def label_system() -> ProductSystem:

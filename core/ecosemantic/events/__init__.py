@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from ecosemantic.errors import NotFound, Unavailable
 from ecosemantic.model.entities import Actor, ProductSystem
+from ecosemantic.ports.images import ReportImage
 from ecosemantic.ports.install import InstallPort
 from ecosemantic.ports.reports import (
     ReportDocument,
@@ -233,6 +234,12 @@ class NotifyingReports:
         restored = await self.inner.restore_report(report_id, seq, actor, base=base)
         self.bus.publish(Event(kind="report", report_id=report_id))
         return restored
+
+    async def put_image(self, report_id: uuid.UUID, content: bytes) -> ReportImage:
+        return await self.inner.put_image(report_id, content)
+
+    async def image(self, report_id: uuid.UUID, sha256: str) -> bytes:
+        return await self.inner.image(report_id, sha256)
 
     def changes(self) -> AsyncIterator[uuid.UUID]:
         return self.inner.changes()

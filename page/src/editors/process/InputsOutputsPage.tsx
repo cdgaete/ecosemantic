@@ -4,14 +4,16 @@ import { api } from '@/api/client'
 import { forever, keys, useLayout } from '@/api/queries'
 import type { Exchange, Process, ProductSystem } from '@/api/types'
 import { useFlowSides, type FlowSide } from '@/api/useFlowSides'
+import { breakable } from '@/lib/breakable'
 import { paths } from '@/lib/paths'
-import { rowsOf } from '@/lib/placement'
+import { sidesOf } from '@/lib/placement'
 import { exchangeUncertainty } from '@/lib/uncertainty'
 import { RequestAction } from '@/requests/RequestAction'
 import { DataTable, type Column } from '@/window/DataTable'
 import { Section } from '@/window/Section'
 import { useFollowedExchange, useFollowSupplier, type FollowSupplier } from '@/window/supplier'
 import type { CanvasVariant } from '@/window/useCanvasState'
+import { ExchangeWord } from '../ExchangeWord'
 import { amountColumn, elementaryProvider, flowColumn, namedWithLocation, providerColumn, providerLink, unitColumn } from '../exchangeColumns'
 
 interface ProviderInfo {
@@ -79,10 +81,15 @@ export function InputsOutputsPage({
   })
   const errors = [...flowErrors, ...providerErrors]
   const columns: Column<Exchange>[] = [
-    flowColumn((e) => e.name, (e) => (e.type === 'elementary' ? 'elementary' : e.input?.kind === 'foreground' ? 'process' : 'product')),
+    flowColumn(
+      (e) => e.name,
+      (e) => (e.type === 'elementary' ? 'elementary' : e.input?.kind === 'foreground' ? 'process' : 'product'),
+      undefined,
+      (e) => <ExchangeWord exchange={e} />,
+    ),
     amountColumn((e) => e.amount),
     unitColumn((e) => e.unit),
-    { key: 'formula', header: 'Formula', render: (e) => (e.formula ? <code>{e.formula}</code> : '') },
+    { key: 'formula', header: 'Formula', render: (e) => (e.formula ? <code>{breakable(e.formula)}</code> : '') },
     { key: 'uncertainty', header: 'Uncertainty', render: (e) => exchangeUncertainty(e, system.parameters, uncertainReads) },
     providerColumn((e) => provider(e, systemId, system, flows, providers, follow)),
     { key: 'description', header: 'Description', render: (e) => e.comment ?? '' },
@@ -95,7 +102,7 @@ export function InputsOutputsPage({
   if (layout.isPending) return <p role="status" className="px-4 text-muted-foreground">Reading where the arrangement places the rows of {process.name}…</p>
   const placement = layout.data?.value.cards.find((card) => card.code === process.code)
   if (placement === undefined) return <p className="px-4 text-muted-foreground">The arrangement places no card for {process.name}, so it has no rows to list.</p>
-  const rows = rowsOf(process, placement)
+  const rows = sidesOf(process, placement)
   return (
     <>
       {errors.length > 0 ? <p className="px-4 text-destructive">{errors.join('; ')}</p> : null}

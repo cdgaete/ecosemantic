@@ -19,6 +19,10 @@ ecosemantic.errors.*
 ```
 ecosemantic.model.entities.*
 ecosemantic.model.refs.*
+ecosemantic.model.separate.Separate
+ecosemantic.model.summary.Summary
+ecosemantic.model.summary.SummaryItem
+ecosemantic.model.summary.SummaryScore
 ```
 
 ## The ports, the refusals they name and the helpers a store shares
@@ -28,8 +32,10 @@ ecosemantic.ports.activity.*
 ecosemantic.ports.brand.*
 ecosemantic.ports.calculation.*
 ecosemantic.ports.failures.*
+ecosemantic.ports.images.*
 ecosemantic.ports.install.*
 ecosemantic.ports.inventory.*
+ecosemantic.ports.looks.*
 ecosemantic.ports.posted.*
 ecosemantic.ports.records.*
 ecosemantic.ports.reports.*
@@ -37,6 +43,7 @@ ecosemantic.ports.resolver.*
 ecosemantic.ports.run.*
 ecosemantic.ports.search.*
 ecosemantic.ports.storage.*
+ecosemantic.ports.templates.*
 ecosemantic.ports.types.*
 ```
 
@@ -116,5 +123,6 @@ ecosemantic.conformance.runs.*
 ecosemantic.conformance.search.*
 ecosemantic.conformance.storage.*
 ecosemantic.conformance.systems.*
+ecosemantic.conformance.templates.*
 ```
 

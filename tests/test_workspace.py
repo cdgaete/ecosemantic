@@ -31,12 +31,13 @@ from ecosemantic.mcp import (
     runs,
     systems,
     tables,
+    templates,
     view,
 )
 from ecosemantic.mcp.server import ROSTER, build_server
 from ecosemantic.model.entities import Actor, Case, Parameter, Uncertainty, method_id
 from ecosemantic.model.refs import ForegroundRef, SystemRef
-from ecosemantic.ports.reports import ReportCover
+from ecosemantic.ports.reports import ReportCover, ReportedSeparately
 from ecosemantic.ports.types import DatabaseSource, RequestDraft
 from ecosemantic.workspace import Database, Process, ProductSystem, Workspace
 from tests.memory_installs import MemoryInstaller, MemoryInstalls
@@ -55,6 +56,7 @@ MODULES = [
     calculation,
     runs,
     reports,
+    templates,
     view,
 ]
 HELD = {
@@ -543,7 +545,9 @@ def test_the_listing_names_a_source_whose_system_moved_past_its_pin(ws: Workspac
 def test_a_report_keeps_the_look_and_the_cover_it_names(ws: Workspace) -> None:
     made = ws.create_report("Dressed", "")
     report_id = str(made.value.id)
-    assert (made.value.look, made.value.cover.client) == ("plain", "")
+    assert made.value.look is None
+    assert ws.get_report(report_id).value.look.name == "plain"
+    assert made.value.cover.client == ""
     changed = ws.update_report(
         report_id, look="declaration", cover=ReportCover(client="Acme", version="2.0")
     )
@@ -589,7 +593,7 @@ def test_the_report_methods_reach_their_tools(ws: Workspace, tmp_path: Path) -> 
         "json",
         13,
     )
-    assert json.loads(target.read_text(encoding="utf-8"))["schema"] == 1
+    assert json.loads(target.read_text(encoding="utf-8"))["schema"] == 2
     typeset = tmp_path / "portfolio.pdf"
     exported = ws.export_report(report_id, str(typeset), "pdf")
     assert (exported.value.format, exported.value.seq) == ("pdf", 13)
@@ -606,3 +610,29 @@ def test_the_report_methods_reach_their_tools(ws: Workspace, tmp_path: Path) -> 
     assert ws.delete_report(report_id).value.id == made.value.id
     assert ws.delete_report(report_id, for_good=True).value.id == made.value.id
     assert ws.list_reports().value == []
+
+
+def test_the_report_source_methods_choose_the_stages_a_source_counts(ws: Workspace) -> None:
+    db = ws.database(FIXTURE_DB)
+    ps = ws.create_product_system("staged", db)
+    ps.create_process(
+        "assembly",
+        "assembly",
+        "unit",
+        "assembly",
+        metadata={"life_cycle_stage": "assembly"},
+    )
+    ps.update_product_system(reference_process="assembly")
+    report_id = str(ws.create_report("Staged", "").value.id)
+    with pytest.raises(Invalid):
+        ws.create_report_source(report_id, "one", str(ps.id))
+    pinned = ws.create_report_source(
+        report_id, "one", str(ps.id), reported_separately=ReportedSeparately(stages=[])
+    )
+    assert pinned.value.sources[0].reported_separately == ReportedSeparately(stages=[])
+    kept = ws.update_report_source(report_id, "one", label="Kept")
+    assert kept.value.sources[0].reported_separately == ReportedSeparately(stages=[])
+    with pytest.raises(Invalid):
+        ws.update_report_source(
+            report_id, "one", reported_separately=ReportedSeparately(stages=["assembly"])
+        )

@@ -1,16 +1,18 @@
-import { createContext, useContext, useState, type DragEvent, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { api } from '@/api/client'
 import { useReportWrite } from '@/api/queries'
-import type { HydratedReport, ReportDocument, ReportWritten, SectionItem } from '@/api/types'
+import type { HydratedReport, HydratedSection, ReportDocument, ReportWords, ReportWritten, SectionItem } from '@/api/types'
 import { freshId } from '@/editors/reports/drafts'
-import { blockMove, sectionMove, stepped } from '@/editors/reports/moves'
+import { blockMove, placesOf, sectionMove, stepped } from '@/editors/reports/moves'
+import { startDrag, type Dragged } from '@/editors/reports/outlineDrag'
+import { DropPlace, OutlineHandle } from '@/editors/reports/outlineHandle'
+import { useStepFocus } from '@/editors/reports/outlineFocus'
+import { sectionName } from '@/editors/reports/sections'
 import { useEditing } from '@/editors/reports/selection'
-import { cn } from '@/lib/utils'
+import { openingGroup, openingRefusal } from '@/editors/reports/settings'
 import { useIdentity } from '@/window/identity'
 
 const CONTROL = 'rounded-sm border px-1.5 py-0.5 text-xs disabled:opacity-50'
-
-type Dragged = { kind: 'block'; blockId: string } | { kind: 'section'; groupId: string }
 
 interface Dragging {
   held: Dragged | null
@@ -40,12 +42,6 @@ export function DraggingProvider({ children }: { children: ReactNode }) {
   return <DraggingContext.Provider value={{ held, hold: setHeld, ...moves }}>{children}</DraggingContext.Provider>
 }
 
-function startDrag(event: DragEvent<HTMLElement>, dragged: Dragged, hold: Dragging['hold']): void {
-  event.dataTransfer.setData('text/plain', dragged.kind === 'block' ? dragged.blockId : dragged.groupId)
-  event.dataTransfer.effectAllowed = 'move'
-  hold(dragged)
-}
-
 function useReportMoves(report: HydratedReport): {
   moveBlock: (blockId: string, groupId: string, slot: number) => void
   moveSection: (groupId: string, slot: number) => void
@@ -55,40 +51,26 @@ function useReportMoves(report: HydratedReport): {
   const { actor } = useIdentity()
   const write = useReportWrite<ReportWritten<ReportDocument>>(report.document.id)
   const document = report.document
+  const places = placesOf(document)
   const base = report.seq
   const moveBlock = (blockId: string, groupId: string, slot: number): void => {
-    const move = blockMove(document, blockId, groupId, slot)
+    const move = blockMove(places, blockId, groupId, slot)
     if (move === null) return
     write.mutate(() => api.moveReportBlock(document.id, blockId, { actor, base, group_id: move.groupId, position: move.position }))
   }
   const moveSection = (groupId: string, slot: number): void => {
-    const position = sectionMove(document, groupId, slot)
+    const position = sectionMove(places, groupId, slot)
     if (position === null) return
     write.mutate(() => api.changeReportGroup(document.id, groupId, { actor, base, position }))
   }
   const step = (id: string, by: -1 | 1): void => {
-    const move = stepped(document, id, by)
+    const move = stepped(places, id, by)
     if (move === null) return
     const position = move.position
     if (move.kind === 'block') write.mutate(() => api.moveReportBlock(document.id, id, { actor, base, group_id: move.groupId, position }))
     else write.mutate(() => api.changeReportGroup(document.id, id, { actor, base, position }))
   }
   return { moveBlock, moveSection, step, refusal: write.error === null ? null : write.error.message }
-}
-
-function DropPlace({ place, className, onDrop }: { place: string; className?: string; onDrop: () => void }) {
-  return (
-    <div
-      data-place={place}
-      aria-hidden="true"
-      className={cn('my-0.5 h-1 w-full rounded-sm bg-primary/30', className)}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        event.preventDefault()
-        onDrop()
-      }}
-    />
-  )
 }
 
 /**
@@ -142,85 +124,148 @@ function Row({
   onStep,
 }: {
   label: ReactNode
-  dragged: Dragged
+  dragged?: Dragged
   selected: boolean
   onSelect: () => void
-  onStep: (by: -1 | 1) => void
+  onStep?: (by: -1 | 1) => void
 }) {
   const { hold } = useDragging()
   return (
-    <button
-      type="button"
-      draggable
-      onClick={onSelect}
-      onDragStart={(event) => startDrag(event, dragged, hold)}
+    <OutlineHandle
+      className="w-full"
+      dragged={dragged}
+      selected={selected}
+      onSelect={onSelect}
+      onStep={onStep}
+      onDragStart={(event, dragged) => startDrag(event, dragged, hold)}
       onDragEnd={() => hold(null)}
-      onKeyDown={(event) => {
-        if (!event.altKey) return
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-        event.preventDefault()
-        onStep(event.key === 'ArrowUp' ? -1 : 1)
-      }}
-      className={cn(
-        'flex w-full items-center gap-1 rounded-sm px-1 py-0.5 text-left',
-        selected ? 'outline-2 outline-ring' : 'hover:outline-1 hover:outline-border',
-      )}
     >
-      <span aria-hidden="true" title="Drag" className="cursor-grab text-muted-foreground">
-        {'\u283f'}
-      </span>
       <span className="truncate">{label}</span>
-    </button>
+    </OutlineHandle>
   )
 }
 
-function itemLabel(item: SectionItem): ReactNode {
-  if (item.label === null) return item.caption
+function itemLabel(item: SectionItem, words: ReportWords): ReactNode {
+  if (item.label === null || item.number === null) return item.caption
   return (
     <>
-      {item.label === 'figure' ? 'Figure' : 'Table'} {item.number} {item.caption}
+      {item.label === 'figure' ? words.figure : words.table} {item.number} {item.caption}
     </>
   )
 }
 
+function ItemRows({
+  report,
+  group,
+  onStep,
+}: {
+  report: HydratedReport
+  group: HydratedSection
+  onStep: (id: string, by: -1 | 1) => void
+}) {
+  const { selection, select } = useEditing()
+  return (
+    <ol className="flex flex-col gap-1 pl-3">
+      {group.items.map((item, position) => (
+        <li key={item.id} className="flex flex-col gap-1">
+          <BlockPlace groupId={group.id} slot={position} where="outline" />
+          <Row
+            label={itemLabel(item, report.words)}
+            dragged={{ kind: 'block', blockId: item.id }}
+            selected={selection !== null && selection.kind === 'block' && selection.blockId === item.id}
+            onSelect={() => select({ kind: 'block', blockId: item.id })}
+            onStep={(by) => onStep(item.id, by)}
+          />
+        </li>
+      ))}
+      <li>
+        <BlockPlace groupId={group.id} slot={group.items.length} where="outline" />
+      </li>
+    </ol>
+  )
+}
+
 /**
- * The contents rail of the edit view: each section and each of its items as a row that selects,
- * drags and steps, a place a drag lands on between them, and *+ add a section* at the foot.
+ * The opening in the contents rail: a row that selects it and the rows of its blocks, which move
+ * into and out of it as the blocks of a section do. It stands first and moves nowhere.
+ */
+function OpeningRows({
+  report,
+  opening,
+  onStep,
+}: {
+  report: HydratedReport
+  opening: HydratedSection
+  onStep: (id: string, by: -1 | 1) => void
+}) {
+  const { selection, select } = useEditing()
+  return (
+    <li className="flex flex-col gap-1">
+      <Row
+        label={sectionName(opening)}
+        selected={selection !== null && selection.kind === 'section' && selection.groupId === opening.id}
+        onSelect={() => select({ kind: 'section', groupId: opening.id })}
+      />
+      <ItemRows report={report} group={opening} onStep={onStep} />
+    </li>
+  )
+}
+
+/** The opening a report gains while it holds none, and where it cannot, the reason why. */
+export function AddOpening({ report }: { report: HydratedReport }) {
+  const { select } = useEditing()
+  const { actor, unnamed } = useIdentity()
+  const write = useReportWrite<ReportWritten<ReportDocument>>(report.document.id)
+  const refusal = openingRefusal(report)
+  const add = () => {
+    const group = openingGroup(report)
+    write.mutate(() => api.addReportGroup(report.document.id, { actor, base: report.seq, group }), {
+      onSuccess: () => select({ kind: 'section', groupId: group.id }),
+    })
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 py-1">
+      <button type="button" className={CONTROL} disabled={unnamed || refusal !== null || write.isPending} onClick={add}>
+        Add an opening
+      </button>
+      {refusal === null ? null : <p className="text-xs text-muted-foreground">{refusal}</p>}
+      {write.error === null ? null : <p className="text-xs text-destructive">{write.error.message}</p>}
+    </div>
+  )
+}
+
+/**
+ * The contents rail of the edit view: the opening first where the report holds one, then each
+ * section and each of its items as a row that selects, drags and steps, a place a drag lands on
+ * between them, and *+ add a section* at the foot.
  */
 export function Outline({ report }: { report: HydratedReport }) {
   const { selection, select } = useEditing()
   const { step, refusal } = useDragging()
+  const places = placesOf(report.document)
+  const focusAfter = useStepFocus(report.document)
+  const stepRow = (id: string, by: -1 | 1): void => {
+    if (stepped(places, id, by) === null) return
+    focusAfter(id, 'handle')
+    step(id, by)
+  }
   return (
     <nav aria-label="Outline" className="flex flex-col gap-1 py-3 pr-2 pl-4 text-xs">
       <p className="font-semibold">Outline</p>
+      {report.opening === null ? <AddOpening report={report} /> : null}
       <ol className="flex flex-col gap-1">
+        {report.opening === null ? null : <OpeningRows report={report} opening={report.opening} onStep={stepRow} />}
         {report.sections.map((section, at) => (
           <li key={section.id} className="flex flex-col gap-1">
             <SectionPlace slot={at} />
             <Row
-              label={section.number + ' ' + section.title}
+              label={sectionName(section)}
               dragged={{ kind: 'section', groupId: section.id }}
               selected={selection !== null && selection.kind === 'section' && selection.groupId === section.id}
               onSelect={() => select({ kind: 'section', groupId: section.id })}
-              onStep={(by) => step(section.id, by)}
+              onStep={(by) => stepRow(section.id, by)}
             />
-            <ol className="flex flex-col gap-1 pl-3">
-              {section.items.map((item, position) => (
-                <li key={item.id} className="flex flex-col gap-1">
-                  <BlockPlace groupId={section.id} slot={position} where="outline" />
-                  <Row
-                    label={itemLabel(item)}
-                    dragged={{ kind: 'block', blockId: item.id }}
-                    selected={selection !== null && selection.kind === 'block' && selection.blockId === item.id}
-                    onSelect={() => select({ kind: 'block', blockId: item.id })}
-                    onStep={(by) => step(item.id, by)}
-                  />
-                </li>
-              ))}
-              <li>
-                <BlockPlace groupId={section.id} slot={section.items.length} where="outline" />
-              </li>
-            </ol>
+            <ItemRows report={report} group={section} onStep={stepRow} />
           </li>
         ))}
         <li>
@@ -245,7 +290,8 @@ export function AddSection({ report }: { report: HydratedReport }) {
         api.addReportGroup(report.document.id, {
           actor,
           base: report.seq,
-          group: { id: groupId, title: 'New section', description: '', blocks: [] },
+          group: { id: groupId, title: 'New section', description: '', place: 'section', blocks: [] },
+          position: report.document.groups.length,
         }),
       { onSuccess: () => select({ kind: 'section', groupId }) },
     )

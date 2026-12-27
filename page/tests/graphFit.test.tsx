@@ -7,13 +7,14 @@ import { api } from '@/api/client'
 import type { LogEntry, ProductSystem } from '@/api/types'
 import { ModelGraph } from '@/editors/graph/ModelGraph'
 import { READABLE_ZOOM } from '@/editors/graph/layout'
+import { placeRows } from '@/editors/graph/stageLabels'
 import { paths } from '@/lib/paths'
 import { useUi } from '@/store/ui'
 import { ISLAND_GAP, useClearance } from '@/window/clearance'
 import { useSheetTop } from '@/window/cover'
 import { Slot, SlotsProvider } from '@/window/slots'
 import { runCanvas } from '@/window/shortcuts'
-import { CARD, layoutAnswer } from './placements'
+import { CARD, layoutAnswer, type StageAnswer } from './placements'
 import log from './fixtures/log.json'
 import system from './fixtures/system.json'
 
@@ -22,6 +23,7 @@ type Moves = {
   onMoveStart?: (event: MouseEvent | null, viewport: Viewport) => void
   onMove?: (event: MouseEvent | null, viewport: Viewport) => void
   onNodeDragStart?: () => void
+  minZoom?: number
 }
 
 const moved = vi.hoisted(() => vi.fn())
@@ -148,7 +150,7 @@ it('fits the drawing clear of the islands, at no more than full size', async () 
   expect(moved.mock.calls[0][0]).toEqual({ x: 354 - 200, y: 379 - 150, zoom: 1 })
 })
 
-it('never fits the whole drawing below the readable zoom, holding the reference card at the right of the clear area', async () => {
+it('never fits the whole drawing below the readable zoom, holding the reference card 24 px inside the right of the clear area', async () => {
   useClearance.setState({ clearance: { top: 122, right: 384, bottom: 132, left: 68 } })
   boxes.all = { x: 0, y: 0, width: 2260, height: 370 }
   boxes.reference = { x: 1990, y: 90, width: 270, height: 190 }
@@ -156,7 +158,7 @@ it('never fits the whole drawing below the readable zoom, holding the reference 
   await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
   const [view] = moved.mock.calls[0]
   expect(view.zoom).toBe(0.5)
-  expect(view.x + (boxes.reference.x + boxes.reference.width) * view.zoom).toBeCloseTo(640)
+  expect(view.x + (boxes.reference.x + boxes.reference.width) * view.zoom).toBeCloseTo(640 - 24)
   expect(view.y).toBeCloseTo(379 - 185 * 0.5)
 })
 
@@ -359,6 +361,26 @@ it('focuses the reference process clear of the islands, at no more than full siz
   expect(moved.mock.calls[1][0]).toEqual({ x: 354 - 260, y: 379 - 150, zoom: 1 })
 })
 
+it('zooms to a card from 50 % to 100 %, clear of the islands, and stops following', async () => {
+  useClearance.setState({ clearance: { top: 122, right: 384, bottom: 132, left: 68 } })
+  boxes.reference = { x: 120, y: 40, width: 280, height: 220 }
+  render(<Graph client={new QueryClient()} />)
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+  act(() => runCanvas({ zoom: 'widget' }))
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
+  expect(moved.mock.calls[1][0]).toEqual({ x: 354 - 140 - 120, y: 379 - 110 - 40, zoom: 1 })
+  expect(await screen.findByRole('button', { name: /Follow the build/ })).toBeInTheDocument()
+})
+
+it('zooms a card too large for 100 % down to no less than 50 %', async () => {
+  boxes.reference = { x: 0, y: 0, width: 3000, height: 200 }
+  render(<Graph client={new QueryClient()} />)
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+  act(() => runCanvas({ zoom: 'widget' }))
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
+  expect(moved.mock.calls[1][0].zoom).toBe(0.5)
+})
+
 function wideDrawing(): void {
   useClearance.setState({ clearance: { top: 122, right: 384, bottom: 132, left: 68 } })
   boxes.all = { x: 0, y: 0, width: 2260, height: 370 }
@@ -373,9 +395,9 @@ it('shows the whole drawing below the readable zoom when the person asks to fit 
   fireEvent.click(screen.getByRole('button', { name: 'Fit the graph' }))
   await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
   const [view] = moved.mock.calls[1]
-  expect(view.zoom).toBeCloseTo(572 / 2260)
-  expect(view.x).toBeCloseTo(68 + 572 / 2 - 1130 * view.zoom)
-  expect(view.y).toBeCloseTo(122 + 514 / 2 - 185 * view.zoom)
+  expect(view.zoom).toBeCloseTo(524 / 2260)
+  expect(view.x).toBeCloseTo(68 + 24 + 524 / 2 - 1130 * view.zoom)
+  expect(view.y).toBeCloseTo(122 + 24 + 466 / 2 - 185 * view.zoom)
   expect(screen.queryByRole('button', { name: 'Follow the build' })).not.toBeInTheDocument()
 })
 
@@ -388,12 +410,12 @@ it('holds the whole drawing when an island opens after the person fit the graph'
   act(() => useClearance.getState().setClearance({ top: 122, right: 424, bottom: 132, left: 68 }))
   await waitFor(() => expect(moved).toHaveBeenCalledTimes(3))
   const [view] = moved.mock.calls[2]
-  expect(view.zoom).toBeCloseTo(532 / 2260)
+  expect(view.zoom).toBeCloseTo(484 / 2260)
   expect(view.zoom).toBeLessThan(READABLE_ZOOM)
-  expect(view.x + (boxes.all.x + boxes.all.width) * view.zoom).toBeLessThanOrEqual(1024 - 424)
+  expect(view.x + (boxes.all.x + boxes.all.width) * view.zoom).toBeLessThanOrEqual(1024 - 424 - 24)
 })
 
-it('fits at the readable zoom again from Follow the build once a move paused following', async () => {
+it('fits at the readable zoom again with the reference card 24 px inside the right of the clear area once a move paused following', async () => {
   wideDrawing()
   render(<Graph client={new QueryClient()} />)
   await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
@@ -405,7 +427,7 @@ it('fits at the readable zoom again from Follow the build once a move paused fol
   fireEvent.click(follow)
   await waitFor(() => expect(moved).toHaveBeenCalledTimes(3))
   expect(moved.mock.calls[2][0].zoom).toBe(READABLE_ZOOM)
-  expect(moved.mock.calls[2][0].x + (boxes.reference.x + boxes.reference.width) * READABLE_ZOOM).toBeCloseTo(1024 - 384)
+  expect(moved.mock.calls[2][0].x + (boxes.reference.x + boxes.reference.width) * READABLE_ZOOM).toBeCloseTo(1024 - 384 - 24)
 })
 
 it('fits the whole drawing from the shortcut that fits the graph', async () => {
@@ -414,7 +436,118 @@ it('fits the whole drawing from the shortcut that fits the graph', async () => {
   await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
   act(() => runCanvas('fit'))
   await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
-  expect(moved.mock.calls[1][0].zoom).toBeCloseTo(572 / 2260)
+  expect(moved.mock.calls[1][0].zoom).toBeCloseTo(524 / 2260)
+})
+
+it('fits a drawing too wide for 20 % below it, and lets the person zoom out as far', async () => {
+  boxes.all = { x: 0, y: 0, width: 6800, height: 502 }
+  render(<Graph client={new QueryClient()} />)
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole('button', { name: 'Fit the graph' }))
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
+  const view = moved.mock.calls.at(-1)![0]
+  expect(view.zoom).toBeCloseTo(952 / 6800)
+  await waitFor(() => expect(flowProps.current.minZoom).toBeCloseTo(952 / 6800))
+  expect(flowProps.current.minZoom).toBe(view.zoom)
+})
+
+it('returns the canvas floor to 20 % on another system', async () => {
+  boxes.all = { x: 0, y: 0, width: 6800, height: 502 }
+  const client = new QueryClient()
+  const view = render(<Graph client={client} />)
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole('button', { name: 'Fit the graph' }))
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(flowProps.current.minZoom).toBeCloseTo(952 / 6800))
+  view.rerender(<Graph client={client} product={{ ...doc, id: 'another' }} />)
+  await waitFor(() => expect(flowProps.current.minZoom).toBe(0.2))
+})
+
+it('moves nothing when the clear area leaves no room', async () => {
+  canvas.width = 100
+  render(<Graph client={new QueryClient()} />)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(moved).not.toHaveBeenCalled()
+})
+
+const STAGED: StageAnswer = {
+  stages: [
+    { stage: 'assembly', codes: ['widget'], regions: [{ x: 0, y: 0, width: 300, height: 200 }] },
+    { stage: 'materials', codes: ['frame'], regions: [{ x: 400, y: 0, width: 300, height: 200 }] },
+  ],
+  shared_suppliers: [],
+}
+
+const STAGED_LABELS = STAGED.stages.map((stage) => ({
+  stage: stage.stage,
+  region: stage.regions[0]!,
+  full: 2000,
+  pill: { width: 160, height: 34 },
+}))
+
+function measuring(tab: number): () => void {
+  const original = Element.prototype.getBoundingClientRect
+  const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const data = (this as HTMLElement).dataset
+    if (data.measureTab !== undefined) return { left: 0, top: 0, right: tab, bottom: 16, width: tab, height: 16, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    if (data.measurePill !== undefined) return { left: 0, top: 0, right: 160, bottom: 34, width: 160, height: 34, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    return original.call(this)
+  })
+  return () => spy.mockRestore()
+}
+
+async function fitsTheGraph(): Promise<Viewport> {
+  render(<Graph client={new QueryClient()} />)
+  await waitFor(() => expect(moved).toHaveBeenCalled())
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  moved.mockClear()
+  fireEvent.click(screen.getByRole('button', { name: 'Fit the graph' }))
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+  return moved.mock.calls[0][0]
+}
+
+it('holds every stage label inside the clear area when it fits the graph', async () => {
+  useClearance.setState({ clearance: { top: 122, right: 384, bottom: 132, left: 68 } })
+  boxes.all = { x: 0, y: 0, width: 700, height: 540 }
+  vi.mocked(api.layout).mockImplementation(async () => layoutAnswer(doc, STAGED))
+  const restore = measuring(2000)
+  try {
+    const view = await fitsTheGraph()
+    const placed = placeRows(STAGED_LABELS, view.zoom, 0)
+    for (const pill of placed) {
+      const left = view.x + pill.x * view.zoom
+      const top = view.y + pill.y * view.zoom
+      expect(left).toBeGreaterThanOrEqual(68 + 24)
+      expect(left + pill.width).toBeLessThanOrEqual(1024 - 384 - 24)
+      expect(top).toBeGreaterThanOrEqual(122 + 24)
+      expect(top + 34).toBeLessThanOrEqual(768 - 132 - 24)
+    }
+  } finally {
+    restore()
+  }
+})
+
+it('fits with no reserve where the labels sit in their boxes', async () => {
+  useClearance.setState({ clearance: { top: 122, right: 384, bottom: 132, left: 68 } })
+  boxes.all = { x: 0, y: 0, width: 700, height: 200 }
+  const restore = measuring(100)
+  try {
+    vi.mocked(api.layout).mockImplementation(async () => layoutAnswer(doc, STAGED))
+    const first = render(<Graph client={new QueryClient()} />)
+    await waitFor(() => expect(moved).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    moved.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Fit the graph' }))
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+    const withLabels = moved.mock.calls[0][0]
+    first.unmount()
+    moved.mockClear()
+    vi.mocked(api.layout).mockImplementation(async () => layoutAnswer(doc))
+    const view = await fitsTheGraph()
+    expect(view).toEqual(withLabels)
+  } finally {
+    restore()
+  }
 })
 
 describe('the sheet the narrow inspector opens over the canvas', () => {
@@ -449,7 +582,7 @@ describe('the sheet the narrow inspector opens over the canvas', () => {
 
   it('pans just enough, at the zoom it holds, to hold the chosen card header above the sheet', async () => {
     viewport.x = left
-    viewport.y = 100
+    viewport.y = sheetTop
     await drawn(paths.process(doc.id, 'widget'))
     act(() => useUi.setState({ sheetOpen: true }))
     await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
@@ -459,7 +592,7 @@ describe('the sheet the narrow inspector opens over the canvas', () => {
 
   it('leaves a card header the sheet does not cover where it is', async () => {
     viewport.x = left
-    viewport.y = -200
+    viewport.y = 0
     await drawn(paths.process(doc.id, 'widget'))
     act(() => useUi.setState({ sheetOpen: true }))
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -484,7 +617,7 @@ describe('the sheet the narrow inspector opens over the canvas', () => {
 
   it('does not recentre while the person pans, or when the sheet is measured again after it moved', async () => {
     viewport.x = left
-    viewport.y = 100
+    viewport.y = sheetTop
     await drawn(paths.process(doc.id, 'widget'))
     act(() => useUi.setState({ sheetOpen: true }))
     await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
@@ -496,7 +629,7 @@ describe('the sheet the narrow inspector opens over the canvas', () => {
 
   it('pans again to the same card when the sheet is reopened on it', async () => {
     viewport.x = left
-    viewport.y = 100
+    viewport.y = sheetTop
     await drawn(paths.process(doc.id, 'widget'))
     act(() => useUi.setState({ sheetOpen: true }))
     await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
@@ -586,5 +719,53 @@ describe('the sheet the narrow inspector opens over the canvas', () => {
     act(() => useUi.setState({ sheetOpen: true }))
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(moved).not.toHaveBeenCalled()
+  })
+
+  it('fits the whole drawing above an open sheet', async () => {
+    canvas.width = 700
+    canvas.height = 800
+    useSheetTop.setState({ sheetTop: 500 })
+    useUi.setState({ sheetOpen: true })
+    render(<Graph client={new QueryClient()} />)
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Fit the graph' }))
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
+    const view = moved.mock.calls.at(-1)![0]
+    expect(view.y + (boxes.all.y + boxes.all.height) * view.zoom).toBeLessThanOrEqual(500 - 12 - 24)
+    expect(view.y + boxes.all.y * view.zoom).toBeGreaterThanOrEqual(12 + 24)
+  })
+
+  it('frames a card above an open sheet on Zoom to card', async () => {
+    canvas.width = 700
+    canvas.height = 800
+    useSheetTop.setState({ sheetTop: 500 })
+    useUi.setState({ sheetOpen: true })
+    boxes.reference = { x: 0, y: 0, width: 200, height: 100 }
+    render(<Graph client={new QueryClient()} />)
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+    act(() => runCanvas({ zoom: 'widget' }))
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
+    const view = moved.mock.calls.at(-1)![0]
+    expect(view.y + (boxes.reference.y + boxes.reference.height) * view.zoom).toBeLessThanOrEqual(500 - 12 - 24)
+  })
+
+  it('fits as without the sheet where it leaves no room above it', async () => {
+    canvas.width = 700
+    canvas.height = 800
+    useSheetTop.setState({ sheetTop: 40 })
+    useUi.setState({ sheetOpen: true })
+    const covered = render(<Graph client={new QueryClient()} />)
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Fit the graph' }))
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
+    const withSheet = moved.mock.calls.at(-1)![0]
+    covered.unmount()
+    moved.mockClear()
+    useSheetTop.setState({ sheetTop: null })
+    render(<Graph client={new QueryClient()} />)
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Fit the graph' }))
+    await waitFor(() => expect(moved).toHaveBeenCalledTimes(2))
+    expect(withSheet).toEqual(moved.mock.calls.at(-1)![0])
   })
 })

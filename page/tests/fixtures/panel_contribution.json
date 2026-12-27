@@ -1,0 +1,238 @@
+{
+  "_meta": {
+    "ecosemantic/panel": {
+      "again": null,
+      "body": {
+        "charts": [
+          {
+            "form": "bars",
+            "panels": [
+              {
+                "bars": [
+                  {
+                    "credit": false,
+                    "end": 1.0,
+                    "key": "4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
+                    "label": "electricity production [GLO]",
+                    "printed": "3.200",
+                    "share": "76.96 %",
+                    "start": 0.0
+                  },
+                  {
+                    "credit": false,
+                    "end": 0.268125,
+                    "key": "4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
+                    "label": "steel production [GLO]",
+                    "printed": "0.8580",
+                    "share": "20.63 %",
+                    "start": 0.0
+                  },
+                  {
+                    "credit": false,
+                    "end": 0.03125,
+                    "key": "widget",
+                    "label": "widget assembly [GLO]",
+                    "printed": "0.1000",
+                    "share": "2.41 %",
+                    "start": 0.0
+                  }
+                ],
+                "heading": "By process (kg CO2-Eq)",
+                "scale": {
+                  "high": 3.2,
+                  "low": 0.0,
+                  "ticks": [
+                    {
+                      "at": 0.0,
+                      "printed": "0"
+                    },
+                    {
+                      "at": 0.3125,
+                      "printed": "1"
+                    },
+                    {
+                      "at": 0.625,
+                      "printed": "2"
+                    },
+                    {
+                      "at": 0.9375,
+                      "printed": "3"
+                    }
+                  ],
+                  "zero": 0.0
+                },
+                "separate": []
+              }
+            ],
+            "ring": null,
+            "total": ""
+          }
+        ],
+        "facts": [
+          "per 1 unit widget",
+          "Base case",
+          "gwp: Climate change",
+          "fixture"
+        ],
+        "headline": {
+          "printed": "4.158",
+          "unit": "kg CO2-Eq"
+        },
+        "notes": [],
+        "rows": [
+          {
+            "key": "4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
+            "label": "electricity production [GLO]",
+            "level": 0,
+            "printed": "3.200",
+            "separate": false,
+            "share": "76.96 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
+            "label": "steel production [GLO]",
+            "level": 0,
+            "printed": "0.8580",
+            "separate": false,
+            "share": "20.63 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "widget",
+            "label": "widget assembly [GLO]",
+            "level": 0,
+            "printed": "0.1000",
+            "separate": false,
+            "share": "2.41 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "rows_heading": "By process",
+        "title": "widget",
+        "warnings": [],
+        "words": {
+          "amount": "Amount",
+          "appendix": "Appendix",
+          "base": "Base",
+          "case": "Case",
+          "central": "central 95 %",
+          "change": "Change",
+          "contents": "Contents",
+          "continued": "continued",
+          "draft_version": "Draft \u00b7 version",
+          "figure": "Figure",
+          "median": "Median",
+          "reported": "Reported",
+          "running": "Running total",
+          "share": "Share",
+          "sources": "Sources",
+          "stage": "Stage",
+          "supplies": "Supplies",
+          "table": "Table",
+          "total": "Total",
+          "variation": "Change",
+          "version": "version"
+        }
+      },
+      "place": "This computer",
+      "reports": "some",
+      "result": "the contribution by process to the impact of widget (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9) by gwp > climate change > GWP100, case Base case"
+    }
+  },
+  "structuredContent": {
+    "hint": null,
+    "value": {
+      "at_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+      "by": "process",
+      "credit_inside": [],
+      "credit_loops": [],
+      "cut": {
+        "below": 0,
+        "below_burdens": 0.0,
+        "below_credits": 0.0,
+        "cutoff": 0.001,
+        "unlisted": 0,
+        "unlisted_burdens": 0.0,
+        "unlisted_credits": 0.0
+      },
+      "database": {
+        "elementary_flows": "fixture-biosphere",
+        "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+        "name": "fixture",
+        "revision": null,
+        "scheme": "olca",
+        "system_model": "unit process",
+        "version": "1"
+      },
+      "linked_credit_loops": [],
+      "method": {
+        "caveat": null,
+        "direction": null,
+        "id": "m_bff077f3bd",
+        "impact_category": "climate change",
+        "impact_method": "gwp",
+        "indicator": "GWP100",
+        "spec": "fixture > gwp > climate change > GWP100",
+        "tuple": [
+          "fixture",
+          "gwp",
+          "climate change",
+          "GWP100"
+        ],
+        "unit": "kg CO2-Eq"
+      },
+      "processes": [
+        {
+          "fraction": 0.7696007696007696,
+          "location": "GLO",
+          "name": "electricity production",
+          "rank": 1,
+          "ref": {
+            "database": "fixture",
+            "id": "4a018168-2ca8-56de-a7f7-c7ce8f6a5040_81c36885-6d13-58e3-ba9a-869123a0f84c",
+            "kind": "background"
+          },
+          "reference_product": "electricity",
+          "score": 3.2
+        },
+        {
+          "fraction": 0.20634920634920637,
+          "location": "GLO",
+          "name": "steel production",
+          "rank": 2,
+          "ref": {
+            "database": "fixture",
+            "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+            "kind": "background"
+          },
+          "reference_product": "steel",
+          "score": 0.8580000000000001
+        },
+        {
+          "fraction": 0.02405002405002405,
+          "location": "GLO",
+          "name": "widget assembly",
+          "rank": 3,
+          "ref": {
+            "code": "widget",
+            "kind": "foreground"
+          },
+          "reference_product": "widget",
+          "score": 0.1
+        }
+      ],
+      "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+      "total": {
+        "method_id": "m_bff077f3bd",
+        "unit": "kg CO2-Eq",
+        "value": 4.158
+      },
+      "variant": null
+    },
+    "view_url": null
+  }
+}

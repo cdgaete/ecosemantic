@@ -18,6 +18,7 @@ import databases from './fixtures/databases.json'
 import elementaryFlow from './fixtures/elementary_flow.json'
 import elementaryFlows from './fixtures/elementary_flows.json'
 import backgroundProcess from './fixtures/background_process.json'
+import words from './fixtures/words.json'
 
 const doc = system.value as ProductSystem
 const widget = doc.processes.find((p) => p.code === 'widget')!
@@ -26,6 +27,9 @@ const steel = widget.exchanges.find((e) => e.type === 'product' && e.input?.kind
 const flows = elementaryFlows as Answer<ElementaryFlow[]>
 const river = flows.value.find((flow) => flow.name === 'Water, river')!
 const fossil = flows.value.find((flow) => flow.name === 'Carbon dioxide, fossil')!
+const wordsDoc = words.value as ProductSystem
+const wordsWidget = wordsDoc.processes.find((p) => p.code === 'widget')!
+const wordsSink = wordsDoc.processes.find((p) => p.code === 'sink')!
 
 const drawn = vi.hoisted(() => ({ system: null as unknown as ProductSystem, held: null as Promise<Answer<Arrangement>> | null, failure: null as Error | null, variant: null as unknown as ProductSystem | null, variantFailure: null as Error | null }))
 
@@ -126,23 +130,21 @@ it('names the flow type and compartment of an elementary flow once the flow is a
   expect(outputs.textContent).toContain(widget.reference_product)
 })
 
-it('lists the rows of each section in the order its placement gives', async () => {
+it('lists the production first among outputs and the other rows in the process order', async () => {
   const base = layoutAnswer(doc)
   const cards = base.value.cards.map((card) => (card.code === 'widget' ? { ...card, inputs: [...card.inputs].reverse(), outputs: [...card.outputs].reverse() } : card))
   drawn.held = Promise.resolve({ ...base, value: { ...base.value, cards } })
-  const widgetCard = cards.find((card) => card.code === 'widget')!
-  const named = (id: string) => widget.exchanges.find((e) => e.id === id)!.name
   renderRows()
   await screen.findByText('Inputs')
   const inputs = await waitFor(() => {
     expect(rowsOf('Inputs').length).toBeGreaterThan(1)
     return rowsOf('Inputs')
   })
-  expect(inputs[0]).toContain(named(widgetCard.inputs[0].exchange_id))
-  expect(inputs[inputs.length - 1]).toContain(named(widgetCard.inputs[widgetCard.inputs.length - 1].exchange_id))
+  const products = widget.exchanges.filter((e) => e.type === 'product')
+  products.forEach((e, at) => expect(inputs[at]).toContain(e.name))
   const outputs = rowsOf('Outputs')
-  expect(outputs[0]).toContain(co2.name)
-  expect(outputs[1]).toContain(widget.reference_product)
+  expect(outputs[0]).toContain(widget.reference_product)
+  expect(outputs[1]).toContain(co2.name)
 })
 
 it('reads each exchange’s distribution in the unit its amount is in, and none where it has none', async () => {
@@ -405,4 +407,82 @@ it('leaves the revealing of the chosen card to the inspector below 768 px', asyn
   } finally {
     window.innerWidth = 1024
   }
+})
+
+it('puts each exchange of the words on the side its word gives, with its tag', async () => {
+  drawn.system = wordsDoc
+  renderRows(wordsDoc, wordsWidget)
+  await screen.findByText('Inputs')
+  const inputs = sectionOf('Inputs')
+  const outputs = sectionOf('Outputs')
+  const steelInput = rowsOf('Inputs').find((row) => row.includes('steel'))!
+  expect(steelInput).not.toContain('Avoided product')
+  expect(steelInput).not.toContain('Waste')
+  expect(steelInput).not.toContain('Avoided waste')
+  const avoidedWaste = rowsOf('Inputs').find((row) => row.includes('scrap, avoided'))!
+  expect(avoidedWaste).toContain('Avoided waste')
+  expect(rowsOf('Inputs')).toHaveLength(2)
+  expect(rowsOf('Outputs')).toHaveLength(5)
+  const avoidedProduct = rowsOf('Outputs').find((row) => row.includes('steel, avoided'))!
+  expect(avoidedProduct).toContain('Avoided product')
+  const sent = rowsOf('Outputs').find((row) => row.includes('scrap') && !row.includes('avoided') && !row.includes('landfill'))!
+  expect(sent).toContain('Waste')
+  const landed = rowsOf('Outputs').find((row) => row.includes('scrap to landfill'))!
+  expect(landed).toContain('Waste')
+  const production = rowsOf('Outputs')[0]
+  expect(production).toContain(wordsWidget.reference_product)
+  expect(production).not.toContain('Waste')
+  expect(production).not.toContain('Avoided')
+  const emission = rowsOf('Outputs').find((row) => row.includes(co2.name))!
+  expect(emission).not.toContain('Avoided')
+  expect(emission).not.toContain('Waste')
+  expect(within(inputs).getByText('Avoided waste')).toBeInTheDocument()
+  expect(within(outputs).getByText('Avoided product')).toBeInTheDocument()
+  expect(within(outputs).getAllByText('Waste')).toHaveLength(2)
+  const wasteTag = within(outputs).getAllByText('Waste')[0]
+  expect(wasteTag.parentElement?.textContent).toContain('scrap')
+  expect(wasteTag.parentElement?.className).not.toContain('flex')
+})
+
+it('lists a treatment’s reference first among its inputs', async () => {
+  drawn.system = wordsDoc
+  renderRows(wordsDoc, wordsSink)
+  await screen.findByText('Inputs')
+  const inputs = rowsOf('Inputs')
+  expect(inputs[0]).toContain(wordsSink.reference_product)
+  expect(rowsOf('Outputs')).toHaveLength(1)
+  expect(rowsOf('Outputs')[0]).toContain(co2.name)
+})
+
+it('leaves every amount as written without a minus sign', async () => {
+  drawn.system = wordsDoc
+  renderRows(wordsDoc, wordsWidget)
+  await screen.findByText('Inputs')
+  for (const row of [...rowsOf('Inputs'), ...rowsOf('Outputs')]) expect(row).not.toMatch(/-\d/)
+})
+
+it('shows a turned amount with its minus sign', async () => {
+  const turned = {
+    ...wordsDoc,
+    processes: wordsDoc.processes.map((p) =>
+      p.code === 'widget'
+        ? { ...p, exchanges: p.exchanges.map((e) => (e.name === 'scrap to landfill' ? { ...e, amount: -0.04 } : e)) }
+        : p,
+    ),
+  }
+  drawn.system = turned
+  renderRows(turned, turned.processes.find((p) => p.code === 'widget')!)
+  await screen.findByText('Inputs')
+  const row = screen.getByText('scrap to landfill').closest('tr')!
+  expect(row.textContent).toContain('-0.04')
+})
+
+it('tags a treatment in the editor head by its name on both of its pages', async () => {
+  vi.mocked(api.system).mockResolvedValueOnce({ ...(system as unknown as SystemRead), value: wordsDoc, open_requests: 0, hint: null, view_url: null })
+  renderAt(`/systems/${wordsDoc.id}/processes/sink/general`, <App router={false} />)
+  const general = await screen.findByRole('heading', { name: /General information – scrap treatment/ })
+  expect(within(general).getByText('Treats waste')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: 'Inputs/Outputs' }))
+  const io = await screen.findByRole('heading', { name: /Inputs.Outputs – scrap treatment/ })
+  expect(within(io).getByText('Treats waste')).toBeInTheDocument()
 })

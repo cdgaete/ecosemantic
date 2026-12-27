@@ -1,0 +1,721 @@
+{
+  "_meta": {
+    "ecosemantic/panel": {
+      "again": null,
+      "body": null,
+      "place": "This computer",
+      "reports": "some",
+      "result": null
+    }
+  },
+  "structuredContent": {
+    "hint": null,
+    "history_url": null,
+    "pdf_url": null,
+    "value": {
+      "about": "fixture \u00b7 4 sources",
+      "blocks": {
+        "about": {
+          "check": {
+            "bare_numbers": [],
+            "causes": [
+              "prompt_unanswered"
+            ],
+            "claim_errors": [],
+            "missing": [
+              "the text is still to be written: Write about the mix."
+            ],
+            "moved": [],
+            "moved_sources": [],
+            "open_points": [
+              "the text is still to be written: Write about the mix."
+            ],
+            "rendered": null,
+            "staleness": "none",
+            "terms": {}
+          },
+          "form": "prose",
+          "id": "about",
+          "kind": "narrative",
+          "moved": [],
+          "parts": [],
+          "prompt": "Write about the mix.",
+          "runs": null,
+          "title": "What the footprint is made of"
+        }
+      },
+      "check": {
+        "boundaries": [
+          {
+            "alias": "widget",
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counted_avoided": [],
+            "counts_avoided": false,
+            "decided": true,
+            "separates_avoided": false,
+            "stages_out": [],
+            "taken": {},
+            "unmarked": []
+          },
+          {
+            "alias": "lighter",
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counted_avoided": [],
+            "counts_avoided": false,
+            "decided": true,
+            "separates_avoided": false,
+            "stages_out": [],
+            "taken": {},
+            "unmarked": []
+          },
+          {
+            "alias": "avoided",
+            "counted": [],
+            "counted_avoided": [],
+            "counts_avoided": false,
+            "decided": true,
+            "separates_avoided": true,
+            "stages_out": [],
+            "taken": {},
+            "unmarked": []
+          },
+          {
+            "alias": "counted",
+            "counted": [],
+            "counted_avoided": [],
+            "counts_avoided": true,
+            "decided": true,
+            "separates_avoided": false,
+            "stages_out": [],
+            "taken": {},
+            "unmarked": []
+          }
+        ],
+        "gates": [],
+        "id": "055d6cf0-dbe4-4468-8e73-89eaff22b7df",
+        "incomplete": [
+          {
+            "block_id": "about",
+            "causes": [
+              "prompt_unanswered"
+            ],
+            "kind": "narrative",
+            "reason": "the text is still to be written: Write about the mix.",
+            "state": "unavailable"
+          }
+        ],
+        "narratives": [
+          {
+            "block_id": "about",
+            "moved": [],
+            "moved_sources": [],
+            "open_points": [
+              "the text is still to be written: Write about the mix."
+            ],
+            "staleness": "none"
+          }
+        ],
+        "open": [],
+        "passed": false,
+        "seq": 1,
+        "sources": [
+          {
+            "alias": "widget",
+            "avoided": [],
+            "avoided_label": null,
+            "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "current": true,
+            "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+            "database": {
+              "elementary_flows": "fixture-biosphere",
+              "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+              "name": "fixture",
+              "revision": null,
+              "scheme": "olca",
+              "system_model": "unit process",
+              "version": "1"
+            },
+            "decided": true,
+            "label": "widget",
+            "metadata": {
+              "boundary": "Cradle to gate",
+              "declared_unit": "one finished widget"
+            },
+            "name": "widget",
+            "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+            "quantity": 1.0,
+            "reason": null,
+            "reference_product": "widget",
+            "reported_separately": {
+              "avoided_products": null,
+              "label": "",
+              "stages": []
+            },
+            "role": "reference",
+            "separates_avoided": false,
+            "short_hash": "209323\u202690d9",
+            "stages_out": [],
+            "state": "ok",
+            "unit": "unit",
+            "variant": null
+          },
+          {
+            "alias": "lighter",
+            "avoided": [],
+            "avoided_label": null,
+            "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "current": true,
+            "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+            "database": {
+              "elementary_flows": "fixture-biosphere",
+              "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+              "name": "fixture",
+              "revision": null,
+              "scheme": "olca",
+              "system_model": "unit process",
+              "version": "1"
+            },
+            "decided": true,
+            "label": "lighter",
+            "metadata": {},
+            "name": "widget",
+            "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+            "quantity": 1.0,
+            "reason": null,
+            "reference_product": "widget",
+            "reported_separately": {
+              "avoided_products": null,
+              "label": "",
+              "stages": []
+            },
+            "role": "case",
+            "separates_avoided": false,
+            "short_hash": "209323\u202690d9",
+            "stages_out": [],
+            "state": "ok",
+            "unit": "unit",
+            "variant": "lighter"
+          },
+          {
+            "alias": "avoided",
+            "avoided": [
+              "steel, avoided",
+              "scrap, avoided"
+            ],
+            "avoided_label": "Avoided products",
+            "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+            "counted": [],
+            "counts_avoided": false,
+            "current": true,
+            "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+            "database": {
+              "elementary_flows": "fixture-biosphere",
+              "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+              "name": "fixture",
+              "revision": null,
+              "scheme": "olca",
+              "system_model": "unit process",
+              "version": "1"
+            },
+            "decided": true,
+            "label": "Words reported separately",
+            "metadata": {},
+            "name": "words",
+            "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+            "quantity": 1.0,
+            "reason": null,
+            "reference_product": "widget",
+            "reported_separately": {
+              "avoided_products": true,
+              "label": "",
+              "stages": []
+            },
+            "role": null,
+            "separates_avoided": true,
+            "short_hash": "5edba0\u20268bdb",
+            "stages_out": [],
+            "state": "ok",
+            "unit": "unit",
+            "variant": null
+          },
+          {
+            "alias": "counted",
+            "avoided": [
+              "steel, avoided",
+              "scrap, avoided"
+            ],
+            "avoided_label": null,
+            "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+            "counted": [],
+            "counts_avoided": true,
+            "current": true,
+            "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+            "database": {
+              "elementary_flows": "fixture-biosphere",
+              "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+              "name": "fixture",
+              "revision": null,
+              "scheme": "olca",
+              "system_model": "unit process",
+              "version": "1"
+            },
+            "decided": true,
+            "label": "Words counted",
+            "metadata": {},
+            "name": "words",
+            "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+            "quantity": 1.0,
+            "reason": null,
+            "reference_product": "widget",
+            "reported_separately": {
+              "avoided_products": false,
+              "label": "",
+              "stages": []
+            },
+            "role": null,
+            "separates_avoided": false,
+            "short_hash": "5edba0\u20268bdb",
+            "stages_out": [],
+            "state": "ok",
+            "unit": "unit",
+            "variant": null
+          }
+        ],
+        "sources_current": 4
+      },
+      "document": {
+        "cover": {
+          "author": "",
+          "client": "",
+          "date": "",
+          "version": ""
+        },
+        "description": "A study whose text is still to be written",
+        "groups": [
+          {
+            "blocks": [
+              {
+                "body": "",
+                "declared_ranks": [],
+                "declared_signs": [],
+                "id": "about",
+                "kind": "narrative",
+                "pinned": {},
+                "pinned_hashes": {},
+                "pinned_sources": {},
+                "prompt": "Write about the mix.",
+                "title": "What the footprint is made of",
+                "width": "full"
+              }
+            ],
+            "description": "What the sources say",
+            "id": "findings",
+            "place": "section",
+            "title": "Findings"
+          }
+        ],
+        "id": "055d6cf0-dbe4-4468-8e73-89eaff22b7df",
+        "images": {},
+        "language": "en",
+        "look": null,
+        "settings": {
+          "accent": null,
+          "appendix": null,
+          "contents": null,
+          "margins": null,
+          "paper": null,
+          "primary": null,
+          "section_page": null,
+          "spacing": null,
+          "text_size": null
+        },
+        "sources": [
+          {
+            "alias": "widget",
+            "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+            "label": "",
+            "metadata": {
+              "boundary": "Cradle to gate",
+              "declared_unit": "one finished widget"
+            },
+            "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+            "quantity": 1.0,
+            "reported_separately": {
+              "avoided_products": null,
+              "label": "",
+              "stages": []
+            },
+            "role": "reference",
+            "variant": null
+          },
+          {
+            "alias": "lighter",
+            "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+            "label": "",
+            "metadata": {},
+            "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+            "quantity": 1.0,
+            "reported_separately": {
+              "avoided_products": null,
+              "label": "",
+              "stages": []
+            },
+            "role": "case",
+            "variant": "lighter"
+          },
+          {
+            "alias": "avoided",
+            "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+            "label": "Words reported separately",
+            "metadata": {},
+            "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+            "quantity": 1.0,
+            "reported_separately": {
+              "avoided_products": true,
+              "label": "",
+              "stages": []
+            },
+            "role": null,
+            "variant": null
+          },
+          {
+            "alias": "counted",
+            "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+            "label": "Words counted",
+            "metadata": {},
+            "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+            "quantity": 1.0,
+            "reported_separately": {
+              "avoided_products": false,
+              "label": "",
+              "stages": []
+            },
+            "role": null,
+            "variant": null
+          }
+        ],
+        "template": {
+          "id": "bf97dcdc-7031-42a9-be61-d46d43baa8c5",
+          "look": "plain",
+          "name": "Firm report",
+          "revision": 1,
+          "settings": {
+            "accent": null,
+            "appendix": null,
+            "contents": null,
+            "margins": null,
+            "paper": null,
+            "primary": null,
+            "section_page": null,
+            "spacing": null,
+            "text_size": null
+          }
+        },
+        "title": "Unwritten study",
+        "title_pins": {}
+      },
+      "draft": {
+        "groups": [
+          {
+            "count": "1 part",
+            "parts": [
+              {
+                "block_id": "about",
+                "name": "1 Findings \u2014 What the footprint is made of",
+                "reason": "the text is still to be written: Write about the mix.",
+                "section_id": "findings"
+              }
+            ],
+            "text": "This text is not written yet."
+          }
+        ],
+        "heading": "Draft \u00b7 incomplete",
+        "lines": [
+          {
+            "block_id": "about",
+            "section_id": "findings",
+            "text": "1 Findings \u2014 What the footprint is made of: This text is not written yet."
+          }
+        ],
+        "next": "write"
+      },
+      "figures": [],
+      "log": [
+        {
+          "actor": {
+            "id": null,
+            "kind": "person",
+            "name": "Carlos"
+          },
+          "message": "created the report",
+          "seq": 1,
+          "timestamp": "2026-12-25T21:31:56.879071Z"
+        }
+      ],
+      "look": {
+        "held": true,
+        "looks": [
+          "briefing",
+          "declaration",
+          "editorial",
+          "plain",
+          "sheet",
+          "technical"
+        ],
+        "name": "plain",
+        "settings": {
+          "accent": null,
+          "appendix": null,
+          "contents": null,
+          "margins": null,
+          "paper": null,
+          "primary": null,
+          "section_page": null,
+          "spacing": null,
+          "text_size": null
+        },
+        "under": "plain"
+      },
+      "methods": [],
+      "opening": null,
+      "sections": [
+        {
+          "appendix": false,
+          "description": "What the sources say",
+          "id": "findings",
+          "items": [
+            {
+              "caption": "What the footprint is made of",
+              "chart": null,
+              "footnote": null,
+              "gap": "This text is not written yet.",
+              "id": "about",
+              "label": null,
+              "layout": null,
+              "number": null,
+              "table": false,
+              "width": "full"
+            }
+          ],
+          "number": "1",
+          "title": "Findings"
+        }
+      ],
+      "seq": 1,
+      "sources": [
+        {
+          "alias": "widget",
+          "avoided": [],
+          "avoided_label": null,
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "counted": [
+            "Frame production",
+            "Assembly"
+          ],
+          "counts_avoided": false,
+          "current": true,
+          "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": true,
+          "label": "widget",
+          "metadata": {
+            "boundary": "Cradle to gate",
+            "declared_unit": "one finished widget"
+          },
+          "name": "widget",
+          "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": {
+            "avoided_products": null,
+            "label": "",
+            "stages": []
+          },
+          "role": "reference",
+          "separates_avoided": false,
+          "short_hash": "209323\u202690d9",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": null
+        },
+        {
+          "alias": "lighter",
+          "avoided": [],
+          "avoided_label": null,
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "counted": [
+            "Frame production",
+            "Assembly"
+          ],
+          "counts_avoided": false,
+          "current": true,
+          "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": true,
+          "label": "lighter",
+          "metadata": {},
+          "name": "widget",
+          "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": {
+            "avoided_products": null,
+            "label": "",
+            "stages": []
+          },
+          "role": "case",
+          "separates_avoided": false,
+          "short_hash": "209323\u202690d9",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": "lighter"
+        },
+        {
+          "alias": "avoided",
+          "avoided": [
+            "steel, avoided",
+            "scrap, avoided"
+          ],
+          "avoided_label": "Avoided products",
+          "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "counted": [],
+          "counts_avoided": false,
+          "current": true,
+          "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": true,
+          "label": "Words reported separately",
+          "metadata": {},
+          "name": "words",
+          "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": {
+            "avoided_products": true,
+            "label": "",
+            "stages": []
+          },
+          "role": null,
+          "separates_avoided": true,
+          "short_hash": "5edba0\u20268bdb",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": null
+        },
+        {
+          "alias": "counted",
+          "avoided": [
+            "steel, avoided",
+            "scrap, avoided"
+          ],
+          "avoided_label": null,
+          "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "counted": [],
+          "counts_avoided": true,
+          "current": true,
+          "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": true,
+          "label": "Words counted",
+          "metadata": {},
+          "name": "words",
+          "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": {
+            "avoided_products": false,
+            "label": "",
+            "stages": []
+          },
+          "role": null,
+          "separates_avoided": false,
+          "short_hash": "5edba0\u20268bdb",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": null
+        }
+      ],
+      "values": {},
+      "words": {
+        "amount": "Amount",
+        "appendix": "Appendix",
+        "base": "Base",
+        "case": "Case",
+        "central": "central 95 %",
+        "change": "Change",
+        "contents": "Contents",
+        "continued": "continued",
+        "draft_version": "Draft \u00b7 version",
+        "figure": "Figure",
+        "median": "Median",
+        "reported": "Reported",
+        "running": "Running total",
+        "share": "Share",
+        "sources": "Sources",
+        "stage": "Stage",
+        "supplies": "Supplies",
+        "table": "Table",
+        "total": "Total",
+        "variation": "Change",
+        "version": "version"
+      }
+    },
+    "view_url": null
+  }
+}

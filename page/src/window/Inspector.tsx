@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { useUi, type EditorKind } from '@/store/ui'
 import { IconButton } from './IconButton'
 import { useSheetCover } from './cover'
+import { Guard } from './Guard'
 import { closeInspector, NARROW_BELOW, openInspector, resizeInspector, toggleSheetHeight, toggleWidened, useInspectorShown } from './inspector'
 import { PinChips } from './PinChips'
 import { ResizeEdge } from './ResizeEdge'
@@ -119,7 +120,9 @@ export function Inspector() {
         </div>
       ) : null}
       <div className="@container min-h-0 flex-1 overflow-auto">
-        <Outlet />
+        <Guard part="The inspector" path={pathname}>
+          <Outlet />
+        </Guard>
       </div>
     </aside>
   )

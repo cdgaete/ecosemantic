@@ -10,19 +10,29 @@ from __future__ import annotations
 import math
 import uuid
 from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
-from datetime import datetime
-from typing import Annotated, Literal, Protocol, runtime_checkable
+from datetime import UTC, datetime
+from typing import Annotated, Literal, NamedTuple, Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    field_validator,
+    model_validator,
+)
 
 from ecosemantic.errors import Conflict, Invalid, NotFound
 from ecosemantic.model.entities import Actor, named
 from ecosemantic.model.refs import slug
 from ecosemantic.ports.calculation import CUTOFF, MAX_LEVEL, MAX_NODES, TOP_N
+from ecosemantic.ports.images import ReportImage
+from ecosemantic.ports.looks import LookSettings, settled
 from ecosemantic.ports.types import Decomposition
 
 ShowAs = Literal["chart", "table", "both"]
 BlockWidth = Literal["full", "half"]
+GroupPlace = Literal["section", "opening"]
 BlockKind = Literal[
     "comparison_matrix",
     "portfolio_rollup",
@@ -31,11 +41,22 @@ BlockKind = Literal[
     "sensitivity",
     "compliance_gate",
     "source_table",
+    "stage_matrix",
+    "parameter_table",
     "narrative",
+    "key_result",
+    "model_graph",
+    "product_image",
 ]
 RollupGrouping = Literal["source", "role", "stage", "direct_vs_upstream"]
+StageOrder = Literal["chain", "ranked"]
+CaseOrder = Literal["given", "ranked"]
+BandMark = Literal["dot", "diamond", "triangle"]
+ParameterOnly = Literal["uncertain", "changed"]
+AttributionAxis = Literal["stage"]
 UpstreamPart = Literal["direct", "linked", "background"]
 SensitivityMode = Literal["monte_carlo", "tornado", "curve", "breakeven"]
+SensitivityDraw = Literal["interval", "distribution"]
 GateCheck = Literal[
     "hash_currency",
     "method_consistency",
@@ -49,15 +70,31 @@ NoticeWhen = Literal["always", "failing"]
 RankOrder = Literal["ascending", "descending"]
 Sign = Literal["positive", "negative", "zero"]
 ReportFormat = Literal["pdf", "xlsx", "json"]
+Language = Literal["en", "es"]
 ContributionView = Decomposition | Literal["sankey"]
 REPORT_NOUN = "report"
 DEFAULT_LOOK = "plain"
 
 
-def _spoken(value: str, what: str) -> str:
+def spoken(value: str, what: str) -> str:
     """A text, refused unless it holds a character other than space."""
     if not value.strip():
         raise ValueError(f"{what} holds no character other than space")
+    return value
+
+
+def one_line(value: str, what: str) -> str:
+    """A spoken text, refused where it breaks a line."""
+    spoken(value, what)
+    if "\n" in value or "\r" in value:
+        raise ValueError(f"{what} holds one line")
+    return value
+
+
+def _full_width_only(value: BlockWidth, name: str) -> BlockWidth:
+    """A width a block is drawn at, refused unless it is full."""
+    if value != "full":
+        raise ValueError(f"a {name} is drawn at full width")
     return value
 
 
@@ -77,12 +114,42 @@ def _distinct[T](values: list[T], what: str) -> list[T]:
     return values
 
 
+class ReportedSeparately(BaseModel):
+    """What a source reports beside its total instead of counting: whether its avoided products
+    do, the stages it names, and the author's label for them."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    avoided_products: bool | None = None
+    stages: list[str] | None = None
+    label: str = ""
+
+    @field_validator("stages")
+    @classmethod
+    def _stages_are_distinct_and_spoken(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        _distinct(value, "reported_separately stages")
+        for stage in value:
+            spoken(stage, "a stage reported separately")
+        return value
+
+    @field_validator("label")
+    @classmethod
+    def _label_is_one_line_and_not_blank(cls, value: str) -> str:
+        if value == "":
+            return value
+        return one_line(value, "a label")
+
+
 class SourceRef(BaseModel):
     """One product system a report pins, under an alias, by the content hash it was read at.
 
     `variant` names one scenario or case of that system. `quantity` scales its reference product.
-    `role` is the caller's own word for what the source stands for, and `metadata` the caller's own
-    facts about it."""
+    `role` is the caller's own word for what the source stands for, `label` the name every table
+    of the report gives the source, none where empty, and `metadata` the caller's own facts about
+    it. `reported_separately` names what stands beside the total and the stages that do, and
+    none where the source leaves the choice undecided."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -92,7 +159,9 @@ class SourceRef(BaseModel):
     variant: str | None = None
     quantity: float = 1.0
     role: str | None = None
+    label: str = ""
     metadata: dict[str, JsonValue] = Field(default_factory=dict)
+    reported_separately: ReportedSeparately | None = None
 
     @field_validator("alias")
     @classmethod
@@ -141,11 +210,35 @@ class GateNotice(BaseModel):
     @field_validator("text")
     @classmethod
     def _text_is_spoken(cls, value: str) -> str:
-        return _spoken(value, "a gate notice")
+        return spoken(value, "a gate notice")
+
+
+class CaseBand(BaseModel):
+    """One titled part of a comparison's rows: the aliases it holds and a note on what they
+    share."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    title: str
+    note: str = ""
+    aliases: list[str] = Field(min_length=1)
+
+    @field_validator("title")
+    @classmethod
+    def _title_is_spoken(cls, value: str) -> str:
+        return spoken(value, "a band title")
+
+    @field_validator("aliases")
+    @classmethod
+    def _aliases_are_distinct(cls, value: list[str]) -> list[str]:
+        return _distinct(value, "a band")
 
 
 class ComparisonBlock(BaseModel):
-    """The sources of a report scored under every one of its methods, a row each."""
+    """The sources of a report scored under every one of its methods, a row each.
+    `base` names the source the others are measured against, and draws them as points.
+    `bands` splits the rows into titled parts that share the scale, each holding its aliases.
+    `order` keeps each part in the order given, or ranks it largest value first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -154,8 +247,12 @@ class ComparisonBlock(BaseModel):
     title: str = ""
     show_as: ShowAs = "table"
     width: BlockWidth = "full"
+    digits: int = Field(default=3, ge=1, le=6)
     aliases: list[str] = Field(min_length=1)
     method_ids: list[str] = Field(min_length=1)
+    base: str | None = None
+    bands: list[CaseBand] = Field(default_factory=list)
+    order: CaseOrder = "given"
 
     @field_validator("id")
     @classmethod
@@ -172,6 +269,37 @@ class ComparisonBlock(BaseModel):
     def _methods_are_distinct(cls, value: list[str]) -> list[str]:
         return _distinct(value, "a comparison of methods")
 
+    def parts(self) -> list[tuple[str, str, list[str]]]:
+        """Each part's title, note and aliases: the sources no band holds first and untitled,
+        then each band's aliases in the band's order."""
+        held = {alias for band in self.bands for alias in band.aliases}
+        parts: list[tuple[str, str, list[str]]] = []
+        loose = [alias for alias in self.aliases if alias not in held]
+        if loose:
+            parts.append(("", "", loose))
+        parts.extend((band.title, band.note, list(band.aliases)) for band in self.bands)
+        return parts
+
+    @model_validator(mode="after")
+    def _base_and_bands_name_listed_aliases_once(self) -> ComparisonBlock:
+        if self.base is not None and self.base not in self.aliases:
+            raise ValueError(f"the base {self.base} is not one of the comparison's aliases")
+        if self.bands and self.base is None:
+            titles = ", ".join(band.title for band in self.bands)
+            raise ValueError(f"the bands {titles} need a base")
+        seen: set[str] = set()
+        for band in self.bands:
+            for alias in band.aliases:
+                if alias not in self.aliases:
+                    raise ValueError(
+                        f"the band {band.title!r} names {alias}, not one of the comparison's "
+                        "aliases"
+                    )
+                if alias in seen:
+                    raise ValueError(f"the bands name {alias} twice")
+                seen.add(alias)
+        return self
+
 
 class RollupBlock(BaseModel):
     """The sources of a report summed under one method, grouped by what `by` names."""
@@ -183,9 +311,11 @@ class RollupBlock(BaseModel):
     title: str = ""
     show_as: ShowAs = "chart"
     width: BlockWidth = "full"
+    digits: int = Field(default=3, ge=1, le=6)
     aliases: list[str] = Field(min_length=1)
     method_id: str
     by: RollupGrouping
+    order: StageOrder = "chain"
 
     @field_validator("id")
     @classmethod
@@ -197,9 +327,16 @@ class RollupBlock(BaseModel):
     def _aliases_are_distinct(cls, value: list[str]) -> list[str]:
         return _distinct(value, "a roll-up")
 
+    @model_validator(mode="after")
+    def _a_ranked_order_only_applies_to_stage(self) -> RollupBlock:
+        if self.order == "ranked" and self.by != "stage":
+            raise ValueError(f"a roll-up by {self.by} takes no ranked order")
+        return self
+
 
 class ContributionBlock(BaseModel):
-    """One source's impact decomposed over the view `by` names."""
+    """One source's impact decomposed over the view `by` names; with `stage`, a decomposition by
+    process lists what that stage's own processes take in and emit."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -208,9 +345,12 @@ class ContributionBlock(BaseModel):
     title: str = ""
     show_as: ShowAs = "chart"
     width: BlockWidth = "full"
+    digits: int = Field(default=3, ge=1, le=6)
     alias: str
     method_id: str
     by: ContributionView
+    stage: str | None = None
+    order: StageOrder = "chain"
     top_n: int = TOP_N
     cutoff: float = CUTOFF
     max_level: int = MAX_LEVEL
@@ -221,9 +361,28 @@ class ContributionBlock(BaseModel):
     def _id_is_a_name(cls, value: str) -> str:
         return named(value, "a block id")
 
+    @field_validator("stage")
+    @classmethod
+    def _stage_is_spoken(cls, value: str | None) -> str | None:
+        return None if value is None else spoken(value, "a stage")
+
+    @model_validator(mode="after")
+    def _a_ranked_order_only_applies_to_stage(self) -> ContributionBlock:
+        if self.order == "ranked" and self.by != "stage":
+            raise ValueError(f"a contribution by {self.by} takes no ranked order")
+        return self
+
+    @model_validator(mode="after")
+    def _a_stage_only_applies_to_process(self) -> ContributionBlock:
+        if self.stage is not None and self.by != "process":
+            raise ValueError(f"a contribution by {self.by} takes no stage")
+        return self
+
 
 class AttributionBlock(BaseModel):
-    """What accounts for the difference between two sources' impacts under one method."""
+    """What accounts for the difference between two sources' impacts under one method: it splits
+    the difference by life-cycle stage and by nothing else; with no `by`, it answers
+    not_available."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -232,9 +391,11 @@ class AttributionBlock(BaseModel):
     title: str = ""
     show_as: ShowAs = "chart"
     width: BlockWidth = "full"
+    digits: int = Field(default=3, ge=1, le=6)
     base_alias: str
     other_alias: str
     method_id: str
+    by: AttributionAxis | None = None
 
     @field_validator("id")
     @classmethod
@@ -243,7 +404,8 @@ class AttributionBlock(BaseModel):
 
 
 class SensitivityBlock(BaseModel):
-    """One source's spread under the study `mode` names, a Monte Carlo one reading its run."""
+    """One source's spread under the study `mode` names, a Monte Carlo one reading its run.
+    `draw` draws the study's intervals or, for a Monte Carlo run, its draws in bins."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -252,9 +414,11 @@ class SensitivityBlock(BaseModel):
     title: str = ""
     show_as: ShowAs = "chart"
     width: BlockWidth = "full"
+    digits: int = Field(default=3, ge=1, le=6)
     alias: str
     mode: SensitivityMode
     run_id: uuid.UUID | None = None
+    draw: SensitivityDraw = "interval"
 
     @field_validator("id")
     @classmethod
@@ -267,6 +431,8 @@ class SensitivityBlock(BaseModel):
             raise ValueError("a monte_carlo sensitivity names the run_id it reads")
         if self.mode != "monte_carlo" and self.run_id is not None:
             raise ValueError(f"a {self.mode} sensitivity names no run_id")
+        if self.draw == "distribution" and self.mode != "monte_carlo":
+            raise ValueError(f"a {self.mode} sensitivity draws no distribution")
         return self
 
 
@@ -319,12 +485,195 @@ class SourceTableBlock(BaseModel):
         return named(value, "a block id")
 
 
+class StageMatrixBlock(BaseModel):
+    """One source's impact under several methods, one life-cycle stage a column and a total
+    column where `total` asks for one. `stages` declares the columns in their order and the
+    chain's holds their order otherwise; `labels` names methods in the author's words; `digits`
+    states the significant figures of every cell."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["stage_matrix"] = "stage_matrix"
+    id: str
+    title: str = ""
+    width: BlockWidth = "full"
+    digits: int = Field(default=3, ge=1, le=6)
+    alias: str
+    method_ids: list[str] = Field(min_length=1)
+    stages: list[str] | None = None
+    labels: dict[str, str] = Field(default_factory=dict)
+    total: bool = True
+
+    @field_validator("id")
+    @classmethod
+    def _id_is_a_name(cls, value: str) -> str:
+        return named(value, "a block id")
+
+    @field_validator("width")
+    @classmethod
+    def _width_is_full(cls, value: BlockWidth) -> BlockWidth:
+        return _full_width_only(value, "results table")
+
+    @field_validator("method_ids")
+    @classmethod
+    def _methods_are_distinct_and_spoken(cls, value: list[str]) -> list[str]:
+        _distinct(value, "a stage matrix's methods")
+        for method_id in value:
+            spoken(method_id, "a method id")
+        return value
+
+    @field_validator("stages")
+    @classmethod
+    def _stages_are_distinct_and_spoken(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        if not value:
+            raise ValueError("a stage matrix's stages holds no name")
+        _distinct(value, "a stage matrix's stages")
+        for stage in value:
+            spoken(stage, "a stage")
+        return value
+
+    @field_validator("labels")
+    @classmethod
+    def _labels_are_spoken(cls, value: dict[str, str]) -> dict[str, str]:
+        for label in value.values():
+            spoken(label, "a method label")
+        return value
+
+    @model_validator(mode="after")
+    def _labels_name_listed_methods(self) -> StageMatrixBlock:
+        for key in self.labels:
+            if key not in self.method_ids:
+                raise ValueError(f"a label names {key}, not one of the stage matrix's methods")
+        return self
+
+
+class ParameterTableBlock(BaseModel):
+    """One source's parameters: each parameter's name, what it is, its value, unit, spread and
+    the cases that set it. `names` lists the parameters shown and the system's holds their order
+    otherwise; `only` keeps the uncertain ones or those a case sets; `labels` states what a
+    parameter is in the author's words; `digits` states the significant figures of every
+    value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["parameter_table"] = "parameter_table"
+    id: str
+    title: str = ""
+    width: BlockWidth = "full"
+    digits: int = Field(default=3, ge=1, le=6)
+    alias: str
+    names: list[str] | None = None
+    only: ParameterOnly | None = None
+    labels: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("id")
+    @classmethod
+    def _id_is_a_name(cls, value: str) -> str:
+        return named(value, "a block id")
+
+    @field_validator("names")
+    @classmethod
+    def _names_are_distinct_and_spoken(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        if not value:
+            raise ValueError("a parameter table's names holds no name")
+        _distinct(value, "a parameter table's names")
+        for name in value:
+            spoken(name, "a parameter name")
+        return value
+
+    @field_validator("labels")
+    @classmethod
+    def _labels_are_spoken(cls, value: dict[str, str]) -> dict[str, str]:
+        for key, label in value.items():
+            spoken(key, "a parameter label's name")
+            spoken(label, "a parameter label")
+        return value
+
+    @field_validator("width")
+    @classmethod
+    def _width_is_full(cls, value: BlockWidth) -> BlockWidth:
+        return _full_width_only(value, "parameter table")
+
+
+class PinnedSource(BaseModel):
+    """What one cited source counted and reported separately when a pin was written."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    avoided_products: bool = False
+    stages: list[str] = Field(default_factory=list)
+    label: str = ""
+
+
+class ResultFact(BaseModel):
+    """One fact a headline states beside its result: the label the author writes in the report's
+    language, and the key of the source's metadata whose value it prints."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str
+    key: str
+
+    @field_validator("label")
+    @classmethod
+    def _label_is_spoken(cls, value: str) -> str:
+        return spoken(value, "a fact label")
+
+    @field_validator("key")
+    @classmethod
+    def _key_is_spoken(cls, value: str) -> str:
+        return spoken(value, "a metadata key")
+
+
+class KeyResultBlock(BaseModel):
+    """One source's score under one method, printed at the digits the block states, with what the
+    result is per and at most three facts the source's metadata states.
+
+    `per` names the metadata key whose words say what the result is per, and none where the
+    engine words it from the source's demand."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["key_result"] = "key_result"
+    id: str
+    title: str = ""
+    width: BlockWidth = "full"
+    alias: str
+    method_id: str
+    digits: int = Field(default=4, ge=1, le=6)
+    per: str | None = None
+    facts: list[ResultFact] = Field(default_factory=list, max_length=3)
+
+    @field_validator("id")
+    @classmethod
+    def _id_is_a_name(cls, value: str) -> str:
+        return named(value, "a block id")
+
+    @field_validator("per")
+    @classmethod
+    def _per_is_spoken(cls, value: str | None) -> str | None:
+        return None if value is None else spoken(value, "a per key")
+
+    @field_validator("facts")
+    @classmethod
+    def _each_fact_names_its_key_once(cls, value: list[ResultFact]) -> list[ResultFact]:
+        _distinct([fact.key for fact in value], "a headline")
+        return value
+
+
 class NarrativeBlock(BaseModel):
     """Prose whose every figure is a placeholder, with the claims it declares over them.
 
+    A prompt names what is still to be written, where its body will stand.
+
     `pinned` holds the figure each cited term answered when the narrative was written, and
-    `pinned_hashes` the content hash of each source alias those figures were read from; its
-    staleness is graded against both."""
+    `pinned_hashes` the content hash of each source alias those figures were read from and
+    `pinned_sources` what each counted and per what it was stated; its staleness is graded
+    against them."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -332,11 +681,13 @@ class NarrativeBlock(BaseModel):
     id: str
     title: str = ""
     width: BlockWidth = "full"
-    body: str
+    body: str = ""
+    prompt: str = ""
     declared_ranks: list[RankClaim] = Field(default_factory=list)
     declared_signs: list[SignClaim] = Field(default_factory=list)
-    pinned: dict[str, float] = Field(default_factory=dict)
+    pinned: dict[str, float | str] = Field(default_factory=dict)
     pinned_hashes: dict[str, str] = Field(default_factory=dict)
+    pinned_sources: dict[str, PinnedSource] = Field(default_factory=dict)
 
     @field_validator("id")
     @classmethod
@@ -346,7 +697,77 @@ class NarrativeBlock(BaseModel):
     @field_validator("body")
     @classmethod
     def _body_is_spoken(cls, value: str) -> str:
-        return _spoken(value, "a narrative body")
+        return value if value == "" else spoken(value, "a narrative body")
+
+    @field_validator("prompt")
+    @classmethod
+    def _prompt_is_spoken(cls, value: str) -> str:
+        return value if value == "" else spoken(value, "a prompt")
+
+    @model_validator(mode="after")
+    def _body_or_prompt(self) -> NarrativeBlock:
+        has_body = bool(self.body)
+        has_prompt = bool(self.prompt)
+        if not has_body and not has_prompt:
+            raise ValueError("a narrative holds a body, or a prompt for one")
+        if has_body and has_prompt:
+            raise ValueError("a narrative holds a body or a prompt, never both")
+        if has_prompt:
+            if "{{" in self.prompt:
+                raise ValueError("a prompt cites no figure")
+            if (
+                self.declared_ranks
+                or self.declared_signs
+                or self.pinned
+                or self.pinned_hashes
+                or self.pinned_sources
+            ):
+                raise ValueError("a prompt declares no claim and pins no figure")
+        return self
+
+
+class ProductImageBlock(BaseModel):
+    """A picture a person uploads to the report, under the words a reader hears in place of it
+    and the credit it prints. The report holds the bytes and this block their record, so a write
+    that changes the words of the block keeps the image."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["product_image"] = "product_image"
+    id: str
+    title: str = ""
+    width: BlockWidth = "full"
+    alt: str
+    credit: str = ""
+
+    @field_validator("id")
+    @classmethod
+    def _id_is_a_name(cls, value: str) -> str:
+        return named(value, "a block id")
+
+    @field_validator("alt")
+    @classmethod
+    def _alt_is_spoken(cls, value: str) -> str:
+        return spoken(value, "alt")
+
+
+class ModelGraphBlock(BaseModel):
+    """One source's model by life-cycle stage under one method, drawn as the stage boxes and the
+    arrows between them, or listed where the layout gives way to the list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["model_graph"] = "model_graph"
+    id: str
+    title: str = ""
+    width: BlockWidth = "full"
+    alias: str
+    method_id: str
+
+    @field_validator("id")
+    @classmethod
+    def _id_is_a_name(cls, value: str) -> str:
+        return named(value, "a block id")
 
 
 ReportBlock = Annotated[
@@ -357,6 +778,11 @@ ReportBlock = Annotated[
     | SensitivityBlock
     | GateBlock
     | SourceTableBlock
+    | StageMatrixBlock
+    | ParameterTableBlock
+    | KeyResultBlock
+    | ModelGraphBlock
+    | ProductImageBlock
     | NarrativeBlock,
     Field(discriminator="kind"),
 ]
@@ -366,21 +792,46 @@ def aliases_of(block: ReportBlock) -> list[str]:
     """Every source alias the block reads, in the order it names them."""
     if isinstance(block, (ComparisonBlock, RollupBlock)):
         return list(block.aliases)
-    if isinstance(block, (ContributionBlock, SensitivityBlock)):
+    if isinstance(
+        block,
+        (
+            ContributionBlock,
+            KeyResultBlock,
+            ModelGraphBlock,
+            SensitivityBlock,
+            StageMatrixBlock,
+            ParameterTableBlock,
+        ),
+    ):
         return [block.alias]
     if isinstance(block, AttributionBlock):
         return [block.base_alias, block.other_alias]
     return []
 
 
+def methods_of(block: ReportBlock) -> list[str]:
+    """The methods a block is scored under, in the order it names them."""
+    if isinstance(block, ComparisonBlock):
+        return list(block.method_ids)
+    if isinstance(block, StageMatrixBlock):
+        return list(block.method_ids)
+    if isinstance(
+        block, AttributionBlock | ContributionBlock | KeyResultBlock | ModelGraphBlock | RollupBlock
+    ):
+        return [block.method_id]
+    return []
+
+
 class NamedGroup(BaseModel):
-    """An ordered run of blocks a report shows as one numbered section."""
+    """An ordered run of blocks a report shows as one numbered section, or as its opening where
+    `place` names one: the opening stands first and takes no number."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
     title: str
     description: str = ""
+    place: GroupPlace = "section"
     blocks: list[ReportBlock] = Field(default_factory=list)
 
     @field_validator("id")
@@ -391,7 +842,41 @@ class NamedGroup(BaseModel):
     @field_validator("title")
     @classmethod
     def _title_is_spoken(cls, value: str) -> str:
-        return _spoken(value, "a group title")
+        return spoken(value, "a group title")
+
+    def block_ids(self) -> list[str]:
+        """The id of each block the group holds, in order."""
+        return [block.id for block in self.blocks]
+
+
+class Group(Protocol):
+    """A named run of entries as a fault check reads it."""
+
+    id: str
+    place: GroupPlace
+
+    def block_ids(self) -> list[str]:
+        """The id of each entry the group holds, in order."""
+        ...
+
+
+def groups_fault(groups: Sequence[Group], owner: str) -> str | None:
+    """The first fault among groups for the owner: a group id twice, two openings, an opening
+    that is not first, or a block id twice."""
+    group_ids = [group.id for group in groups]
+    repeated_groups = twice(group_ids)
+    if repeated_groups is not None:
+        return f"{owner} names group {repeated_groups} twice"
+    openings = [group.id for group in groups if group.place == "opening"]
+    if len(openings) > 1:
+        return f"{owner} holds two openings, {openings[0]} and {openings[1]}"
+    if openings and groups[0].id != openings[0]:
+        return f"the opening {openings[0]} stands first"
+    block_ids = [block for group in groups for block in group.block_ids()]
+    repeated_blocks = twice(block_ids)
+    if repeated_blocks is not None:
+        return f"{owner} names block {repeated_blocks} twice"
+    return None
 
 
 class ReportCover(BaseModel):
@@ -405,18 +890,58 @@ class ReportCover(BaseModel):
     date: str = ""
 
 
+class TitlePins(BaseModel):
+    """The figures a block's title cites, the hashes of the sources they were read from and what
+    each source counted and per what it was stated, pinned when the block was written."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    figures: dict[str, float | str] = Field(default_factory=dict)
+    hashes: dict[str, str] = Field(default_factory=dict)
+    sources: dict[str, PinnedSource] = Field(default_factory=dict)
+
+
+class TakenTemplate(BaseModel):
+    """The revision of a template a report took, with the look and the settings that revision
+    states, which never change."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: uuid.UUID
+    revision: int = Field(ge=1)
+    name: str
+    look: str
+    settings: LookSettings
+
+    @field_validator("name")
+    @classmethod
+    def _name_is_spoken(cls, value: str) -> str:
+        return spoken(value, "a template name")
+
+    @field_validator("look")
+    @classmethod
+    def _look_is_a_name(cls, value: str) -> str:
+        return named(value, "a look")
+
+
 class ReportDocument(BaseModel):
-    """A report: its sources, its named groups of blocks, the look it prints in and its cover."""
+    """A report: its sources, its named groups of blocks, its language, the look it prints in, the
+    settings it states and the template it took, and its cover."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: uuid.UUID
     title: str
     description: str = ""
-    look: str = DEFAULT_LOOK
+    look: str | None = None
+    settings: LookSettings = LookSettings()
+    template: TakenTemplate | None = None
+    language: Language = "en"
     cover: ReportCover = ReportCover()
     sources: list[SourceRef] = Field(default_factory=list)
     groups: list[NamedGroup] = Field(default_factory=list)
+    images: dict[str, ReportImage] = Field(default_factory=dict)
+    title_pins: dict[str, TitlePins] = Field(default_factory=dict)
 
     @field_validator("title")
     @classmethod
@@ -427,7 +952,9 @@ class ReportDocument(BaseModel):
 
     @field_validator("look")
     @classmethod
-    def _look_is_a_name(cls, value: str) -> str:
+    def _look_is_a_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         return named(value, "a look")
 
     @model_validator(mode="after")
@@ -439,14 +966,29 @@ class ReportDocument(BaseModel):
         unhashed = [source.alias for source in self.sources if source.content_hash is None]
         if unhashed:
             raise ValueError(f"source {unhashed[0]} names no content hash")
-        groups = [group.id for group in self.groups]
-        repeated_groups = [group for group in groups if groups.count(group) > 1]
-        if repeated_groups:
-            raise ValueError(f"the report names group {repeated_groups[0]} twice")
+        groups_found = groups_fault(self.groups, "the report")
+        if groups_found is not None:
+            raise ValueError(groups_found)
+        openings = [group.id for group in self.groups if group.place == "opening"]
+        if self.settings.appendix in openings:
+            raise ValueError(
+                f"the appendix starts at a section, and {self.settings.appendix} is the opening"
+            )
         ids = [block.id for block in self.blocks()]
-        repeated_blocks = [block for block in ids if ids.count(block) > 1]
-        if repeated_blocks:
-            raise ValueError(f"the report names block {repeated_blocks[0]} twice")
+        pictured = {block.id for block in self.blocks() if isinstance(block, ProductImageBlock)}
+        stray_images = [key for key in self.images if key not in pictured]
+        if stray_images:
+            raise ValueError(
+                f"the report holds an image for block {stray_images[0]}, which is no "
+                "product_image block"
+            )
+        held = set(ids)
+        stray_pins = [key for key in self.title_pins if key not in held]
+        if stray_pins:
+            raise ValueError(
+                f"the report holds a title pin for block {stray_pins[0]}, which the report holds "
+                "not"
+            )
         for block in self.blocks():
             stray = [alias for alias in aliases_of(block) if alias not in aliases]
             if stray:
@@ -461,6 +1003,28 @@ class ReportDocument(BaseModel):
             if source.alias == alias:
                 return source
         raise NotFound(f"report {self.id} holds no source {alias}")
+
+    def drawn_look(self) -> str:
+        """Its own look, else its template's, else `DEFAULT_LOOK`."""
+        if self.look is not None:
+            return self.look
+        return self.look_under()
+
+    def look_under(self) -> str:
+        """Its template's look, else `DEFAULT_LOOK`."""
+        if self.template is not None:
+            return self.template.look
+        return DEFAULT_LOOK
+
+    def drawn_settings(self) -> LookSettings:
+        """Its own settings over its template's, or its own alone."""
+        under = self.template.settings if self.template is not None else LookSettings()
+        return settled(self.settings, under)
+
+    def numbered(self) -> dict[str, SectionNumber]:
+        """The number each group is read by, lettered from the appendix its drawn settings
+        name."""
+        return section_numbers(self.groups, self.drawn_settings().appendix)
 
     def group(self, group_id: str) -> NamedGroup:
         """The named group the report holds under this id."""
@@ -493,6 +1057,24 @@ class ReportLogEntry(BaseModel):
     message: str
 
 
+def next_entry(log: Sequence[ReportLogEntry], actor: Actor, message: str) -> ReportLogEntry:
+    """The entry of the next write, dated now, at seq 1 over an empty log."""
+    return ReportLogEntry(
+        seq=1 if not log else log[-1].seq + 1,
+        timestamp=datetime.now(UTC),
+        actor=actor,
+        message=message,
+    )
+
+
+def log_fault(log: Sequence[ReportLogEntry], what: str) -> str | None:
+    """The fault of a log whose seqs are not 1 to its length in order, naming what it logs."""
+    seqs = [entry.seq for entry in log]
+    if seqs != list(range(1, len(seqs) + 1)):
+        return f"a {what} log holds seqs 1 to {len(seqs)} in order"
+    return None
+
+
 class StoredReport(BaseModel):
     """A report as a store keeps it: its document and the log of every write, seqs 1 to n."""
 
@@ -504,9 +1086,9 @@ class StoredReport(BaseModel):
 
     @model_validator(mode="after")
     def _the_log_is_counted_from_one(self) -> StoredReport:
-        seqs = [entry.seq for entry in self.log]
-        if seqs != list(range(1, len(seqs) + 1)):
-            raise ValueError(f"a report log holds seqs 1 to {len(seqs)} in order")
+        fault = log_fault(self.log, "report")
+        if fault is not None:
+            raise ValueError(fault)
         return self
 
     @property
@@ -516,11 +1098,12 @@ class StoredReport(BaseModel):
 
 
 class GroupHeading(BaseModel):
-    """A group as a listing names it: the number of its section and its title."""
+    """A group as a listing names it: the number of its section, none for the opening, and its
+    title."""
 
     id: str
     title: str
-    number: str
+    number: str | None
 
 
 class ReportSummary(BaseModel):
@@ -543,9 +1126,50 @@ class ListedReport(ReportSummary):
     moved: list[str]
 
 
+class SectionNumber(NamedTuple):
+    """How a group is read: its printed number, none for the opening, and whether it stands in
+    the appendix."""
+
+    printed: str | None
+    appendix: bool
+
+
+def _lettered(position: int) -> str:
+    """The letter of a section position in the appendix, from 1: A to Z, then AA, AB."""
+    letters = ""
+    while position:
+        position, remainder = divmod(position - 1, 26)
+        letters = chr(ord("A") + remainder) + letters
+    return letters
+
+
+def section_numbers(groups: Iterable[NamedGroup], appendix: str | None) -> dict[str, SectionNumber]:
+    """The number each group is read by: none for the opening, each section from 1 up to the
+    group of the appendix id, and it and every later one lettered from A, where the report holds
+    a section of that id."""
+    numbers: dict[str, SectionNumber] = {}
+    counted = 0
+    lettered = 0
+    in_appendix = False
+    for group in groups:
+        if group.place == "opening":
+            numbers[group.id] = SectionNumber(None, False)
+            continue
+        if not in_appendix and group.id == appendix:
+            in_appendix = True
+        if in_appendix:
+            lettered += 1
+            numbers[group.id] = SectionNumber(_lettered(lettered), True)
+        else:
+            counted += 1
+            numbers[group.id] = SectionNumber(str(counted), False)
+    return numbers
+
+
 def summary_of(record: StoredReport) -> ReportSummary:
     """The listing of a stored report, dated and signed by its last log entry."""
     last = record.log[-1]
+    numbers = record.document.numbered()
     return ReportSummary(
         id=record.document.id,
         title=record.document.title,
@@ -554,8 +1178,8 @@ def summary_of(record: StoredReport) -> ReportSummary:
         updated_by=last.actor,
         sources=list(record.document.sources),
         groups=[
-            GroupHeading(id=group.id, title=group.title, number=str(position))
-            for position, group in enumerate(record.document.groups, start=1)
+            GroupHeading(id=group.id, title=group.title, number=numbers[group.id].printed)
+            for group in record.document.groups
         ],
         block_count=len(record.document.blocks()),
     )
@@ -589,6 +1213,11 @@ def held_report(report_id: uuid.UUID) -> Conflict:
     return Conflict(
         f"report {report_id} is held already; a commit that names no base adds a new report only"
     )
+
+
+def no_report_image(report_id: uuid.UUID, sha256: str) -> NotFound:
+    """The miss every store raises for an image of a report it holds not."""
+    return NotFound(f"report {report_id} holds no image {sha256}")
 
 
 def no_report_version(report_id: uuid.UUID, seq: int) -> NotFound:
@@ -641,8 +1270,11 @@ class ReportRecords(Protocol):
     removes the record and every version of it, raising the miss, and `moved_report` the same way.
     `version` answers the document the commit of that seq held, raising `no_report_version` for a
     report the store holds not, for a seq outside 1 to the record's seq, and for a seq whose
-    version it holds not. `changes` yields the id of every record any process writes, from the
-    moment it is called."""
+    version it holds not. `put_image` keeps the bytes of an image beside the report and answers
+    their record, raising the store's miss for a report it holds not, and the same content twice
+    is one image; `image` answers the bytes of an image a report holds, raising
+    `no_report_image` for one it holds not. `changes` yields the id of every record any process
+    writes, from the moment it is called."""
 
     async def summaries(self, *, deleted: bool = False) -> list[ReportSummary]: ...
 
@@ -653,6 +1285,10 @@ class ReportRecords(Protocol):
     async def delete(self, report_id: uuid.UUID, *, base: int) -> None: ...
 
     async def version(self, report_id: uuid.UUID, seq: int) -> ReportDocument: ...
+
+    async def put_image(self, report_id: uuid.UUID, content: bytes) -> ReportImage: ...
+
+    async def image(self, report_id: uuid.UUID, sha256: str) -> bytes: ...
 
     def changes(self) -> AsyncIterator[uuid.UUID]: ...
 
@@ -671,7 +1307,9 @@ class ReportPort(Protocol):
     and every version. A second deletion raises `report_deleted_already`, and `for_good` on a held
     report `report_not_deleted`. `restore_report` writes as the next write the document of the
     version `seq` names, or a deleted report's last document where `seq` is None, and re-pins
-    nothing. A write that names a `base` raises `moved_report` where the store moved past it."""
+    nothing. A write that names a `base` raises `moved_report` where the store moved past it.
+    `put_image` keeps the bytes of an image beside the report and answers their record, and
+    `image` answers the bytes of an image the report holds."""
 
     async def list_reports(self, *, deleted: bool = False) -> list[ReportSummary]: ...
 
@@ -690,5 +1328,9 @@ class ReportPort(Protocol):
     async def restore_report(
         self, report_id: uuid.UUID, seq: int | None, actor: Actor, *, base: int | None
     ) -> StoredReport: ...
+
+    async def put_image(self, report_id: uuid.UUID, content: bytes) -> ReportImage: ...
+
+    async def image(self, report_id: uuid.UUID, sha256: str) -> bytes: ...
 
     def changes(self) -> AsyncIterator[uuid.UUID]: ...

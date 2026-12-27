@@ -1,0 +1,253 @@
+{
+  "_meta": {
+    "ecosemantic/panel": {
+      "again": null,
+      "body": {
+        "charts": [
+          {
+            "form": "bars",
+            "panels": [
+              {
+                "bars": [
+                  {
+                    "credit": false,
+                    "end": 0.6698795180722892,
+                    "key": "frame_production",
+                    "label": "Frame production",
+                    "printed": "1.668",
+                    "share": "40.12 %",
+                    "start": 0.0
+                  },
+                  {
+                    "credit": false,
+                    "end": 1.0,
+                    "key": "assembly",
+                    "label": "Assembly",
+                    "printed": "2.490",
+                    "share": "59.88 %",
+                    "start": 0.0
+                  }
+                ],
+                "heading": "By life-cycle stage (kg CO2-Eq)",
+                "scale": {
+                  "high": 2.49,
+                  "low": 0.0,
+                  "ticks": [
+                    {
+                      "at": 0.0,
+                      "printed": "0"
+                    },
+                    {
+                      "at": 0.2008032128514056,
+                      "printed": "0.5"
+                    },
+                    {
+                      "at": 0.4016064257028112,
+                      "printed": "1.0"
+                    },
+                    {
+                      "at": 0.6024096385542168,
+                      "printed": "1.5"
+                    },
+                    {
+                      "at": 0.8032128514056224,
+                      "printed": "2.0"
+                    }
+                  ],
+                  "zero": 0.0
+                },
+                "separate": []
+              }
+            ],
+            "ring": null,
+            "total": ""
+          }
+        ],
+        "facts": [
+          "per 1 unit widget",
+          "Base case",
+          "gwp: Climate change",
+          "fixture"
+        ],
+        "headline": {
+          "printed": "4.158",
+          "unit": "kg CO2-Eq"
+        },
+        "notes": [],
+        "rows": [
+          {
+            "key": "frame_production",
+            "label": "Frame production",
+            "level": 0,
+            "printed": "1.668",
+            "separate": false,
+            "share": "40.12 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "assembly",
+            "label": "Assembly",
+            "level": 0,
+            "printed": "2.490",
+            "separate": false,
+            "share": "59.88 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "rows_heading": "By life-cycle stage",
+        "title": "widget",
+        "warnings": [],
+        "words": {
+          "amount": "Amount",
+          "appendix": "Appendix",
+          "base": "Base",
+          "case": "Case",
+          "central": "central 95 %",
+          "change": "Change",
+          "contents": "Contents",
+          "continued": "continued",
+          "draft_version": "Draft \u00b7 version",
+          "figure": "Figure",
+          "median": "Median",
+          "reported": "Reported",
+          "running": "Running total",
+          "share": "Share",
+          "sources": "Sources",
+          "stage": "Stage",
+          "supplies": "Supplies",
+          "table": "Table",
+          "total": "Total",
+          "variation": "Change",
+          "version": "version"
+        }
+      },
+      "place": "This computer",
+      "reports": "some",
+      "result": "the contribution by stage to the impact of widget (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9) by gwp > climate change > GWP100, case Base case"
+    }
+  },
+  "structuredContent": {
+    "hint": null,
+    "value": {
+      "at_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+      "avoided_products": [],
+      "by": "stage",
+      "credit_inside": [],
+      "credit_loops": [],
+      "database": {
+        "elementary_flows": "fixture-biosphere",
+        "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+        "name": "fixture",
+        "revision": null,
+        "scheme": "olca",
+        "system_model": "unit process",
+        "version": "1"
+      },
+      "linked_credit_loops": [],
+      "method": {
+        "caveat": null,
+        "direction": null,
+        "id": "m_bff077f3bd",
+        "impact_category": "climate change",
+        "impact_method": "gwp",
+        "indicator": "GWP100",
+        "spec": "fixture > gwp > climate change > GWP100",
+        "tuple": [
+          "fixture",
+          "gwp",
+          "climate change",
+          "GWP100"
+        ],
+        "unit": "kg CO2-Eq"
+      },
+      "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+      "stages": [
+        {
+          "fraction": 0.40115440115440115,
+          "processes": [
+            {
+              "direct": 0.0,
+              "fraction": 0.40115440115440115,
+              "inputs": [
+                {
+                  "fraction": 0.40115440115440115,
+                  "kind": "process",
+                  "location": "GLO",
+                  "name": "steel production",
+                  "ref": {
+                    "database": "fixture",
+                    "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+                    "kind": "background"
+                  },
+                  "score": 1.6680000000000001
+                }
+              ],
+              "location": "GLO",
+              "name": "frame production",
+              "ref": {
+                "code": "frame",
+                "kind": "foreground"
+              },
+              "score": 1.6680000000000001
+            }
+          ],
+          "score": 1.6680000000000001,
+          "stage": "Frame production"
+        },
+        {
+          "fraction": 0.5988455988455988,
+          "processes": [
+            {
+              "direct": 0.1,
+              "fraction": 0.5988455988455988,
+              "inputs": [
+                {
+                  "fraction": 0.3342953342953343,
+                  "kind": "process",
+                  "location": "GLO",
+                  "name": "steel production",
+                  "ref": {
+                    "database": "fixture",
+                    "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+                    "kind": "background"
+                  },
+                  "score": 1.3900000000000001
+                },
+                {
+                  "fraction": 0.2405002405002405,
+                  "kind": "process",
+                  "location": "GLO",
+                  "name": "electricity production",
+                  "ref": {
+                    "database": "fixture",
+                    "id": "4a018168-2ca8-56de-a7f7-c7ce8f6a5040_81c36885-6d13-58e3-ba9a-869123a0f84c",
+                    "kind": "background"
+                  },
+                  "score": 1.0
+                }
+              ],
+              "location": "GLO",
+              "name": "widget assembly",
+              "ref": {
+                "code": "widget",
+                "kind": "foreground"
+              },
+              "score": 2.49
+            }
+          ],
+          "score": 2.49,
+          "stage": "Assembly"
+        }
+      ],
+      "total": {
+        "method_id": "m_bff077f3bd",
+        "unit": "kg CO2-Eq",
+        "value": 4.158
+      },
+      "variant": null
+    },
+    "view_url": null
+  }
+}

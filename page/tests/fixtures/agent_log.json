@@ -39,6 +39,7 @@
             "exchanges": [
               {
                 "amount": 1.0,
+                "avoided": false,
                 "comment": null,
                 "formula": null,
                 "id": "fe0fa9fd-5485-4f02-9c38-066394248ed5",
@@ -58,6 +59,7 @@
             },
             "name": "bottle",
             "reference_product": "bottle",
+            "treats_waste": false,
             "unit": "kilogram"
           },
           "before": null,
@@ -69,6 +71,7 @@
         {
           "after": {
             "amount": 1.0,
+            "avoided": false,
             "comment": null,
             "formula": null,
             "id": "fe0fa9fd-5485-4f02-9c38-066394248ed5",
@@ -125,6 +128,7 @@
         {
           "after": {
             "amount": 0.5,
+            "avoided": false,
             "comment": null,
             "formula": null,
             "id": "83a0b3c9-fe45-458d-af5f-0f274210f630",

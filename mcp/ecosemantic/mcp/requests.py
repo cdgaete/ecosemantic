@@ -10,12 +10,12 @@ from fastmcp import FastMCP
 
 from ecosemantic.compute.consequences import consequences
 from ecosemantic.compute.links import held_pins, link_pin, pinned, pins
+from ecosemantic.compute.treatments import treatments_in
 from ecosemantic.mcp.calls import about
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.effects import READ, WRITE
 from ecosemantic.mcp.envelopes import Answer, Written, as_uuid, bound, boundary, serialised, written
 from ecosemantic.mcp.linking import others
-from ecosemantic.mcp.treatments import treatments_in
 from ecosemantic.model.entities import ProductSystem
 from ecosemantic.ports.storage import StoragePort
 from ecosemantic.ports.types import LogEntry, Outcome, Request, Resolution
@@ -55,8 +55,9 @@ async def answer_write(
         for ref in pins(system)
         if ref.product_system_id == after.id
     }
-    treatments = await treatments_in(context.inventory, [after])
     held = await held_pins(after, context.storage)
+    documents = [after, *(p.document for p in held if p.document is not None)]
+    treatments = await treatments_in(context.inventory, documents)
     found = consequences(before, after, linking, at_pins, treatments, held)
     bare = entry.model_copy(
         update={

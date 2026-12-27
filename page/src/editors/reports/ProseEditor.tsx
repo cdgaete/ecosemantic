@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { api } from '@/api/client'
 import { useReportWrite } from '@/api/queries'
 import type {
@@ -16,6 +16,7 @@ import { FigurePicker } from '@/editors/reports/pickers'
 import { bodyOf, chipOf, drawBody } from '@/editors/reports/prose'
 import { useEditing, useProseEditing, type ProseTarget } from '@/editors/reports/selection'
 import { MovedNotice } from '@/editors/reports/StandingNotice'
+import { useUndo } from '@/editors/reports/undo'
 import { useIdentity } from '@/window/identity'
 
 const CONTROL = 'rounded-sm border px-1.5 py-0.5 text-xs disabled:opacity-50'
@@ -64,6 +65,7 @@ interface Base {
 interface EditableBodyProps {
   report: HydratedReport
   title: string
+  prompt: string
   parts: BodyPart[]
   moved: string[]
   stale: boolean
@@ -71,12 +73,14 @@ interface EditableBodyProps {
   commit: (body: string) => Write | null
   accept: Write | null
   onPlaced?: (placed: PlacedBlock) => void
+  onWritten?: (answer: ReportWritten<PlacedBlock>) => void
   onNothing?: () => void
 }
 
-function EditableBody({ report, title, parts, moved, stale, held, commit, accept, onPlaced, onNothing }: EditableBodyProps) {
+function EditableBody({ report, title, prompt, parts, moved, stale, held, commit, accept, onPlaced, onWritten, onNothing }: EditableBodyProps) {
   const { unnamed } = useIdentity()
   const editing = useProseEditing()
+  const descriptionId = useId()
   const root = useRef<HTMLDivElement | null>(null)
   const wrapper = useRef<HTMLDivElement | null>(null)
   const drawn = useRef(false)
@@ -84,6 +88,7 @@ function EditableBody({ report, title, parts, moved, stale, held, commit, accept
   const caret = useRef<Range | null>(null)
   const [check, setCheck] = useState<NarrativeCheck | null>(null)
   const [touched, setTouched] = useState(false)
+  const [blank, setBlank] = useState(parts.length === 0)
   const [base, setBase] = useState<Base>({ block: held, seq: report.seq })
   const write = useReportWrite<ReportWritten<PlacedBlock>>(report.document.id)
   const changed = held !== null && report.seq > base.seq && !sameValue(held, base.block)
@@ -94,6 +99,7 @@ function EditableBody({ report, title, parts, moved, stale, held, commit, accept
       if (element === null) return
       caret.current = placeAt(element, caret.current, chipOf(figure))
       putCaret(caret.current)
+      setBlank(bodyOf(element) === '')
       setTouched(true)
     },
   })
@@ -114,8 +120,9 @@ function EditableBody({ report, title, parts, moved, stale, held, commit, accept
   useEffect(() => {
     if (touched || held === null || !changed) return
     paint()
+    setBlank(parts.length === 0)
     setBase({ block: held, seq: report.seq })
-  }, [touched, held, changed, paint, report.seq])
+  }, [touched, held, changed, paint, report.seq, parts.length])
 
   const remember = (): void => {
     const held = caretIn(root.current)
@@ -128,6 +135,12 @@ function EditableBody({ report, title, parts, moved, stale, held, commit, accept
     const element = event.currentTarget
     caret.current = placeAt(element, caretIn(element), document.createTextNode('\n'))
     putCaret(caret.current)
+    setBlank(bodyOf(element) === '')
+    setTouched(true)
+  }
+
+  const typed = (event: FormEvent<HTMLDivElement>): void => {
+    setBlank(bodyOf(event.currentTarget) === '')
     setTouched(true)
   }
 
@@ -158,6 +171,7 @@ function EditableBody({ report, title, parts, moved, stale, held, commit, accept
         setBase({ block: answer.value.block, seq: answer.logged.seq })
         setTouched(false)
         onPlaced?.(answer.value)
+        onWritten?.(answer)
       },
     })
     release()
@@ -181,9 +195,13 @@ function EditableBody({ report, title, parts, moved, stale, held, commit, accept
       </ul>
     )
 
+  const waiting = prompt !== '' && blank
+
   return (
     <div ref={wrapper} className="flex flex-col gap-1" onBlur={leaving}>
-      {moved.length === 0 ? null : (
+      {waiting ? (
+        <p className="text-xs text-muted-foreground">Still to be written</p>
+      ) : moved.length === 0 ? null : (
         <ul aria-label="Moved since the figures were pinned" className="flex flex-col gap-0.5 text-xs text-warning">
           {moved.map((line) => (
             <li key={line}>{line}</li>
@@ -213,20 +231,28 @@ function EditableBody({ report, title, parts, moved, stale, held, commit, accept
           }}
         />
       ) : null}
-      <div
-        ref={hold}
-        role="textbox"
-        aria-label={title === '' ? 'Prose' : 'Body of ' + title}
-        aria-multiline="true"
-        contentEditable
-        suppressContentEditableWarning
-        className={BODY}
-        onFocus={() => editing.hold(target.current)}
-        onInput={() => setTouched(true)}
-        onKeyDown={pressed}
-        onKeyUp={remember}
-        onMouseUp={remember}
-      />
+      <div className="relative">
+        <div
+          ref={hold}
+          role="textbox"
+          aria-label={title === '' ? 'Prose' : 'Body of ' + title}
+          aria-describedby={waiting ? descriptionId : undefined}
+          aria-multiline="true"
+          contentEditable
+          suppressContentEditableWarning
+          className={BODY}
+          onFocus={() => editing.hold(target.current)}
+          onInput={typed}
+          onKeyDown={pressed}
+          onKeyUp={remember}
+          onMouseUp={remember}
+        />
+        {waiting ? (
+          <span id={descriptionId} className="pointer-events-none absolute top-1.5 right-2 left-2 text-sm break-words whitespace-pre-wrap text-muted-foreground">
+            {prompt}
+          </span>
+        ) : null}
+      </div>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span onMouseDownCapture={remember}>
           <FigurePicker
@@ -257,11 +283,13 @@ function EditableBody({ report, title, parts, moved, stale, held, commit, accept
 /** A narrative's prose typed where it stands: its body with each figure a chip, the figures it has moved past, and the check its last write answered. */
 export function ProseEditor({ report, block, written }: { report: HydratedReport; block: HydratedNarrative; written: NarrativeBlock }) {
   const { actor } = useIdentity()
+  const undo = useUndo()
   const stale = block.check.staleness === 'review' || block.check.staleness === 'rewrite'
   return (
     <EditableBody
       report={report}
       title={block.title}
+      prompt={block.prompt}
       parts={block.parts}
       moved={block.moved}
       stale={stale}
@@ -269,9 +297,14 @@ export function ProseEditor({ report, block, written }: { report: HydratedReport
       commit={(body) =>
         body === written.body
           ? null
-          : () => api.replaceReportBlock(report.document.id, block.id, { actor, base: report.seq, block: { ...written, body } })
+          : () => api.replaceReportBlock(report.document.id, block.id, { actor, base: report.seq, block: { ...written, body, prompt: '' } })
       }
       accept={stale ? () => api.replaceReportBlock(report.document.id, block.id, { actor, base: report.seq, block: written }) : null}
+      onWritten={
+        written.prompt === ''
+          ? undefined
+          : (answer) => undo(report.document.id, { base: answer.logged.seq, seq: answer.logged.seq - 1 }, 'Wrote the text')
+      }
     />
   )
 }
@@ -294,6 +327,7 @@ export function NewProse({
     <EditableBody
       report={report}
       title=""
+      prompt=""
       parts={[]}
       moved={[]}
       stale={false}

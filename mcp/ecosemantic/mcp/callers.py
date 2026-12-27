@@ -9,7 +9,9 @@ from fastmcp.server.dependencies import get_http_request
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser, authorization_context
 
 from ecosemantic.errors import Unauthorised
+from ecosemantic.mcp.accounts import Reach
 from ecosemantic.mcp.context import Callers, ServerContext
+from ecosemantic.mcp.reach import reach
 
 
 def request_scope() -> Mapping[str, object] | None:
@@ -18,6 +20,13 @@ def request_scope() -> Mapping[str, object] | None:
         return get_http_request().scope
     except RuntimeError:
         return None
+
+
+def reached() -> Reach:
+    """How the request being answered reached the engine; a handshake that carries no request is
+    on this computer."""
+    scope = request_scope()
+    return "here" if scope is None else reach(scope)
 
 
 async def resolved(callers: Callers, scope: Mapping[str, object] | None) -> ServerContext:

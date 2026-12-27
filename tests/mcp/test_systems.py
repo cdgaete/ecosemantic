@@ -12,6 +12,7 @@ from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
 from ecosemantic.backends.native.install import install
+from ecosemantic.compute.parameters import materialize
 from ecosemantic.conformance.background import LOOP_DB, install_fixtures
 from ecosemantic.conformance.data import (
     CODES,
@@ -20,19 +21,26 @@ from ecosemantic.conformance.data import (
     FIXTURE_DB,
     FIXTURE_FINGERPRINT,
     FLOW_IDS,
+    GWP,
 )
 from ecosemantic.conformance.systems import fixture_system, uid
 from ecosemantic.local import build_context
 from ecosemantic.mcp import systems
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.server import build_server
-from ecosemantic.mcp.system_replies import PARAMETERS_PAGE, PROCESSES_PAGE, compact_system
-from ecosemantic.model.canonical import base_pin
+from ecosemantic.mcp.system_replies import (
+    PARAMETERS_PAGE,
+    PROCESSES_PAGE,
+    compact_system,
+    process_read,
+)
+from ecosemantic.model.canonical import base_pin, content_hash
 from ecosemantic.model.entities import (
     Case,
     CopiedFrom,
     Exchange,
     ExchangeOverride,
+    Method,
     Parameter,
     ParameterOverride,
     Process,
@@ -40,10 +48,24 @@ from ecosemantic.model.entities import (
     Scenario,
     Uncertainty,
 )
-from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef
+from ecosemantic.model.refs import (
+    BackgroundRef,
+    DemandItem,
+    ElementaryFlowRef,
+    ForegroundRef,
+    SystemRef,
+)
 from ecosemantic.model.stages import stage_of
 from ecosemantic.package.background import read_background
-from ecosemantic.ports.types import MonteCarloConfig, ProductSystemSummary, RunDraft, RunPatch
+from ecosemantic.package.model_package import export_model_package, read_model_package
+from ecosemantic.package.package import write_package, zip_package
+from ecosemantic.ports.types import (
+    MonteCarloConfig,
+    ProductSystemSummary,
+    RunDraft,
+    RunPatch,
+    System,
+)
 from tests.registered import registered
 
 
@@ -107,7 +129,7 @@ async def test_validate_reports_each_case(server: FastMCP, stored: uuid.UUID) ->
             "reference_process_set",
             "no_islands",
             "database_build",
-            "treatments_take_waste",
+            "words_agree",
         }
 
 
@@ -859,6 +881,7 @@ async def test_a_read_answers_a_compact_overview_by_default(
     assert (out["description"], out["notes"]) == ("twenty processes", "read in pages")
     assert (out["hash"], out["protected"], out["variant"]) == (paged.hash, False, None)
     assert out["reference_process"] == "p0" and out["database"]["name"] == FIXTURE_DB
+    assert out["treats_waste"] is False
     assert out["open_requests"] == 0 and out["view_url"] == context.deep_link(paged.id)
     assert (out["processes_total"], out["processes_omitted"]) == (20, 5)
     held = {process.code: process for process in paged.processes}
@@ -868,6 +891,7 @@ async def test_a_read_answers_a_compact_overview_by_default(
         assert (overview["name"], overview["unit"]) == (process.name, process.unit)
         assert overview["location"] == process.location
         assert overview["reference_product"] == process.reference_product
+        assert overview["treats_waste"] == process.treats_waste
         assert overview["life_cycle_stage"] == stage_of(process)
         counted = overview["exchanges"]
         assert counted["total"] == len(process.exchanges)
@@ -919,7 +943,13 @@ async def test_a_process_overview_counts_the_exchanges_of_each_type(
     counted = next(p for p in out["processes"] if p["code"] == "p0")
     assert (counted["name"], counted["location"]) == ("process p0", "GLO")
     assert counted["reference_product"] == "p0" and counted["life_cycle_stage"] == "Manufacturing"
-    assert counted["exchanges"] == {"production": 1, "product": 15, "elementary": 14, "total": 30}
+    assert counted["exchanges"] == {
+        "production": 1,
+        "product": 15,
+        "waste": 0,
+        "elementary": 14,
+        "total": 30,
+    }
 
 
 async def test_a_cursor_past_the_last_page_answers_empty_lists_that_state_their_totals(
@@ -970,6 +1000,7 @@ async def test_a_process_read_answers_its_own_exchanges_in_pages(
     assert out["kind"] == "process"
     assert (out["id"], out["name"], out["hash"]) == (str(paged.id), "paged", paged.hash)
     assert out["code"] == "p0" and out["process_name"] == "process p0"
+    assert out["treats_waste"] is False
     assert (out["unit"], out["location"], out["reference_product"]) == ("unit", "GLO", "p0")
     assert out["metadata"]["life_cycle_stage"] == "Manufacturing"
     assert (out["exchanges_total"], out["exchanges_omitted"]) == (30, 5)
@@ -1050,3 +1081,328 @@ def test_a_compact_overview_and_its_summary_carry_the_copy_origin(
     copied = product_system.model_copy(update={"copied_from": origin})
     assert compact_system(copied, open_requests=0).copied_from == origin
     assert ProductSystemSummary.of(copied).copied_from == origin
+
+
+def test_a_system_and_its_processes_say_whether_they_treat_waste() -> None:
+    system = paged_system()
+    assert system.treats_waste is False
+    assert ProductSystemSummary.of(system).treats_waste is False
+    treating = system.model_copy(deep=True)
+    treating.process("p0").treats_waste = True
+    assert treating.treats_waste is True
+    assert "treats_waste" not in treating.model_dump()
+    assert ProductSystemSummary.of(treating).treats_waste is True
+    assert systems.SystemCard.of(treating).treats_waste is True
+    overview = compact_system(treating, open_requests=0)
+    assert overview.treats_waste is True
+    assert overview.processes[0].treats_waste is True
+    assert overview.processes[1].treats_waste is False
+    assert process_read(treating, "p0").treats_waste is True
+    assert process_read(treating, "p1").treats_waste is False
+    assert system.model_copy(update={"reference_process": None}).treats_waste is False
+
+
+async def _negative_product_package(
+    context: ServerContext, tmp_path: Path, supplier: BackgroundRef, name: str
+) -> tuple[Path, ProductSystem]:
+    main = Process(
+        id=uid("act", name),
+        code="main",
+        name="widget",
+        unit="unit",
+        location="GLO",
+        reference_product="widget",
+        exchanges=[
+            Exchange(
+                id=uid("ex", name, "production"),
+                type="production",
+                name="widget",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uid("ex", name, "input"),
+                type="product",
+                name="scrap sent",
+                amount=-4.0,
+                unit="kilogram",
+                input=supplier,
+            ),
+        ],
+    )
+    system = ProductSystem(
+        id=uid("product_system", name),
+        name=name,
+        database=FIXTURE_DATABASE,
+        processes=[main],
+        reference_process="main",
+    )
+    root = tmp_path / name
+    await asyncio.to_thread(write_package, system, root, context.actor, "created", context.resolver)
+    zipped = tmp_path / f"{name}.zip"
+    zip_package(root, zipped)
+    return zipped, system
+
+
+async def test_import_words_a_negative_product_input_of_a_treatment_as_waste(
+    server: FastMCP, context: ServerContext, tmp_path: Path
+) -> None:
+    landfill = BackgroundRef(database=FIXTURE_DB, id=CODES["landfill"])
+    zipped, _ = await _negative_product_package(
+        context, tmp_path, landfill, "negative-to-treatment"
+    )
+    async with Client(server) as client:
+        made = (
+            await client.call_tool("import_product_system", {"path": str(zipped)})
+        ).structured_content
+        whole = (
+            await client.call_tool(
+                "get_product_system",
+                {"product_system_id": made["value"]["id"], "detail": "full"},
+            )
+        ).structured_content["value"]
+    sent = next(e for e in whole["processes"][0]["exchanges"] if e["name"] == "scrap sent")
+    assert (sent["type"], sent["amount"], sent["avoided"]) == ("waste", 4.0, False)
+    assert made["value"]["hash"] == made["entry"]["result_hash"]
+
+
+async def test_import_words_a_zero_share_formula_product_of_a_treatment_validly(
+    server: FastMCP, context: ServerContext, tmp_path: Path
+) -> None:
+    landfill = BackgroundRef(database=FIXTURE_DB, id=CODES["landfill"])
+    main = Process(
+        id=uid("act", "zero-share"),
+        code="main",
+        name="widget",
+        unit="unit",
+        location="GLO",
+        reference_product="widget",
+        exchanges=[
+            Exchange(
+                id=uid("ex", "zero-share", "production"),
+                type="production",
+                name="widget",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uid("ex", "zero-share", "input"),
+                type="product",
+                name="scrap sent",
+                amount=0.0,
+                formula="-(mass * share)",
+                unit="kilogram",
+                input=landfill,
+            ),
+        ],
+    )
+    system = ProductSystem(
+        id=uid("product_system", "zero-share"),
+        name="zero-share",
+        database=FIXTURE_DATABASE,
+        processes=[main],
+        parameters=[
+            Parameter(name="mass", value=4.0, unit=""),
+            Parameter(name="share", value=0.0, unit=""),
+        ],
+        reference_process="main",
+    )
+    root = tmp_path / "zero-share"
+    await asyncio.to_thread(write_package, system, root, context.actor, "created", context.resolver)
+    zipped = tmp_path / "zero-share.zip"
+    zip_package(root, zipped)
+    async with Client(server) as client:
+        made = (
+            await client.call_tool("import_product_system", {"path": str(zipped)})
+        ).structured_content
+        report = (
+            await client.call_tool(
+                "validate_product_system", {"product_system_id": made["value"]["id"]}
+            )
+        ).structured_content["value"]
+    assert report["is_valid"] is True
+
+
+async def test_import_refuses_a_negative_product_input_of_a_product_supplier(
+    server: FastMCP, context: ServerContext, tmp_path: Path
+) -> None:
+    steel = BackgroundRef(database=FIXTURE_DB, id=CODES["steel"])
+    zipped, original = await _negative_product_package(
+        context, tmp_path, steel, "negative-to-product"
+    )
+    async with Client(server) as client:
+        with pytest.raises(ToolError) as caught:
+            await client.call_tool("import_product_system", {"path": str(zipped)})
+        listed = (await client.call_tool("list_product_systems", {})).structured_content["value"]
+    payload = json.loads(str(caught.value))
+    assert payload["error"] == "invalid"
+    assert "scrap sent (widget)" in payload["message"]
+    assert str(original.id) not in [s["id"] for s in listed]
+
+
+def _chain_system(
+    prefix: str,
+    suffix: str,
+    child: ProductSystem | None,
+    supplier: BackgroundRef,
+    amount: float,
+) -> ProductSystem:
+    name = f"{prefix}-{suffix}"
+    exchanges = [
+        Exchange(
+            id=uid("ex", name, "production"),
+            type="production",
+            name=suffix,
+            amount=1.0,
+            unit="unit",
+        ),
+        Exchange(
+            id=uid("ex", name, "sent"),
+            type="product",
+            name="scrap sent",
+            amount=amount,
+            unit="kilogram",
+            input=supplier,
+        ),
+    ]
+    if child is not None:
+        exchanges.append(
+            Exchange(
+                id=uid("ex", name, "link"),
+                type="product",
+                name=child.process(child.reference_process or "").reference_product,
+                amount=1.0,
+                unit="unit",
+                input=SystemRef(
+                    product_system_id=child.id,
+                    at_hash=content_hash(child),
+                ),
+            )
+        )
+    process = Process(
+        id=uid("act", name),
+        code=name,
+        name=name,
+        unit="unit",
+        location="GLO",
+        reference_product=suffix,
+        exchanges=exchanges,
+    )
+    return ProductSystem(
+        id=uid("product_system", name),
+        name=name,
+        database=FIXTURE_DATABASE,
+        processes=[process],
+        reference_process=name,
+    )
+
+
+async def _chain_package(
+    context: ServerContext,
+    tmp_path: Path,
+    prefix: str,
+    supplier: BackgroundRef,
+    amount: float,
+) -> tuple[Path, ProductSystem, ProductSystem, ProductSystem]:
+    leaf = _chain_system(prefix, "leaf", None, supplier, amount)
+    leaf = leaf.model_copy(update={"hash": content_hash(leaf)})
+    middle = _chain_system(prefix, "middle", leaf, supplier, amount)
+    middle = middle.model_copy(update={"hash": content_hash(middle)})
+    root = _chain_system(prefix, "root", middle, supplier, amount)
+    root = root.model_copy(update={"hash": content_hash(root)})
+    zipped = tmp_path / f"{prefix}.zip"
+    await asyncio.to_thread(
+        export_model_package,
+        root,
+        zipped,
+        context.actor,
+        context.resolver,
+        linked={middle.id: middle, leaf.id: leaf},
+    )
+    return zipped, root, middle, leaf
+
+
+def _word_method() -> Method:
+    return Method.of(GWP, "kg CO2-Eq", direction=None, caveat=None)
+
+
+def _link_to(system: ProductSystem, code: str) -> SystemRef:
+    ref = next(
+        exchange.input
+        for exchange in system.process(code).exchanges
+        if isinstance(exchange.input, SystemRef)
+    )
+    return ref
+
+
+async def test_an_import_repins_a_worded_chain_at_every_link_and_scores_as_signed(
+    server: FastMCP, context: ServerContext, tmp_path: Path
+) -> None:
+    landfill = BackgroundRef(database=FIXTURE_DB, id=CODES["landfill"])
+    zipped, root, middle, leaf = await _chain_package(
+        context, tmp_path, "chain-changed", landfill, -2.0
+    )
+    signed_root, signed_linked = await asyncio.to_thread(read_model_package, zipped)
+    async with Client(server) as client:
+        made = (
+            await client.call_tool("import_product_system", {"path": str(zipped)})
+        ).structured_content
+        report = (
+            await client.call_tool(
+                "validate_product_system",
+                {"product_system_id": made["value"]["id"]},
+            )
+        ).structured_content["value"]
+    cases = {case["id"]: case["passed"] for case in report["cases"]}
+    assert cases["links_resolve"] is True and cases["links_current"] is True
+    stored_ids = {summary.id for summary in await context.storage.list_product_systems()}
+    assert {root.id, middle.id, leaf.id} <= stored_ids
+    stored_root = await context.storage.get_product_system(root.id)
+    stored_middle = await context.storage.get_product_system(middle.id)
+    stored_leaf = await context.storage.get_product_system(leaf.id)
+    assert _link_to(stored_root, "chain-changed-root").at_hash == stored_middle.hash
+    assert _link_to(stored_middle, "chain-changed-middle").at_hash == stored_leaf.hash
+    assert stored_middle.hash == content_hash(stored_middle)
+    assert stored_leaf.hash == content_hash(stored_leaf)
+    demand = [DemandItem(ref=ForegroundRef(code="chain-changed-root"), amount=1.0)]
+    signed_linked_by_id = {document.id: document for document in signed_linked}
+    signed_score = await context.calculation.scores(
+        System(
+            database=FIXTURE_DB,
+            product_system=materialize(signed_root),
+            linked={key: materialize(document) for key, document in signed_linked_by_id.items()},
+        ),
+        demand,
+        [_word_method()],
+    )
+    stored_score = await context.calculation.scores(
+        System(
+            database=FIXTURE_DB,
+            product_system=materialize(stored_root),
+            linked={
+                stored_middle.id: materialize(stored_middle),
+                stored_leaf.id: materialize(stored_leaf),
+            },
+        ),
+        demand,
+        [_word_method()],
+    )
+    assert signed_score[0].value != 0.0
+    assert stored_score[0].value == pytest.approx(signed_score[0].value, rel=1e-12)
+
+
+async def test_an_import_of_unchanged_linked_systems_keeps_every_pin_and_hash(
+    server: FastMCP, context: ServerContext, tmp_path: Path
+) -> None:
+    steel = BackgroundRef(database=FIXTURE_DB, id=CODES["steel"])
+    zipped, root, middle, leaf = await _chain_package(context, tmp_path, "chain-steady", steel, 2.0)
+    async with Client(server) as client:
+        await client.call_tool("import_product_system", {"path": str(zipped)})
+    stored_root = await context.storage.get_product_system(root.id)
+    stored_middle = await context.storage.get_product_system(middle.id)
+    stored_leaf = await context.storage.get_product_system(leaf.id)
+    assert stored_root.hash == content_hash(root)
+    assert stored_middle.hash == content_hash(middle)
+    assert stored_leaf.hash == content_hash(leaf)
+    assert _link_to(stored_root, "chain-steady-root").at_hash == content_hash(middle)
+    assert _link_to(stored_middle, "chain-steady-middle").at_hash == content_hash(leaf)

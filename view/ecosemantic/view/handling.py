@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, JsonValue, StrictBool, TypeAdapter, ValidationError
 from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile
 from starlette.requests import Request
@@ -29,8 +29,10 @@ from ecosemantic.errors import (
 )
 from ecosemantic.mcp.callers import resolved
 from ecosemantic.mcp.context import Callers, ServerContext
-from ecosemantic.model.entities import ProductSystem
+from ecosemantic.model.entities import Actor, ProductSystem
 from ecosemantic.package.package import unzip_package
+from ecosemantic.ports.looks import LookSettings
+from ecosemantic.ports.reports import Language
 from ecosemantic.ports.types import UPLOAD_BYTES
 from ecosemantic.tables.folder import folder_name
 
@@ -39,6 +41,13 @@ ContextHandler = Callable[[Request, ServerContext], Awaitable[Response]]
 DownloadContent = Literal["impact", "contributions", "inventory", "tables", "openlca"]
 UNPACKED_BYTES = 1_000_000_000
 UNPACKED_ENTRIES = 100_000
+NUMBER = TypeAdapter(int | None)
+TEXT = TypeAdapter(str)
+MAYBE_TEXT = TypeAdapter(str | None)
+MAYBE_LANGUAGE = TypeAdapter(Language | None)
+SETTINGS = TypeAdapter(LookSettings | None)
+WANTED = TypeAdapter(Literal["true"] | None)
+FLAG = TypeAdapter(StrictBool | None)
 
 
 def envelope_response(envelope: ErrorEnvelope) -> JSONResponse:
@@ -124,6 +133,35 @@ async def read_body(request: Request, reads: frozenset[str]) -> dict[str, JsonVa
     if unread:
         raise Invalid(f"the body names what the write does not read: {', '.join(unread)}")
     return body
+
+
+def read[T](adapter: TypeAdapter[T], value: JsonValue, what: str) -> T:
+    """The value an adapter makes of one field, Invalid naming the field when it makes none."""
+    try:
+        return adapter.validate_python(value)
+    except ValidationError as error:
+        raise Invalid(f"{what}: {error}") from error
+
+
+def actor(context: ServerContext, body: dict[str, JsonValue]) -> Actor:
+    """Who a write is made by: the person the context names, or the one the body states."""
+    return context.posted_by(str(body.get("actor", "")))
+
+
+def base(body: dict[str, JsonValue]) -> int | None:
+    """The seq of a record a write is based on, or None when the body names none."""
+    return read(NUMBER, body.get("base"), "the seq of the report the write is based on")
+
+
+def wanted(query: str | None, name: str) -> bool:
+    """Whether a query asks for what one parameter names: only the value true asks for it, and a
+    query that names none asks for neither."""
+    return read(WANTED, query, f"the {name} parameter, true or absent") == "true"
+
+
+def version(value: JsonValue, what: str) -> int | None:
+    """The seq a request names as a version of a record, or None when it names none."""
+    return read(NUMBER, value, what)
 
 
 @contextlib.contextmanager

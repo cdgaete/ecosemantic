@@ -35,7 +35,7 @@ export function placementsFor(...given: (ProductSystem | string[])[]): Placement
   return systems.flatMap((product) => {
     const arrows = arrowsOf(product)
     return product.processes.map((p) => {
-      const inputs = p.exchanges.filter((e) => e.type === 'product').sort((a, b) => Number(!arrows.has(a.id)) - Number(!arrows.has(b.id)) || zeroLast(a, b))
+      const inputs = p.exchanges.filter((e) => e.type === 'product' || e.type === 'waste').sort((a, b) => Number(!arrows.has(a.id)) - Number(!arrows.has(b.id)) || zeroLast(a, b))
       const outputs = [...p.exchanges.filter((e) => e.type === 'production'), ...p.exchanges.filter((e) => e.type === 'elementary').sort(zeroLast)]
       const kept = Math.max(FOLD, inputs.filter((e) => arrows.has(e.id)).length)
       const open = expanded.includes(p.code)

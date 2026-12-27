@@ -37,11 +37,13 @@ _PLACES: dict[Reach, str] = {
 @dataclass(frozen=True)
 class Door:
     """The place a request reached the server by, the opening of its instructions by how it
-    reached it, and the release newer than this engine's the host names, or none."""
+    reached it, the release newer than this engine's the host names, or none, and whether the
+    place keeps reports."""
 
     opening: Callable[[Reach], str]
     update: Callable[[], str | None]
     place: Callable[[Reach], str]
+    reports: bool
 
 
 def engine_opening(reached: Reach) -> str:
@@ -60,4 +62,4 @@ def no_update() -> None:
     return None
 
 
-ENGINE_DOOR = Door(opening=engine_opening, update=no_update, place=engine_place)
+ENGINE_DOOR = Door(opening=engine_opening, update=no_update, place=engine_place, reports=True)

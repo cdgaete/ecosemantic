@@ -100,6 +100,18 @@ def test_a_record_dumped_and_stored_is_the_record(name: str, product_system: Pro
     assert stored(adapter, name, json.loads(text)) == value
 
 
+def test_a_summary_with_no_word_states_it_does_not_treat_waste() -> None:
+    raw = {
+        "id": str(uuid.uuid4()),
+        "name": "old bottle",
+        "description": "",
+        "database": "fixture",
+        "hash": "0" * 64,
+    }
+    summary = stored(SUMMARY, "product system old bottle", raw)
+    assert summary.treats_waste is False
+
+
 def test_a_record_that_fails_to_read_is_unreadable_naming_its_subject() -> None:
     subject = f"product system {uuid.uuid4()}"
     with pytest.raises(Unavailable) as raised:

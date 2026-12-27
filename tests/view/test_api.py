@@ -28,6 +28,7 @@ from ecosemantic.model.entities import (
     ProductSystem,
     Scenario,
     method_id,
+    state_of,
 )
 from ecosemantic.model.refs import DemandItem, ElementaryFlowRef
 from ecosemantic.package.sidecar import LAYOUT_FILE, SIDECAR_DIR
@@ -36,6 +37,7 @@ from ecosemantic.view.api import call_tool
 from ecosemantic.view.app import build_view
 from tests.layout_fixtures import staged_nine
 from tests.mcp.test_bridge_paths import across, bridged
+from tests.mcp.test_reports import staged_fixture, stored
 
 GWP_ID = method_id(" > ".join(GWP))
 NOWHERE = Path("/nonexistent-static")
@@ -82,6 +84,27 @@ def test_list_get_log_and_versions(
     assert missing.status_code == 404 and missing.json()["error"] == "not_found"
 
 
+async def test_a_version_holding_answers_what_the_model_holds_and_404_where_none(
+    client: TestClient, context: ServerContext
+) -> None:
+    system = await stored(context, staged_fixture("api_holding"))
+    answered = client.get(f"/api/product-systems/{system.id}/versions/{state_of(system)}/holding")
+    assert answered.status_code == 200, answered.text
+    assert answered.json() == {
+        "avoided": [],
+        "stages": ["materials", "assembly"],
+        "only_avoided": [],
+        "avoided_in": [],
+        "unstaged": False,
+    }
+    missing = client.get(f"/api/product-systems/{system.id}/versions/{'0' * 64}/holding")
+    assert missing.status_code == 404 and missing.json()["error"] == "not_found"
+    version = "0" * 64
+    assert missing.json()["message"] == (
+        f"the version {version} of product system {system.id}, or a system it links, cannot be read"
+    )
+
+
 def test_the_simulation_defaults_are_the_configuration_the_engine_samples(
     client: TestClient,
 ) -> None:
@@ -120,7 +143,7 @@ def test_the_process_route_names_each_supplier_s_location(client: TestClient) ->
         (exchange["type"], exchange["supplier"], exchange["supplier_location"])
         for exchange in answered["exchanges"]
     ] == [
-        ("product", None, None),
+        ("production", None, None),
         ("product", "electricity production", "GLO"),
         ("elementary", None, None),
         ("elementary", None, None),
@@ -648,7 +671,7 @@ async def test_the_server_route_names_the_place_the_request_reached_the_engine_b
 async def test_the_server_route_names_the_release_the_host_s_door_names(
     context: ServerContext,
 ) -> None:
-    named = Door(opening=engine_opening, update=lambda: "9.9.9", place=engine_place)
+    named = Door(opening=engine_opening, update=lambda: "9.9.9", place=engine_place, reports=True)
     built = build_server(context, door=named)
     view = build_view(context, built, static=NOWHERE, door=named)
     with TestClient(view, client=LOOPBACK) as client:

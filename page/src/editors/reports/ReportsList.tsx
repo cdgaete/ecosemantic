@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '@/api/client'
-import { useCreateReport, useDeletedReports, useReportWrite, useReports, useRestoreReport } from '@/api/queries'
+import { useCreateReport, useDeletedReports, useReportTemplates, useReportWrite, useReports, useRestoreReport } from '@/api/queries'
 import type { ListedReport, ReportSummary } from '@/api/types'
 import { useUndo, type Undo } from '@/editors/reports/undo'
 import { Button } from '@/components/ui/button'
@@ -60,9 +60,16 @@ function NewReport() {
   const go = useGo()
   const { actor, unnamed } = useIdentity()
   const create = useCreateReport()
+  const held = useReportTemplates()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const submit = () => create.mutate({ actor, title, description }, { onSuccess: (written) => go(paths.reportEdit(written.value.id)) })
+  const [template, setTemplate] = useState('')
+  const templates = held.data?.value ?? []
+  const chosen = templates.some((one) => one.id === template) ? template : ''
+  const submit = () =>
+    create.mutate(chosen === '' ? { actor, title, description } : { actor, title, description, template: chosen }, {
+      onSuccess: (written) => go(paths.reportEdit(written.value.id)),
+    })
   return (
     <form
       className="grid max-w-xl grid-cols-[110px_minmax(0,1fr)] items-center gap-2 pb-3 text-sm"
@@ -86,6 +93,24 @@ function NewReport() {
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
+      {templates.length === 0 ? null : (
+        <>
+          <label htmlFor="report-template">Template</label>
+          <select
+            id="report-template"
+            className="rounded-sm border bg-background px-1.5 py-0.5"
+            value={chosen}
+            onChange={(e) => setTemplate(e.target.value)}
+          >
+            <option value="">None</option>
+            {templates.map((one) => (
+              <option key={one.id} value={one.id}>
+                {one.name}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       <span />
       <span className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={create.isPending || unnamed}>
@@ -101,6 +126,7 @@ function NewReport() {
           )}
         </span>
       </span>
+      {held.error ? <p role="alert" className="col-span-2 text-destructive">{held.error.message}</p> : null}
       {create.error ? <p className="col-span-2 text-destructive">{create.error.message}</p> : null}
     </form>
   )

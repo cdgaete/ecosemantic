@@ -13,7 +13,7 @@ export interface Shortcut {
 }
 
 export const CANVAS_EVENT = 'ecosemantic:canvas'
-export type CanvasCommand = 'fit' | 'focus' | 'reorganise' | { show: string }
+export type CanvasCommand = 'fit' | 'focus' | 'reorganise' | { show: string } | { zoom: string }
 
 export function runCanvas(command: CanvasCommand): void {
   window.dispatchEvent(new CustomEvent<CanvasCommand>(CANVAS_EVENT, { detail: command }))

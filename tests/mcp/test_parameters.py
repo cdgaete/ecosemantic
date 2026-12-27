@@ -554,3 +554,169 @@ async def test_set_parameters_clears_the_distribution_a_call_states_null(
     assert patched["uncertainty"] is None
     assert patched["value"] == 2.0
     assert patched["description"] == "metered at the plant"
+
+
+async def test_a_scenario_swap_type_must_agree_through_the_tool(
+    full_server: FastMCP, bottle: str
+) -> None:
+    async with Client(full_server) as client:
+        steel = await _steel_bottle(client, bottle)
+        product = await _error(
+            client,
+            "create_scenario",
+            {
+                "product_system_id": bottle,
+                "name": "to_landfill",
+                "overrides": [
+                    {
+                        "kind": "exchange",
+                        "exchange_id": steel,
+                        "input": {
+                            "kind": "background",
+                            "database": FIXTURE_DB,
+                            "id": CODES["landfill"],
+                        },
+                        "name": "Combustion of magazines",
+                    }
+                ],
+            },
+        )
+        assert product["error"] == "invalid"
+        assert "'scrap metal, to landfill' treats waste" in str(product["message"])
+        assert "Combustion of magazines" not in str(product["message"])
+        assert "type waste" in str(product["message"])
+        waste = (
+            await client.call_tool(
+                "create_exchange",
+                {
+                    "product_system_id": bottle,
+                    "code": "bottle",
+                    "type": "waste",
+                    "amount": 1.0,
+                    "input": {
+                        "kind": "background",
+                        "database": FIXTURE_DB,
+                        "id": CODES["landfill"],
+                    },
+                },
+            )
+        ).structured_content["value"]["id"]
+        to_product = await _error(
+            client,
+            "create_scenario",
+            {
+                "product_system_id": bottle,
+                "name": "to_steel",
+                "overrides": [
+                    {
+                        "kind": "exchange",
+                        "exchange_id": waste,
+                        "input": {
+                            "kind": "background",
+                            "database": FIXTURE_DB,
+                            "id": CODES["steel"],
+                        },
+                        "name": "aluminium scrap, new",
+                    }
+                ],
+            },
+        )
+        assert to_product["error"] == "invalid"
+        assert "'steel production' makes a product" in str(to_product["message"])
+        assert "aluminium scrap, new" not in str(to_product["message"])
+        assert "type product" in str(to_product["message"])
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": bottle,
+                "code": "burn",
+                "name": "Combustion of magazines",
+                "unit": "kilogram",
+                "reference_product": "magazines",
+                "treats_waste": True,
+            },
+        )
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": bottle,
+                "code": "mine",
+                "name": "aluminium scrap, new",
+                "unit": "kilogram",
+                "reference_product": "aluminium scrap, new",
+            },
+        )
+        foreground = await _error(
+            client,
+            "create_scenario",
+            {
+                "product_system_id": bottle,
+                "name": "to_burn",
+                "overrides": [
+                    {
+                        "kind": "exchange",
+                        "exchange_id": steel,
+                        "input": {"kind": "foreground", "code": "burn"},
+                    }
+                ],
+            },
+        )
+        assert foreground["error"] == "invalid"
+        assert "'Combustion of magazines' treats waste" in str(foreground["message"])
+        assert "type waste" in str(foreground["message"])
+        foreground_product = await _error(
+            client,
+            "create_scenario",
+            {
+                "product_system_id": bottle,
+                "name": "waste_to_mine",
+                "overrides": [
+                    {
+                        "kind": "exchange",
+                        "exchange_id": waste,
+                        "input": {"kind": "foreground", "code": "mine"},
+                    }
+                ],
+            },
+        )
+        assert foreground_product["error"] == "invalid"
+        assert "'aluminium scrap, new' makes a product" in str(foreground_product["message"])
+        assert "type product" in str(foreground_product["message"])
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": bottle,
+                "code": "sink",
+                "name": "scrap treatment",
+                "unit": "kilogram",
+                "reference_product": "scrap",
+                "treats_waste": True,
+            },
+        )
+        allowed = (
+            await client.call_tool(
+                "create_scenario",
+                {
+                    "product_system_id": bottle,
+                    "name": "waste_to_sink",
+                    "overrides": [
+                        {
+                            "kind": "exchange",
+                            "exchange_id": waste,
+                            "input": {"kind": "foreground", "code": "sink"},
+                        }
+                    ],
+                },
+            )
+        ).structured_content["value"]
+        assert allowed["overrides"][0]["name"] == "scrap"
+        negative = await _error(
+            client,
+            "create_scenario",
+            {
+                "product_system_id": bottle,
+                "name": "negative",
+                "overrides": [{"kind": "exchange", "exchange_id": waste, "amount": -5.0}],
+            },
+        )
+        assert negative["error"] == "invalid"

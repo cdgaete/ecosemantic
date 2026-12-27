@@ -6,8 +6,8 @@ A sensitivity study asks how a result moves when a choice moves. Put each choice
 
 1. `set_parameters` holds the choices: a literal value for each lever, a formula for each quantity that follows from them.
 2. A formula on the exchange where the choice acts. An alternative supplier is an ordinary process whose amount a share parameter sets: `demand * (1 - share)` from one, `demand * share` from the other.
-3. A case, in `set_parameters`' `cases`, sets literal parameters to other values. It is part of the model and never goes stale.
-4. A scenario, `create_scenario`, overrides parameters or exchanges — an amount, a multiplier, or a product input's provider — pinned to the system's hash. After any later edit, `rebase_scenario` before naming it. A case and a scenario never share a name.
+3. A case, in `set_parameters`' `cases`, sets literal parameters to other values. A case may turn a net flow over: positive at the base values, it then runs the other way, a credit becoming a burden. It is part of the model and never goes stale.
+4. A scenario, `create_scenario`, overrides parameters or exchanges — an amount, a multiplier, or a product input's provider — pinned to the system's hash. A scenario's `amount` is the exchange's own, positive, whichever way the exchange goes. After any later edit, `rebase_scenario` before naming it. A case and a scenario never share a name.
 5. `calculate_impact` with `variants` scores the base and each named case or scenario, with each variant's delta from the base.
 6. `calculate_impact` with `monte_carlo` adds the uncertainty: the median, its 95 % interval and the 2.5th and 97.5th percentiles, and each variant's delta as the median of paired differences. Up to 200 draws answer inline; `start_monte_carlo` runs more as a background run that `get_run` follows.
 

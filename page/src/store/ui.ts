@@ -31,6 +31,7 @@ interface UiState {
   inspector: InspectorMode
   inspectorWidth: number | null
   resultWidth: number | null
+  resultWidened: boolean
   timelineOpen: boolean
   toolsOffset: Offset | null
   origins: Record<SheetKind, string | null>
@@ -62,6 +63,7 @@ interface UiState {
   setInspector: (mode: InspectorMode) => void
   setInspectorWidth: (width: number | null) => void
   setResultWidth: (width: number | null) => void
+  setResultWidened: (widened: boolean) => void
   setTimelineOpen: (open: boolean) => void
   setToolsOffset: (offset: Offset | null) => void
   setOrigin: (kind: SheetKind, address: string | null) => void
@@ -141,6 +143,7 @@ export const useUi = create<UiState>()(
       inspector: 'open',
       inspectorWidth: null,
       resultWidth: null,
+      resultWidened: false,
       timelineOpen: true,
       toolsOffset: null,
       origins: { explorer: null, results: null },
@@ -175,6 +178,7 @@ export const useUi = create<UiState>()(
       setInspector: (inspector) => set({ inspector }),
       setInspectorWidth: (inspectorWidth) => set({ inspectorWidth }),
       setResultWidth: (resultWidth) => set({ resultWidth }),
+      setResultWidened: (resultWidened) => set({ resultWidened }),
       setTimelineOpen: (timelineOpen) => set({ timelineOpen }),
       setToolsOffset: (toolsOffset) => set({ toolsOffset }),
       setOrigin: (kind, address) => set((state) => ({ origins: { ...state.origins, [kind]: address } })),

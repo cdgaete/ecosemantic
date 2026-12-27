@@ -5,7 +5,10 @@ the report port over it for the second."""
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import struct
 import uuid
+import zlib
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -15,12 +18,15 @@ from ecosemantic.model.entities import Actor
 from ecosemantic.ports.posted import no_record
 from ecosemantic.ports.reports import (
     REPORT_NOUN,
+    NamedGroup,
+    ProductImageBlock,
     ReportDocument,
     ReportLogEntry,
     SourceRef,
     StoredReport,
     held_report,
     moved_report,
+    no_report_image,
     no_report_version,
     report_deleted_already,
     report_is_deleted,
@@ -65,7 +71,52 @@ def record_of(
     )
 
 
+def png_of(width: int = 4, height: int = 4) -> bytes:
+    """A PNG whose header states this size and which holds no picture, built from bytes."""
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        check = zlib.crc32(kind + body) & 0xFFFFFFFF
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", check)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    head = bytes([137, 80, 78, 71, 13, 10, 26, 10])
+    return head + chunk(b"IHDR", header) + chunk(b"IEND", b"")
+
+
+PNG = png_of()
+
+
+def pictured_report(report_id: uuid.UUID = REPORT) -> ReportDocument:
+    """A report whose opening holds one product_image block that names no image."""
+    block = ProductImageBlock(id="shot", alt="a red square")
+    opening = NamedGroup(id="opening", title="Opening", place="opening", blocks=[block])
+    return report_of(report_id).model_copy(update={"groups": [opening]})
+
+
 class ReportRecordsConformance:
+    async def test_an_image_put_is_read_back(self, report_records) -> None:
+        await report_records.commit(record_of(), base=None)
+        image = await report_records.put_image(REPORT, PNG)
+        assert (image.kind, image.width, image.height) == ("png", 4, 4)
+        assert image.sha256 == hashlib.sha256(PNG).hexdigest()
+        assert await report_records.image(REPORT, image.sha256) == PNG
+
+    async def test_the_same_content_put_twice_is_one_image(self, report_records) -> None:
+        await report_records.commit(record_of(), base=None)
+        first = await report_records.put_image(REPORT, PNG)
+        assert await report_records.put_image(REPORT, PNG) == first
+
+    async def test_a_put_on_a_report_the_store_holds_not_is_a_miss(self, report_records) -> None:
+        with pytest.raises(NotFound) as raised:
+            await report_records.put_image(OTHER, PNG)
+        assert str(raised.value) == str(no_record(REPORT_NOUN, OTHER))
+
+    async def test_an_image_the_store_holds_not_is_a_miss(self, report_records) -> None:
+        await report_records.commit(record_of(), base=None)
+        with pytest.raises(NotFound) as raised:
+            await report_records.image(REPORT, "b" * 64)
+        assert str(raised.value) == str(no_report_image(REPORT, "b" * 64))
+
     async def test_a_commit_with_no_base_adds_the_report(self, report_records) -> None:
         record = record_of()
         await report_records.commit(record, base=None)
@@ -172,6 +223,29 @@ class ReportRecordsConformance:
 
 
 class ReportsConformance:
+    async def test_a_restored_version_finds_the_image_of_the_block_it_deleted(
+        self, reports
+    ) -> None:
+        await reports.put_report(pictured_report(), AGENT, "wrote the report", base=None)
+        image = await reports.put_image(REPORT, PNG)
+        pictured = pictured_report().model_copy(update={"images": {"shot": image}})
+        await reports.put_report(pictured, AGENT, "set the image of block shot", base=1)
+        await reports.put_report(pictured_report(), AGENT, "removed block shot", base=2)
+        assert (await reports.get_report(REPORT)).document.images == {}
+        restored = await reports.restore_report(REPORT, 2, AGENT, base=3)
+        assert restored.document.images == {"shot": image}
+        assert restored.document.block("shot")[1].kind == "product_image"
+        assert await reports.image(REPORT, image.sha256) == PNG
+
+    async def test_a_delete_for_good_leaves_no_image(self, reports) -> None:
+        await reports.put_report(pictured_report(), AGENT, "wrote the report", base=None)
+        image = await reports.put_image(REPORT, PNG)
+        await reports.delete_report(REPORT, AGENT, base=1)
+        await reports.delete_report(REPORT, AGENT, base=2, for_good=True)
+        with pytest.raises(NotFound) as raised:
+            await reports.image(REPORT, image.sha256)
+        assert str(raised.value) == str(no_record(REPORT_NOUN, REPORT))
+
     async def test_a_put_with_no_base_answers_the_first_entry(self, reports) -> None:
         entry = await reports.put_report(report_of(), AGENT, "wrote the report", base=None)
         assert entry.seq == 1 and entry.actor == AGENT

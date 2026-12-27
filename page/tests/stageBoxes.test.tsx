@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Answer, Arrangement, ContributionResult, ProductSystem, Region, SharedSupplier, StagePart } from '@/api/types'
 import { ModelGraph } from '@/editors/graph/ModelGraph'
+import { OWN_WORD } from '@/lib/shares'
 import { useUi } from '@/store/ui'
 import { Slot, SlotsProvider } from '@/window/slots'
 import { layoutAnswer, placementsFor, type StageAnswer } from './placements'
@@ -134,7 +135,7 @@ describe('the stage boxes', () => {
   it("a box labels its signed share in its stage's colour", async () => {
     rendered.layout = layoutAnswer(doc, ONE_EACH)
     const first = renderGraph(SPLIT)
-    await waitFor(() => expect(tabOf(first.container, 'assembly').textContent).toBe('assembly · 59.9 % · 2.49 kg CO2-Eq'))
+    await waitFor(() => expect(tabOf(first.container, 'assembly').textContent).toBe(`assembly · ${OWN_WORD} 59.9 % · 2.49 kg CO2-Eq`))
     expect(tabOf(first.container, 'assembly').style.backgroundColor).toContain('--stage-1')
     first.unmount()
     const credit = renderGraph(CREDIT)
@@ -155,6 +156,29 @@ describe('the stage boxes', () => {
     await waitFor(() => expect(container.querySelectorAll('.react-flow__edge-tether')).toHaveLength(1))
   })
 
+  it('labels a stage once where it has two regions', async () => {
+    rendered.layout = layoutAnswer(doc, {
+      stages: [
+        { stage: 'assembly', codes: ['widget'], regions: [around('widget'), { x: -400, y: 0, width: 348, height: 240 }] },
+        { stage: 'materials', codes: ['frame'], regions: [around('frame')] },
+      ],
+      shared_suppliers: [],
+    })
+    const { container } = renderGraph()
+    await waitFor(() => expect(container.querySelectorAll('[data-stage-tab="assembly"]')).toHaveLength(1))
+  })
+
+  it('draws a label scaled back by the zoom', async () => {
+    rendered.layout = layoutAnswer(doc, ONE_EACH)
+    const { container } = renderGraph()
+    const tab = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-stage-tab="assembly"]')
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
+    expect(tab.style.transform).toMatch(/ scale\(1\)$/)
+  })
+
   it('a shared supplier says what it feeds', async () => {
     const shared: SharedSupplier[] = [{ code: 'frame', processes: 2, stages: 2 }]
     rendered.layout = layoutAnswer(doc, { stages: ONE_EACH.stages, shared_suppliers: shared })
@@ -165,5 +189,73 @@ describe('the stage boxes', () => {
       return found as HTMLElement
     })
     expect(within(card).getByText('supplies 2 processes in 2 stages')).toBeInTheDocument()
+  })
+})
+
+describe('stage labels in rows', () => {
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const data = (this as HTMLElement).dataset
+      const width = data.measureTab !== undefined ? 2000 : data.measurePill !== undefined ? 120 : 0
+      const height = data.measurePill !== undefined ? 34 : 0
+      return { left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0, toJSON: () => ({}) }
+    })
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('draws pills with leaders where a full label does not fit its box', async () => {
+    rendered.layout = layoutAnswer(doc, ONE_EACH)
+    const { container } = renderGraph()
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-stage-pill]')).toHaveLength(2)
+      expect(container.querySelectorAll('[data-stage-leader]')).toHaveLength(2)
+    })
+    expect(container.querySelectorAll('[data-stage-tab]')).toHaveLength(0)
+  })
+
+  it("carries a pill's full label in its title and for a screen reader", async () => {
+    rendered.layout = layoutAnswer(doc, ONE_EACH)
+    const { container } = renderGraph(SPLIT)
+    const pill = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-stage-pill="assembly"]')
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
+    const full = `assembly · ${OWN_WORD} 59.9 % · 2.49 kg CO2-Eq`
+    expect(pill.getAttribute('title')).toBe(full)
+    expect(pill.querySelector('.sr-only')!.textContent).toBe(full)
+  })
+
+  it('holds the name alone in a pill without a result', async () => {
+    rendered.layout = layoutAnswer(doc, ONE_EACH)
+    const { container } = renderGraph()
+    const pill = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-stage-pill="assembly"]')
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
+    expect(pill.querySelector('[aria-hidden]')!.textContent).toBe('assembly')
+  })
+
+  it("reads a credit's share with its minus in the stage's colour", async () => {
+    rendered.layout = layoutAnswer(doc, ONE_EACH)
+    const first = renderGraph(CREDIT)
+    const credited = await waitFor(() => {
+      const found = first.container.querySelector<HTMLElement>('[data-stage-pill="assembly"]')
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
+    expect(credited.querySelector('[aria-hidden]')!.textContent).toContain('-0.6 %')
+    expect(credited.style.backgroundColor).toContain('--stage-1')
+    first.unmount()
+    const tiny = splitOf([part('assembly', -0.001, -0.0005), part('materials', 1.668, 0.4012)])
+    const second = renderGraph(tiny)
+    const small = await waitFor(() => {
+      const found = second.container.querySelector<HTMLElement>('[data-stage-pill="assembly"]')
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
+    expect(small.querySelector('[aria-hidden]')!.textContent).toContain('> -0.1 %')
   })
 })

@@ -13,12 +13,19 @@ from fastmcp.exceptions import ToolError
 from ecosemantic.compute.results import InventoryResult
 from ecosemantic.compute.stages import default_decomposition
 from ecosemantic.conformance.data import CODES as FIXTURE_CODES
-from ecosemantic.conformance.data import FIXTURE_BIO, FIXTURE_DB, FIXTURE_FINGERPRINT, GWP
+from ecosemantic.conformance.data import (
+    FIXTURE_BIO,
+    FIXTURE_DATABASE,
+    FIXTURE_DB,
+    FIXTURE_FINGERPRINT,
+    GWP,
+)
 from ecosemantic.conformance.data import FLOW_IDS as FIXTURE_FLOW_IDS
 from ecosemantic.conformance.data import FLOWS as FIXTURE_FLOWS
-from ecosemantic.conformance.systems import NS, fixture_system
+from ecosemantic.conformance.systems import NS, fixture_system, in_words_system, uid
 from ecosemantic.mcp import calculation
 from ecosemantic.mcp.context import ServerContext
+from ecosemantic.model.canonical import content_hash
 from ecosemantic.model.entities import (
     Exchange,
     ExchangeOverride,
@@ -28,12 +35,119 @@ from ecosemantic.model.entities import (
     Scenario,
     method_id,
 )
-from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef
+from ecosemantic.model.refs import BackgroundRef, ElementaryFlowRef, ForegroundRef, SystemRef
+from ecosemantic.model.stages import stage_chain
 from ecosemantic.ports.inventory import InventoryPort
 from ecosemantic.ports.types import InventoryOrder, Side
 from tests.registered import registered
 
 GWP_ID = method_id(" > ".join(GWP))
+
+STEEL_ID = "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c"
+ELEC_ID = "4a018168-2ca8-56de-a7f7-c7ce8f6a5040_81c36885-6d13-58e3-ba9a-869123a0f84c"
+
+MAIN_STAGED_STAGE_ANSWER = {
+    "at_hash": "a977902b8441226666b22b76eb3d309885544d75b53ab75cd1c96212b89ea489",
+    "by": "stage",
+    "credit_inside": [],
+    "credit_loops": [],
+    "database": {
+        "elementary_flows": "fixture-biosphere",
+        "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+        "name": "fixture",
+        "revision": None,
+        "scheme": "olca",
+        "system_model": "unit process",
+        "version": "1",
+    },
+    "linked_credit_loops": [],
+    "method": {
+        "caveat": None,
+        "direction": None,
+        "id": "m_bff077f3bd",
+        "impact_category": "climate change",
+        "impact_method": "gwp",
+        "indicator": "GWP100",
+        "spec": "fixture > gwp > climate change > GWP100",
+        "tuple": ["fixture", "gwp", "climate change", "GWP100"],
+        "unit": "kg CO2-Eq",
+    },
+    "product_system_id": "0836047e-a0a2-5893-9a35-fc9edfa94cd2",
+    "stages": [
+        {
+            "fraction": 0.40115440115440115,
+            "processes": [
+                {
+                    "direct": 0.0,
+                    "fraction": 0.40115440115440115,
+                    "inputs": [
+                        {
+                            "fraction": 0.40115440115440115,
+                            "kind": "process",
+                            "location": "GLO",
+                            "name": "steel production",
+                            "ref": {
+                                "database": "fixture",
+                                "id": STEEL_ID,
+                                "kind": "background",
+                            },
+                            "score": 1.6680000000000001,
+                        }
+                    ],
+                    "location": "GLO",
+                    "name": "frame production",
+                    "ref": {"code": "frame", "kind": "foreground"},
+                    "score": 1.6680000000000001,
+                }
+            ],
+            "score": 1.6680000000000001,
+            "stage": "materials",
+        },
+        {
+            "fraction": 0.5988455988455988,
+            "processes": [
+                {
+                    "direct": 0.1,
+                    "fraction": 0.5988455988455988,
+                    "inputs": [
+                        {
+                            "fraction": 0.3342953342953343,
+                            "kind": "process",
+                            "location": "GLO",
+                            "name": "steel production",
+                            "ref": {
+                                "database": "fixture",
+                                "id": STEEL_ID,
+                                "kind": "background",
+                            },
+                            "score": 1.3900000000000001,
+                        },
+                        {
+                            "fraction": 0.2405002405002405,
+                            "kind": "process",
+                            "location": "GLO",
+                            "name": "electricity production",
+                            "ref": {
+                                "database": "fixture",
+                                "id": ELEC_ID,
+                                "kind": "background",
+                            },
+                            "score": 1.0,
+                        },
+                    ],
+                    "location": "GLO",
+                    "name": "widget assembly",
+                    "ref": {"code": "widget", "kind": "foreground"},
+                    "score": 2.49,
+                }
+            ],
+            "score": 2.49,
+            "stage": "assembly",
+        },
+    ],
+    "total": {"method_id": "m_bff077f3bd", "unit": "kg CO2-Eq", "value": 4.158},
+    "variant": None,
+}
 
 
 @pytest.fixture(scope="module")
@@ -73,6 +187,14 @@ async def staged(context: ServerContext, fixture_system_stored: ProductSystem) -
 @pytest.fixture(scope="module")
 async def staged_varied(context: ServerContext, varied: uuid.UUID) -> uuid.UUID:
     system = _staged(await context.storage.get_product_system(varied), "widget_varied_staged")
+    await context.storage.put_product_system(system, context.actor, "created")
+    return system.id
+
+
+@pytest.fixture(scope="module")
+async def words(context: ServerContext) -> uuid.UUID:
+    system = in_words_system().product_system
+    assert system is not None
     await context.storage.put_product_system(system, context.actor, "created")
     return system.id
 
@@ -261,10 +383,16 @@ async def test_a_list_by_process_or_by_flow_drops_what_is_under_the_cutoff_and_s
     ]
     assert processes["cut"]["cutoff"] == 0.1
     assert processes["cut"]["below"] == 1
-    assert processes["cut"]["share"] == pytest.approx(0.1 / 4.158)
+    assert (processes["cut"]["below_burdens"], processes["cut"]["below_credits"]) == (
+        pytest.approx(0.1),
+        0,
+    )
     assert [f["name"] for f in flows["flows"]] == ["Carbon dioxide, fossil"]
     assert flows["cut"]["below"] == 1
-    assert flows["cut"]["share"] == pytest.approx(0.308 / 4.158)
+    assert (flows["cut"]["below_burdens"], flows["cut"]["below_credits"]) == (
+        pytest.approx(0.308),
+        0,
+    )
     assert "cut" not in path
 
 
@@ -282,10 +410,13 @@ async def test_a_list_top_n_cuts_short_says_what_it_leaves_unlisted(
         out = (await client.call_tool("contribution_analysis", args)).structured_content["value"]
     assert [p["name"] for p in out["processes"]] == ["electricity production"]
     assert (out["cut"]["below"], out["cut"]["unlisted"]) == (0, 2)
-    assert out["cut"]["unlisted_share"] == pytest.approx(1 - out["processes"][0]["fraction"])
+    assert out["cut"]["unlisted_burdens"] == pytest.approx(
+        out["total"]["value"] - out["processes"][0]["score"]
+    )
+    assert out["cut"]["unlisted_credits"] == 0
 
 
-async def test_the_rows_a_list_shows_and_the_two_scores_it_leaves_out_make_the_total(
+async def test_the_rows_a_list_shows_and_the_four_sums_it_leaves_out_make_the_total(
     server: FastMCP, widget: uuid.UUID
 ) -> None:
     async with Client(server) as client:
@@ -299,9 +430,13 @@ async def test_the_rows_a_list_shows_and_the_two_scores_it_leaves_out_make_the_t
                 cut = out["cut"]
                 assert cut["below"] > 0 or cut["unlisted"] > 0, (by, asked)
                 shown = sum(row["score"] for row in rows)
-                assert shown + cut["below_score"] + cut["unlisted_score"] == pytest.approx(
-                    out["total"]["value"]
-                ), (by, asked)
+                left = (
+                    cut["below_burdens"]
+                    + cut["below_credits"]
+                    + cut["unlisted_burdens"]
+                    + cut["unlisted_credits"]
+                )
+                assert shown + left == pytest.approx(out["total"]["value"]), (by, asked)
 
 
 async def test_inventory_rows_name_their_source(server: FastMCP, widget: uuid.UUID) -> None:
@@ -564,9 +699,9 @@ async def test_the_split_by_stage_through_the_tool_sums_to_calculate_impact(
         scored = (await client.call_tool("calculate_impact", args)).structured_content["value"]
     out = split["value"]
     assert out["by"] == "stage" and out["variant"] is None
-    assert [s["stage"] for s in out["stages"]] == ["assembly", "materials"]
-    assert [s["score"] for s in out["stages"]] == pytest.approx([2.49, 1.668])
-    assert [s["fraction"] for s in out["stages"]] == pytest.approx([2.49 / 4.158, 1.668 / 4.158])
+    assert [s["stage"] for s in out["stages"]] == ["materials", "assembly"]
+    assert [s["score"] for s in out["stages"]] == pytest.approx([1.668, 2.49])
+    assert [s["fraction"] for s in out["stages"]] == pytest.approx([1.668 / 4.158, 2.49 / 4.158])
     assert out["total"]["value"] == pytest.approx(4.158)
     assert out["total"]["value"] == pytest.approx(scored["scores"][0]["value"])
     assert "variant" not in parse_qs(urlsplit(split["view_url"]).query)
@@ -580,8 +715,8 @@ async def test_an_omitted_by_splits_a_staged_system_by_stage(
         split = (await client.call_tool("contribution_analysis", args)).structured_content
     out = split["value"]
     assert out["by"] == "stage" and "processes" not in out and "root" not in out
-    assert [s["stage"] for s in out["stages"]] == ["assembly", "materials"]
-    assert [s["score"] for s in out["stages"]] == pytest.approx([2.49, 1.668])
+    assert [s["stage"] for s in out["stages"]] == ["materials", "assembly"]
+    assert [s["score"] for s in out["stages"]] == pytest.approx([1.668, 2.49])
     assert out["total"]["value"] == pytest.approx(4.158)
     assert urlsplit(split["view_url"]).path.endswith("/results/stages")
 
@@ -612,11 +747,11 @@ async def test_an_explicit_by_process_keeps_a_staged_system_flat(
 def test_a_stage_of_space_names_no_stage() -> None:
     whole = fixture_system().product_system
     assert whole is not None
-    assert default_decomposition(whole) == "process"
+    assert default_decomposition(whole, {}) == "process"
     whole.process("widget").metadata["life_cycle_stage"] = "  "
-    assert default_decomposition(whole) == "process"
+    assert default_decomposition(whole, {}) == "process"
     whole.process("frame").metadata["life_cycle_stage"] = "materials"
-    assert default_decomposition(whole) == "stage"
+    assert default_decomposition(whole, {}) == "stage"
 
 
 async def test_a_case_split_by_stage(page_server: FastMCP, staged_varied: uuid.UUID) -> None:
@@ -630,8 +765,8 @@ async def test_a_case_split_by_stage(page_server: FastMCP, staged_varied: uuid.U
         split = (await client.call_tool("contribution_analysis", args)).structured_content
     out = split["value"]
     assert out["variant"] == "half"
-    assert [s["stage"] for s in out["stages"]] == ["assembly", "materials"]
-    assert [s["score"] for s in out["stages"]] == pytest.approx([1.99, 1.668])
+    assert [s["stage"] for s in out["stages"]] == ["materials", "assembly"]
+    assert [s["score"] for s in out["stages"]] == pytest.approx([1.668, 1.99])
     assert out["total"]["value"] == pytest.approx(3.658)
     assert parse_qs(urlsplit(split["view_url"]).query)["variant"] == ["half"]
 
@@ -681,3 +816,281 @@ async def test_a_stale_scenario_is_refused_by_the_contributions(
             )
     payload = json.loads(str(caught.value))
     assert payload["error"] == "invalid" and "rebase_scenario" in payload["message"]
+
+
+async def test_the_stages_and_avoided_products_add_to_calculate_impact(
+    server: FastMCP, words: uuid.UUID
+) -> None:
+    args = {"product_system_id": str(words), "method_id": GWP_ID}
+    async with Client(server) as client:
+        out = (
+            await client.call_tool("contribution_analysis", {**args, "by": "stage"})
+        ).structured_content["value"]
+        scored = (await client.call_tool("calculate_impact", args)).structured_content["value"]
+    total = out["total"]["value"]
+    assert total == pytest.approx(2.462)
+    assert total == pytest.approx(scored["scores"][0]["value"])
+    assert [part["stage"] for part in out["stages"]] == [None]
+    assert [one["score"] for one in out["stages"][0]["processes"]] == pytest.approx([2.49, 0.25])
+    assert [part["fraction"] for part in out["stages"]] == pytest.approx([1.0])
+    assert all(
+        one["fraction"] == pytest.approx(one["score"] / 2.74)
+        for part in out["stages"]
+        for one in part["processes"]
+    )
+    [avoided] = out["avoided_products"]
+    assert avoided["stage"] is None
+    assert avoided["taken_by"] == {"code": "widget", "kind": "foreground"}
+    assert avoided["taken_by_name"] == "widget assembly, in words"
+    assert avoided["name"] == "steel production" and avoided["score"] == pytest.approx(-0.278)
+    assert "fraction" not in avoided
+    assert out["without_avoided"]["value"] == pytest.approx(2.74)
+    assert out["avoided_total"]["value"] == pytest.approx(-0.278)
+    assert "avoided_fraction" not in out
+    assert sum(part["score"] for part in out["stages"]) + sum(
+        one["score"] for one in out["avoided_products"]
+    ) == pytest.approx(total)
+
+
+def _staged_words() -> ProductSystem:
+    base = in_words_system().product_system
+    assert base is not None
+    staged = base.model_copy(deep=True, update={"hash": None})
+    staged.id = uid("fixture-product_system", "words-staged")
+    staged.name = "words-staged"
+    staged.process("widget").metadata["life_cycle_stage"] = "assembly"
+    staged.process("sink").metadata["life_cycle_stage"] = "treatment"
+    return staged.model_copy(update={"hash": content_hash(staged)})
+
+
+def _conversion(target: ProductSystem, amount: float) -> ProductSystem:
+    process = Process(
+        id=uid("fixture-act", "convert"),
+        code="convert",
+        name="conversion",
+        unit="unit",
+        location="GLO",
+        reference_product="pack",
+        exchanges=[
+            Exchange(
+                id=uid("words-conv", "production"),
+                type="production",
+                name="pack",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uid("words-conv", "input"),
+                type="product",
+                name="widget",
+                amount=amount,
+                unit="unit",
+                input=SystemRef(product_system_id=target.id, at_hash=target.hash),
+            ),
+        ],
+    )
+    return ProductSystem(
+        id=uid("fixture-product_system", "pack"),
+        name="pack",
+        database=target.database,
+        processes=[process],
+        reference_process="convert",
+    )
+
+
+async def test_a_conversion_system_splits_by_the_stages_of_its_linked_system(
+    server: FastMCP, context: ServerContext
+) -> None:
+    linked = _staged_words()
+    await context.storage.put_product_system(
+        linked.model_copy(update={"hash": None}), context.actor, "created"
+    )
+    host = _conversion(linked, 2.0)
+    await context.storage.put_product_system(host, context.actor, "created")
+    args = {"product_system_id": str(host.id), "method_id": GWP_ID}
+    async with Client(server) as client:
+        out = (await client.call_tool("contribution_analysis", args)).structured_content["value"]
+        scored = (await client.call_tool("calculate_impact", args)).structured_content["value"]
+    assert out["by"] == "stage"
+    assert [part["stage"] for part in out["stages"]] == stage_chain(host, {linked.id: linked})
+    by_stage = {part["stage"]: part["score"] for part in out["stages"]}
+    assert by_stage == {"assembly": pytest.approx(4.98), "treatment": pytest.approx(0.5)}
+    assert all(part["stage"] is not None for part in out["stages"])
+    total = out["total"]["value"]
+    assert total == pytest.approx(4.924)
+    assert total == pytest.approx(scored["scores"][0]["value"])
+    assert [part["fraction"] for part in out["stages"]] == pytest.approx(
+        [part["score"] / 5.48 for part in out["stages"]]
+    )
+    assert sum(part["fraction"] for part in out["stages"]) == pytest.approx(1.0)
+    [avoided] = out["avoided_products"]
+    assert avoided["stage"] == "assembly"
+    assert avoided["taken_by"]["code"] == "widget"
+    assert avoided["taken_by"]["kind"] == "linked"
+    assert avoided["taken_by_name"] == "widget assembly, in words"
+    assert avoided["score"] == pytest.approx(-0.556)
+    assert "fraction" not in avoided
+    assert out["without_avoided"]["value"] == pytest.approx(5.48)
+    assert out["avoided_total"]["value"] == pytest.approx(-0.556)
+    assert "avoided_fraction" not in out
+    assert sum(part["score"] for part in out["stages"]) + avoided["score"] == pytest.approx(total)
+
+
+async def test_a_system_without_a_mark_answers_as_on_main_field_for_field_but_the_two_new(
+    server: FastMCP, staged: uuid.UUID
+) -> None:
+    args = {"product_system_id": str(staged), "method_id": GWP_ID, "by": "stage"}
+    async with Client(server) as client:
+        out = (await client.call_tool("contribution_analysis", args)).structured_content["value"]
+    assert out["avoided_products"] == []
+    assert "without_avoided" not in out
+    assert "avoided_total" not in out
+    rest = {key: value for key, value in out.items() if key != "avoided_products"}
+    assert rest == MAIN_STAGED_STAGE_ANSWER
+
+
+async def test_a_cut_off_folds_inputs_and_no_avoided_product(
+    server: FastMCP, words: uuid.UUID
+) -> None:
+    args = {
+        "product_system_id": str(words),
+        "method_id": GWP_ID,
+        "by": "stage",
+        "cutoff": 0.5,
+    }
+    async with Client(server) as client:
+        out = (await client.call_tool("contribution_analysis", args)).structured_content["value"]
+    [stage] = out["stages"]
+    widget = stage["processes"][0]
+    assert [(one["kind"], one["name"]) for one in widget["inputs"]] == [
+        ("process", "steel production"),
+        ("remainder", "remainder"),
+    ]
+    assert widget["inputs"][1]["score"] == pytest.approx(1.0)
+    [avoided] = out["avoided_products"]
+    assert avoided["name"] == "steel production"
+    assert avoided["score"] == pytest.approx(-0.278)
+    assert widget["score"] == pytest.approx(2.49)
+    assert all(one["score"] != pytest.approx(-0.278) for one in widget["inputs"])
+    assert sum(part["score"] for part in out["stages"]) + sum(
+        one["score"] for one in out["avoided_products"]
+    ) == pytest.approx(out["total"]["value"])
+
+
+async def test_by_stage_splits_a_linked_process_taken_by_a_staged_and_a_plain_process(
+    context: ServerContext, server: FastMCP
+) -> None:
+    elec = BackgroundRef(database=FIXTURE_DB, id=FIXTURE_CODES["elec"])
+    target_process = Process(
+        id=uid("contribution-act", "target-part"),
+        code="part",
+        name="part",
+        unit="unit",
+        location="GLO",
+        reference_product="part",
+        metadata={"life_cycle_stage": "B"},
+        exchanges=[
+            Exchange(
+                id=uid("contribution-ex", "target-part", "production"),
+                type="production",
+                name="part",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uid("contribution-ex", "target-part", "elec"),
+                type="product",
+                name="electricity",
+                amount=2.0,
+                unit="kilowatt hour",
+                input=elec,
+            ),
+        ],
+    )
+    target = ProductSystem(
+        id=uid("contribution-product_system", "shared-target"),
+        name="shared-target",
+        database=FIXTURE_DATABASE,
+        processes=[target_process],
+        reference_process="part",
+    )
+    await context.storage.put_product_system(target, context.actor, "created")
+    stored_target = await context.storage.get_product_system(target.id)
+    link = SystemRef(product_system_id=stored_target.id, at_hash=content_hash(stored_target))
+    staged = Process(
+        id=uid("contribution-act", "shared-staged"),
+        code="s",
+        name="s",
+        unit="unit",
+        location="GLO",
+        reference_product="s",
+        metadata={"life_cycle_stage": "A"},
+        exchanges=[
+            Exchange(
+                id=uid("contribution-ex", "shared-staged", "production"),
+                type="production",
+                name="s",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uid("contribution-ex", "shared-staged", "link"),
+                type="product",
+                name="part",
+                amount=1.0,
+                unit="unit",
+                input=link,
+            ),
+        ],
+    )
+    front = Process(
+        id=uid("contribution-act", "shared-front"),
+        code="fu",
+        name="fu",
+        unit="unit",
+        location="GLO",
+        reference_product="fu",
+        exchanges=[
+            Exchange(
+                id=uid("contribution-ex", "shared-front", "production"),
+                type="production",
+                name="fu",
+                amount=1.0,
+                unit="unit",
+            ),
+            Exchange(
+                id=uid("contribution-ex", "shared-front", "link"),
+                type="product",
+                name="part",
+                amount=1.0,
+                unit="unit",
+                input=link,
+            ),
+            Exchange(
+                id=uid("contribution-ex", "shared-front", "staged"),
+                type="product",
+                name="s",
+                amount=1.0,
+                unit="unit",
+                input=ForegroundRef(code="s"),
+            ),
+        ],
+    )
+    host = ProductSystem(
+        id=uid("contribution-product_system", "shared-host"),
+        name="shared-host",
+        database=target.database,
+        processes=[front, staged],
+        reference_process="fu",
+    )
+    await context.storage.put_product_system(host, context.actor, "created")
+    async with Client(server) as client:
+        out = (
+            await client.call_tool(
+                "contribution_analysis",
+                {"product_system_id": str(host.id), "method_id": GWP_ID, "by": "stage"},
+            )
+        ).structured_content["value"]
+    scores = {part["stage"]: part["score"] for part in out["stages"]}
+    assert scores == {"A": pytest.approx(2.0), "B": pytest.approx(2.0)}
+    assert out["total"]["value"] == pytest.approx(4.0)

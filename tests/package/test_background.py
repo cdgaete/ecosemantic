@@ -686,6 +686,42 @@ def test_a_process_without_a_location_is_located_unstated(tmp_path: Path) -> Non
     assert imported.locations == {UNSTATED: UNSTATED_NAME}
 
 
+def _flagged_waste_package(tmp_path: Path) -> Path:
+    source = build_package(tmp_path / "unflagged.zip")
+    target = tmp_path / "flagged.zip"
+    member = f"processes/{PROCESSES['widget']}.json"
+    with zipfile.ZipFile(source) as read, zipfile.ZipFile(target, "w") as written:
+        for item in read.infolist():
+            body = read.read(item.filename)
+            if item.filename == member:
+                document = json.loads(body)
+                scrap = next(
+                    exchange
+                    for exchange in document["exchanges"]
+                    if exchange["flow"]["@id"] == FLOW_IDS["scrap"]
+                )
+                scrap["isAvoidedProduct"] = True
+                scrap["uncertainty"] = {
+                    "distributionType": "NORMAL_DISTRIBUTION",
+                    "mean": 0.1,
+                    "sd": 0.01,
+                }
+                body = json.dumps(document).encode("utf-8")
+            written.writestr(item, body)
+    return target
+
+
+def test_a_flagged_waste_flow_enters_the_matrix_against_its_treatment(tmp_path: Path) -> None:
+    imported = read_background(_flagged_waste_package(tmp_path), NAME, foreground=frozenset())
+    widget = _exchanges(imported, "widget", "widget")
+    row = widget[(NAME, _code("treatment", "scrap"))]
+    assert row["type"] == "technosphere"
+    assert row["amount"] == pytest.approx(0.1)
+    spread = row["uncertainty"]
+    assert isinstance(spread, Uncertainty) and spread.type == "normal"
+    assert spread.params == {"loc": 0.1, "scale": 0.01}
+
+
 def test_the_import_holds_the_locations_the_processes_name_only(tmp_path: Path) -> None:
     package = build_package(tmp_path / "package.zip", regional=True)
     imported = read_background(package, NAME, foreground=frozenset())

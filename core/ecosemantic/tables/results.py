@@ -14,6 +14,7 @@ from ecosemantic.compute.stages import StagePart
 from ecosemantic.model.entities import Method, method_by_id
 from ecosemantic.model.refs import DemandItem, slug
 from ecosemantic.ports.types import (
+    AvoidedPart,
     InventoryRow,
     MonteCarloResult,
     Page,
@@ -98,8 +99,7 @@ def _open(root: Path, key: ResultKey, at: datetime, label: str, extra: dict[str,
 def write_impact(root: Path, key: ResultKey, result: ImpactResult, at: datetime) -> Path:
     """The scores, and the uncertainty and its samples when a Monte Carlo block ran; the schema
     names the loops holding a credit in the base, inside the systems it links and in each
-    variant, the exchanges running a treatment backwards in the base and in each variant, and
-    the loops and background processes whose draws the Monte Carlo dropped."""
+    variant, and the loops and background processes whose draws the Monte Carlo dropped."""
     named: dict[str, object] = {
         "product_system": result.product_system,
         "database": result.database.model_dump(mode="json"),
@@ -108,10 +108,7 @@ def write_impact(root: Path, key: ResultKey, result: ImpactResult, at: datetime)
             loop.model_dump(mode="json") for loop in result.linked_credit_loops
         ],
         "variant_credit_loops": {v.name: v.credit_loops for v in result.variants},
-        "treatments_run_backwards": result.treatments_run_backwards,
-        "variant_treatments_run_backwards": {
-            v.name: v.treatments_run_backwards for v in result.variants
-        },
+        "credit_inside": result.credit_inside,
     }
     if result.uncertainty is not None:
         named["dropped_loops"] = result.uncertainty.dropped_loops
@@ -221,6 +218,7 @@ def _stage_rows(part: StagePart) -> list[dict[str, str]]:
         {
             "stage": stage,
             "kind": "stage",
+            "taken_by": "",
             "ref": "",
             "name": part.stage or "no stage",
             "location": "",
@@ -233,6 +231,7 @@ def _stage_rows(part: StagePart) -> list[dict[str, str]]:
             {
                 "stage": stage,
                 "kind": "process",
+                "taken_by": "",
                 "ref": process.ref.model_dump_json(),
                 "name": process.name,
                 "location": process.location or "",
@@ -244,6 +243,7 @@ def _stage_rows(part: StagePart) -> list[dict[str, str]]:
             {
                 "stage": stage,
                 "kind": "direct",
+                "taken_by": "",
                 "ref": "",
                 "name": "",
                 "location": "",
@@ -255,6 +255,7 @@ def _stage_rows(part: StagePart) -> list[dict[str, str]]:
             {
                 "stage": stage,
                 "kind": "input" if one.kind == "process" else one.kind,
+                "taken_by": "",
                 "ref": "" if one.ref is None else one.ref.model_dump_json(),
                 "name": one.name,
                 "location": one.location or "",
@@ -266,12 +267,27 @@ def _stage_rows(part: StagePart) -> list[dict[str, str]]:
     return rows
 
 
+def _avoided_row(one: AvoidedPart) -> dict[str, str]:
+    """One avoided product of a split by stage, as a row of its own."""
+    return {
+        "stage": one.stage or "",
+        "kind": "avoided",
+        "taken_by": one.taken_by.model_dump_json(),
+        "ref": one.ref.model_dump_json(),
+        "name": one.name,
+        "location": one.location or "",
+        "score": number(one.score),
+        "fraction": "",
+    }
+
+
 def write_contribution(
     root: Path, key: ResultKey, result: ContributionResult, at: datetime
 ) -> Path:
     """One decomposition as a table; the schema names which column set it carries, the loops
     holding a credit, in the system and inside the systems it links, the exchanges running a
-    treatment backwards, and what a cut-off left out of a flat list."""
+    treatment backwards, what a cut-off left out of a flat list, and the score without its
+    avoided products."""
     folder = _open(
         root,
         key,
@@ -281,12 +297,15 @@ def write_contribution(
             "database": result.database.model_dump(mode="json"),
             "by": result.by,
             "truncated": result.truncated,
+            "without_avoided": None
+            if result.without_avoided is None
+            else result.without_avoided.value,
             "cut": None if result.cut is None else result.cut.model_dump(mode="json"),
             "credit_loops": result.credit_loops,
             "linked_credit_loops": [
                 loop.model_dump(mode="json") for loop in result.linked_credit_loops
             ],
-            "treatments_run_backwards": result.treatments_run_backwards,
+            "credit_inside": result.credit_inside,
         },
     )
     if result.processes is not None:
@@ -355,8 +374,11 @@ def write_contribution(
     elif result.stages is not None:
         write_csv(
             folder / CONTRIBUTIONS,
-            ["stage", "kind", "ref", "name", "location", "score", "fraction"],
-            [row for part in result.stages for row in _stage_rows(part)],
+            ["stage", "kind", "taken_by", "ref", "name", "location", "score", "fraction"],
+            [
+                *[row for part in result.stages for row in _stage_rows(part)],
+                *[_avoided_row(one) for one in result.avoided_products or []],
+            ],
         )
     return folder
 
@@ -387,7 +409,6 @@ def write_inventory(
             "linked_credit_loops": [
                 loop.model_dump(mode="json") for loop in result.linked_credit_loops
             ],
-            "treatments_run_backwards": result.treatments_run_backwards,
         },
     )
     write_csv(

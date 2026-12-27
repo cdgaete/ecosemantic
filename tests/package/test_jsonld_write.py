@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import re
 import uuid
 from pathlib import Path
 
@@ -9,14 +11,29 @@ import olca_schema as o
 import pytest
 
 from ecosemantic.conformance.dict_resolver import DictResolver
-from ecosemantic.conformance.systems import COTTON, ELEC_CH
-from ecosemantic.errors import NotFound, NotSupported
+from ecosemantic.conformance.systems import (
+    BACKGROUNDS,
+    COTTON,
+    DATABASE,
+    ELEC_CH,
+    FLOWS,
+    WATER_CH,
+    ex,
+    fixture_product_system,
+    label_system,
+    tshirt_labelled,
+    uid,
+)
+from ecosemantic.errors import Invalid, NotFound, NotSupported
 from ecosemantic.model import units
-from ecosemantic.model.entities import Exchange, Process, ProductSystem, Uncertainty
+from ecosemantic.model.canonical import content_hash
+from ecosemantic.model.entities import Exchange, Parameter, Process, ProductSystem, Uncertainty
 from ecosemantic.model.refs import (
+    BackgroundRef,
     Database,
     ElementaryFlowRef,
     ForegroundRef,
+    SystemRef,
     keygen,
     olca_process_id,
     olca_product_flow_id,
@@ -25,6 +42,7 @@ from ecosemantic.package.jsonld import (
     DESCRIPTOR,
     UnitTable,
     parameter_prefix,
+    render_package,
     rewrite_formula,
     strip_prefix,
     write_jsonld,
@@ -32,6 +50,7 @@ from ecosemantic.package.jsonld import (
 from ecosemantic.package.sidecar import supplier_key
 from ecosemantic.ports.records import Bounds, WrittenLognormal
 from ecosemantic.ports.resolver import FlowInfo
+from tests.database_fixture import backgrounds, casing_system, device_system, flows
 
 
 def bounded(product_system: ProductSystem) -> ProductSystem:
@@ -298,3 +317,323 @@ def test_a_unit_openlca_files_under_another_quantity_keeps_the_cores_group() -> 
     assert feet.id == volume.id and foot.id == keygen(
         "unit", units.by_name("cubic foot").symbols[0]
     )
+
+
+STAMP = re.compile(r'"lastChange": "[^"]*"')
+TABLE_AMOUNT = 2.5
+
+
+def _document_digest(documents: dict[str, str]) -> str:
+    """The SHA-256 of a package's documents at fixed timestamps, paths in order."""
+    digest = hashlib.sha256()
+    for path, text in sorted(documents.items()):
+        digest.update(path.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(STAMP.sub('"lastChange": ""', text).encode("utf-8"))
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _supplier_process(treats_waste: bool) -> Process:
+    code = "treatment" if treats_waste else "maker"
+    name = "scrap treatment" if treats_waste else "part maker"
+    product = "scrap" if treats_waste else "product"
+    return Process(
+        id=uid("act", code),
+        code=code,
+        name=name,
+        unit="kilogram",
+        location="GLO",
+        reference_product=product,
+        treats_waste=treats_waste,
+        exchanges=[ex(code, 0, "production", product, 1.0, "kilogram")],
+    )
+
+
+def _table_system(
+    name: str,
+    process: Process,
+    extra: list[Process],
+    parameters: list[Parameter],
+) -> ProductSystem:
+    return ProductSystem(
+        id=uid("product_system", name),
+        name=name,
+        database=DATABASE,
+        processes=[process, *extra],
+        reference_process=process.code,
+        parameters=parameters,
+    )
+
+
+def _lognormal(amount: float) -> Uncertainty:
+    return Uncertainty(type="lognormal", params={"loc": math.log(amount), "scale": 0.2})
+
+
+@pytest.mark.parametrize("by", ["amount", "formula"])
+@pytest.mark.parametrize(
+    ("row", "type_", "avoided"),
+    [
+        ("waste", "waste", False),
+        ("waste-avoided", "waste", True),
+        ("product", "product", False),
+        ("product-avoided", "product", True),
+    ],
+)
+@pytest.mark.parametrize("supplier_kind", ["background", "foreground", "linked"])
+def test_writer_writes_each_row_of_the_table_without_turning_the_amount(
+    supplier_kind: str,
+    row: str,
+    type_: str,
+    avoided: bool,
+    by: str,
+    resolver: DictResolver,
+    tmp_path: Path,
+) -> None:
+    waste = row.startswith("waste")
+    supplier = _supplier_process(treats_waste=waste)
+    linked: dict[uuid.UUID, ProductSystem] = {}
+    extra: list[Process] = []
+    if supplier_kind == "background":
+        input_: BackgroundRef | ForegroundRef | SystemRef = WATER_CH
+    elif supplier_kind == "foreground":
+        input_ = ForegroundRef(code=supplier.code)
+        extra = [supplier]
+    else:
+        base = _table_system("supplier system", supplier, [], [])
+        linked_system = base.model_copy(update={"hash": content_hash(base)})
+        linked = {linked_system.id: linked_system}
+        input_ = SystemRef(product_system_id=linked_system.id, at_hash=linked_system.hash)
+    formula = "rate * 1.25" if by == "formula" else None
+    main = Process(
+        id=uid("act", "main"),
+        code="main",
+        name="assembly",
+        unit="unit",
+        location="GLO",
+        reference_product="assembly",
+        exchanges=[
+            ex("main", 0, "production", "assembly", 1.0, "unit"),
+            ex(
+                "main",
+                1,
+                type_,
+                "flow",
+                TABLE_AMOUNT,
+                "kilogram",
+                input_,
+                formula=formula,
+                uncertainty=_lognormal(TABLE_AMOUNT),
+                avoided=avoided,
+            ),
+        ],
+    )
+    parameter = [Parameter(name="rate", value=2.0)] if formula else []
+    system = _table_system("table", main, extra, parameter)
+    write_jsonld(system, tmp_path, resolver, linked=linked)
+    process_doc = json.loads(
+        (tmp_path / "processes" / f"{main.id}.json").read_text(encoding="utf-8")
+    )
+    written = process_doc["exchanges"][1]
+    assert written["isInput"] is (not waste)
+    flow_type = o.FlowType.WASTE_FLOW.value if waste else o.FlowType.PRODUCT_FLOW.value
+    assert written["flow"]["flowType"] == flow_type
+    flow_doc = json.loads(
+        (tmp_path / "flows" / f"{written['flow']['@id']}.json").read_text(encoding="utf-8")
+    )
+    assert flow_doc["flowType"] == flow_type
+    assert written["amount"] == TABLE_AMOUNT
+    assert written.get("amountFormula") == (
+        f"{parameter_prefix(system)}rate * 1.25" if formula else None
+    )
+    assert written["uncertainty"]["distributionType"] == "LOG_NORMAL_DISTRIBUTION"
+    assert written["uncertainty"]["geomMean"] == pytest.approx(TABLE_AMOUNT)
+    assert written["uncertainty"]["geomSd"] == pytest.approx(math.exp(0.2))
+    assert written.get("isAvoidedProduct") is (True if avoided else None)
+    if supplier_kind == "background":
+        expected_provider_id = olca_process_id(DATABASE.scheme, WATER_CH.id)
+        provider = written["defaultProvider"]
+        assert provider["@type"] == "Process"
+        assert provider["@id"] == expected_provider_id
+        assert written["flow"]["@id"] == olca_product_flow_id(DATABASE.scheme, WATER_CH.id)
+    elif supplier_kind == "foreground":
+        expected_provider_id = str(supplier.id)
+        provider = written["defaultProvider"]
+        assert provider["@type"] == "Process"
+        assert provider["@id"] == expected_provider_id
+        assert provider["name"] == supplier.name
+        assert written["flow"]["@id"] == str(uuid.uuid5(supplier.id, "product"))
+    else:
+        expected_provider_id = str(linked_system.id)
+        assert "defaultProvider" not in written
+        assert written["flow"]["@id"] == str(uuid.uuid5(supplier.id, "product"))
+    system_doc = json.loads(
+        next((tmp_path / "product_systems").glob("*.json")).read_text(encoding="utf-8")
+    )
+    links = [
+        link for link in system_doc.get("processLinks", []) if link["exchange"]["internalId"] == 2
+    ]
+    if supplier_kind == "background":
+        assert links == []
+    else:
+        [link] = links
+        assert link["provider"]["@id"] == expected_provider_id
+        assert link["flow"]["@id"] == written["flow"]["@id"]
+        assert link["process"]["@id"] == str(main.id)
+
+
+@pytest.mark.parametrize("by", ["amount", "formula"])
+def test_a_process_that_treats_waste_writes_its_reference_as_a_waste_flow_on_the_input_side(
+    by: str, resolver: DictResolver, tmp_path: Path
+) -> None:
+    formula = "rate * 1.25" if by == "formula" else None
+    treatment = Process(
+        id=uid("act", "sink"),
+        code="sink",
+        name="scrap treatment",
+        unit="kilogram",
+        location="GLO",
+        reference_product="scrap",
+        treats_waste=True,
+        exchanges=[
+            ex(
+                "sink",
+                0,
+                "production",
+                "scrap",
+                TABLE_AMOUNT,
+                "kilogram",
+                formula=formula,
+                uncertainty=_lognormal(TABLE_AMOUNT),
+            )
+        ],
+    )
+    parameter = [Parameter(name="rate", value=2.0)] if formula else []
+    system = _table_system("treatment", treatment, [], parameter)
+    write_jsonld(system, tmp_path, resolver)
+    process_doc = json.loads(
+        (tmp_path / "processes" / f"{treatment.id}.json").read_text(encoding="utf-8")
+    )
+    [written] = process_doc["exchanges"]
+    assert written["isInput"] is True
+    assert written["isQuantitativeReference"] is True
+    assert written["flow"]["flowType"] == o.FlowType.WASTE_FLOW.value
+    flow_doc = json.loads(
+        (tmp_path / "flows" / f"{written['flow']['@id']}.json").read_text(encoding="utf-8")
+    )
+    assert flow_doc["flowType"] == o.FlowType.WASTE_FLOW.value
+    assert written["amount"] == TABLE_AMOUNT
+    assert written.get("amountFormula") == (
+        f"{parameter_prefix(system)}rate * 1.25" if formula else None
+    )
+    assert written["uncertainty"]["geomMean"] == pytest.approx(TABLE_AMOUNT)
+    system_doc = json.loads(
+        next((tmp_path / "product_systems").glob("*.json")).read_text(encoding="utf-8")
+    )
+    assert system_doc["refProcess"]["@id"] == str(treatment.id)
+    assert system_doc["refExchange"]["internalId"] == 1
+
+
+@pytest.mark.parametrize("supplier_kind", ["foreground", "linked"])
+def test_a_waste_sent_to_a_product_maker_is_refused_naming_it(
+    supplier_kind: str, resolver: DictResolver, tmp_path: Path
+) -> None:
+    maker = _supplier_process(treats_waste=False)
+    linked: dict[uuid.UUID, ProductSystem] = {}
+    extra: list[Process] = []
+    if supplier_kind == "foreground":
+        input_: ForegroundRef | SystemRef = ForegroundRef(code=maker.code)
+        extra = [maker]
+        supplier_name = maker.name
+    else:
+        base = _table_system("maker system", maker, [], [])
+        linked_system = base.model_copy(update={"hash": content_hash(base)})
+        linked = {linked_system.id: linked_system}
+        input_ = SystemRef(product_system_id=linked_system.id, at_hash=linked_system.hash)
+        supplier_name = linked_system.name
+    main = Process(
+        id=uid("act", "main"),
+        code="main",
+        name="assembly",
+        unit="unit",
+        location="GLO",
+        reference_product="assembly",
+        exchanges=[
+            ex("main", 0, "production", "assembly", 1.0, "unit"),
+            ex("main", 1, "waste", "scrap sent", 1.0, "kilogram", input_),
+        ],
+    )
+    system = _table_system("refusal", main, extra, [])
+    out = tmp_path / "out"
+    with pytest.raises(Invalid) as error:
+        write_jsonld(system, out, resolver, linked=linked)
+    message = str(error.value)
+    assert "scrap sent" in message
+    assert "assembly" in message
+    assert supplier_name in message
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("order", ["product-first", "waste-first"])
+def test_a_background_flow_is_a_waste_flow_where_any_exchange_sends_it_waste(
+    order: str, resolver: DictResolver, tmp_path: Path
+) -> None:
+    product_exchange = ex("main", 1, "product", "water taken", 2.0, "kilogram", WATER_CH)
+    waste_exchange = ex("main", 2, "waste", "water sent", 1.0, "kilogram", WATER_CH)
+    pair = (
+        [product_exchange, waste_exchange]
+        if order == "product-first"
+        else [waste_exchange, product_exchange]
+    )
+    main = Process(
+        id=uid("act", "main"),
+        code="main",
+        name="assembly",
+        unit="unit",
+        location="GLO",
+        reference_product="assembly",
+        exchanges=[ex("main", 0, "production", "assembly", 1.0, "unit"), *pair],
+    )
+    system = _table_system("both-kinds", main, [], [])
+    write_jsonld(system, tmp_path, resolver)
+    process_doc = json.loads(
+        (tmp_path / "processes" / f"{main.id}.json").read_text(encoding="utf-8")
+    )
+    supplied = [e for e in process_doc["exchanges"] if not e.get("isQuantitativeReference")]
+    assert {e["flow"]["@id"] for e in supplied} == {
+        olca_product_flow_id(DATABASE.scheme, WATER_CH.id)
+    }
+    assert {e["flow"]["flowType"] for e in supplied} == {o.FlowType.WASTE_FLOW.value}
+    flow_doc = json.loads(
+        (
+            tmp_path / "flows" / f"{olca_product_flow_id(DATABASE.scheme, WATER_CH.id)}.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert flow_doc["flowType"] == o.FlowType.WASTE_FLOW.value
+
+
+def test_a_system_that_holds_no_word_renders_to_the_bytes_stated() -> None:
+    case_resolver = DictResolver(BACKGROUNDS, FLOWS)
+    base_resolver = DictResolver(backgrounds(), flows())
+    label = label_system()
+    label = label.model_copy(update={"hash": content_hash(label)})
+    casing = casing_system()
+    linked_casing = casing.model_copy(update={"hash": content_hash(casing)})
+    rendered = {
+        "tshirt": render_package(fixture_product_system(), case_resolver).documents,
+        "labelled": render_package(
+            tshirt_labelled(fixture_product_system(), label),
+            case_resolver,
+            {label.id: label},
+        ).documents,
+        "casing": render_package(casing, base_resolver).documents,
+        "device": render_package(
+            device_system(casing), base_resolver, {casing.id: linked_casing}
+        ).documents,
+    }
+    assert {name: _document_digest(documents) for name, documents in rendered.items()} == {
+        "tshirt": "403edfcc1769e30b2521062cf0117f0f13827d09ed09fd3431bf0bfaf70e68db",
+        "labelled": "5f475aeb72ea66de41df520a2a4bb9f792ad318cac1e33d2ab1b7b8f787bc743",
+        "casing": "c334cce731fead41cf8820a27ad87121cf1131f55938d7e5dd50fd2496cb7571",
+        "device": "bc6d7280d2999e7f1e85a1870e5243868cd1278d4f5cbe483e90b8c4bdf17fcc",
+    }

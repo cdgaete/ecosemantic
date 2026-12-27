@@ -10,35 +10,39 @@ import type {
   HydratedReport,
   HydratedSection,
   HydratedTable,
-  ReportCell,
+  LeadRun,
+  ListedSource,
   ReportSummary,
+  ReportWords,
   SectionItem,
+  TableLayout,
 } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatAgo, said } from '@/lib/format'
 import { useIdentity } from '@/window/identity'
-import { captionsOf, itemSpan } from './sections'
+import { Headline, Opening, ProductImage } from './Opening'
+import { captionsOf, itemSpan, namesItself, sectionName } from './sections'
 import { useProseTarget } from './selection'
+import { Chart } from './Charts'
+import { StageGraph } from './StageGraph'
 
 type Tone = 'success' | 'warning' | 'destructive' | 'outline'
 
 const OUTCOME_TONE: Record<GateOutcome, Tone> = { pass: 'success', warn: 'warning', fail: 'destructive' }
 
-const SHARE_UNIT = '%'
-const FOLDED_SEVEN = '@5xl:hidden'
-const LAID_SEVEN = 'hidden @5xl:block'
 const FOLDED_FEW = '@2xl:hidden'
 const LAID_FEW = 'hidden @2xl:block'
-
-const TRANSPOSE_FROM = 7
 
 interface DrawnColumn {
   key: string
   header: string
   unit: string | null
   title: string | undefined
+  numeric: boolean
+  separate: boolean
 }
 
 interface DrawnCell {
@@ -54,6 +58,7 @@ interface DrawnRow {
   unit: string | null
   title: string | undefined
   cells: DrawnCell[]
+  separate: boolean
 }
 
 interface DrawnTable {
@@ -61,134 +66,79 @@ interface DrawnTable {
   rows: DrawnRow[]
 }
 
-function transposed(table: HydratedTable): boolean {
-  return table.kind === 'comparison_matrix' && table.columns.length >= TRANSPOSE_FROM && table.rows.length < table.columns.length
+function numericColumn(cells: DrawnCell[]): boolean {
+  const printed = cells.filter((cell) => cell.printed !== '')
+  return printed.length > 0 && printed.every((cell) => cell.number)
 }
 
-/** The table as it is drawn: a wide comparison of more indicators than sources turns an indicator into a row and a source into a column, and every other table stands as the answer lays it. */
-function drawnTable(table: HydratedTable): DrawnTable {
-  if (!transposed(table)) {
-    return {
-      columns: table.columns.map((column) => ({ key: column.key, header: column.short_label, unit: column.unit, title: column.label })),
-      rows: table.rows.map((row) => ({
-        key: row.key,
-        header: row.label,
-        unit: null,
-        title: undefined,
-        cells: row.cells.map((cell, at) => ({
-          key: table.columns[at].key,
-          printed: row.printed[at],
-          number: typeof cell === 'number',
-          term: row.terms[at] ?? null,
-        })),
-      })),
-    }
-  }
-  return {
-    columns: table.rows.map((row) => ({ key: row.key, header: row.label, unit: null, title: undefined })),
-    rows: table.columns.map((column, at) => ({
-      key: column.key,
-      header: column.short_label,
-      unit: column.unit,
-      title: column.label,
-      cells: table.rows.map((row) => ({
-        key: row.key,
+/** The table as it is drawn: a transposed comparison turns an indicator into a row and a source into a column, and every other table stands as the answer lays it. */
+function drawnTable(table: HydratedTable, layout: TableLayout): DrawnTable {
+  const matrix = table.kind === 'stage_matrix'
+  const kept = table.columns
+    .map((column, at) => ({ column, at }))
+    .filter(({ column }) => !table.unprinted.includes(column.key) && !(matrix && column.key === 'unit'))
+  if (!layout.transposed) {
+    const rows = table.rows.map((row) => ({
+      key: row.key,
+      header: row.label,
+      unit: matrix ? row.unit : null,
+      title: undefined,
+      separate: row.separate,
+      cells: kept.map(({ column, at }) => ({
+        key: column.key,
         printed: row.printed[at],
         number: typeof row.cells[at] === 'number',
         term: row.terms[at] ?? null,
       })),
+    }))
+    return {
+      columns: kept.map(({ column }, at) => ({
+        key: column.key,
+        header: column.short_label,
+        unit: column.unit,
+        title: column.label,
+        numeric: matrix ? true : numericColumn(rows.map((row) => row.cells[at])),
+        separate: column.separate,
+      })),
+      rows,
+    }
+  }
+  const rows = kept.map(({ column, at }) => ({
+    key: column.key,
+    header: column.short_label,
+    unit: column.unit,
+    title: column.label,
+    separate: false,
+    cells: table.rows.map((row) => ({
+      key: row.key,
+      printed: row.printed[at],
+      number: typeof row.cells[at] === 'number',
+      term: row.terms[at] ?? null,
     })),
+  }))
+  return {
+    columns: table.rows.map((row, at) => ({
+      key: row.key,
+      header: row.label,
+      unit: null,
+      title: undefined,
+      numeric: numericColumn(rows.map((drawnRow) => drawnRow.cells[at])),
+      separate: false,
+    })),
+    rows,
   }
 }
 
-function magnitude(cell: ReportCell): number {
-  if (typeof cell !== 'number') throw new Error('a bar is drawn from a number, not ' + String(cell))
-  return Math.abs(cell)
-}
-
-function columnAt(table: HydratedTable, key: string): number {
-  const at = table.columns.findIndex((column) => column.key === key)
-  if (at < 0) throw new Error('the table ' + table.id + ' holds no column ' + key)
-  return at
-}
-
-function Bars({ table }: { table: HydratedTable }) {
-  const columns = table.columns.filter((column) => column.unit !== SHARE_UNIT)
-  const share = table.columns.find((column) => column.unit === SHARE_UNIT)
-  if (columns.length === 0) throw new Error('the table ' + table.id + ' holds no column to draw a bar from')
+function Row({ row, columns, separateTop }: { row: DrawnRow; columns: DrawnColumn[]; separateTop: boolean }) {
   return (
-    <div className="flex flex-col gap-2">
-      {columns.map((column) => {
-        const at = table.columns.indexOf(column)
-        const shareAt = share === undefined ? -1 : table.columns.indexOf(share)
-        const top = Math.max(...table.rows.map((row) => magnitude(row.cells[at])), Number.MIN_VALUE)
-        return (
-          <div key={column.key} className="flex flex-col gap-1">
-            {columns.length === 1 ? null : <p className="text-[11px] text-muted-foreground">{column.short_label}</p>}
-            {table.rows.map((row) => (
-              <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_2.5fr_auto_auto] items-center gap-2 text-xs">
-                <span className="truncate" title={row.label}>
-                  {row.label}
-                </span>
-                <span role="img" aria-label={row.label + ': ' + row.printed[at]} className="block h-2.5 w-full rounded-sm bg-primary/15">
-                  <span className="block h-2.5 rounded-sm bg-primary" style={{ width: (100 * magnitude(row.cells[at])) / top + '%' }} />
-                </span>
-                <span className="tabular-nums">{row.printed[at]}</span>
-                <span className="tabular-nums text-muted-foreground">{shareAt < 0 ? '' : row.printed[shareAt]}</span>
-              </div>
-            ))}
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function Intervals({ table }: { table: HydratedTable }) {
-  const median = columnAt(table, 'median')
-  const low = columnAt(table, 'p2_5')
-  const high = columnAt(table, 'p97_5')
-  const below = Math.min(...table.rows.map((row) => magnitude(row.cells[low])))
-  const above = Math.max(...table.rows.map((row) => magnitude(row.cells[high])))
-  const span = above - below === 0 ? 1 : above - below
-  const place = (cell: ReportCell): string => (100 * (magnitude(cell) - below)) / span + '%'
-  return (
-    <div className="flex flex-col gap-1">
-      {table.rows.map((row) => (
-        <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_2.5fr_auto_auto_auto] items-center gap-2 text-xs">
-          <span className="truncate" title={row.label}>
-            {row.label}
-          </span>
-          <span
-            role="img"
-            aria-label={row.label + ': ' + row.printed[low] + ' to ' + row.printed[high] + ', median ' + row.printed[median]}
-            className="relative block h-2.5 w-full rounded-sm bg-primary/15"
-          >
-            <span
-              className="absolute inset-y-0 rounded-sm bg-primary/40"
-              style={{ left: place(row.cells[low]), width: (100 * (magnitude(row.cells[high]) - magnitude(row.cells[low]))) / span + '%' }}
-            />
-            <span className="absolute inset-y-0 w-0.5 bg-primary" style={{ left: place(row.cells[median]) }} />
-          </span>
-          <span className="tabular-nums">{row.printed[median]}</span>
-          <span className="tabular-nums text-muted-foreground">{row.printed[low]}</span>
-          <span className="tabular-nums text-muted-foreground">{row.printed[high]}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function Row({ row, columns }: { row: DrawnRow; columns: DrawnColumn[] }) {
-  return (
-    <div className="flex flex-col gap-0.5 border-b pb-1">
+    <div className={'flex flex-col gap-0.5 border-b pb-1' + (separateTop ? ' border-t-2 pt-1' : '')}>
       <p className="text-xs font-medium">{row.header}</p>
       {row.unit === null ? null : <p className="text-[11px] text-muted-foreground">{row.unit}</p>}
       <ul className="flex flex-col gap-0.5 text-[11px] text-muted-foreground">
         {columns.map((column, at) =>
           row.cells[at].printed === '' ? null : (
             <li key={column.key}>
-              {column.header}: <span className="tabular-nums">{row.cells[at].printed}</span>
+              {column.header}: <span className={(row.cells[at].key === 'spread' ? 'whitespace-nowrap ' : '') + 'tabular-nums'}>{row.cells[at].printed}</span>
             </li>
           ),
         )}
@@ -197,9 +147,9 @@ function Row({ row, columns }: { row: DrawnRow; columns: DrawnColumn[] }) {
   )
 }
 
-function Cell({ cell, figures }: { cell: DrawnCell; figures: CitedFigure[] }) {
+function Cell({ cell, numeric, figures, separateColumn }: { cell: DrawnCell; numeric: boolean; figures: CitedFigure[]; separateColumn: boolean }) {
   const target = useProseTarget()
-  const className = (cell.number ? 'whitespace-nowrap ' : '') + 'px-1.5 py-1 text-right tabular-nums'
+  const className = (cell.number || cell.key === 'spread' ? 'whitespace-nowrap ' : '') + 'px-1.5 py-1 ' + (numeric ? 'text-right tabular-nums' : 'text-left break-words') + (separateColumn ? ' border-l-2' : '')
   if (target === null || cell.term === null) return <td className={className}>{cell.printed}</td>
   const figure = figures.find((one) => one.key === cell.term)
   if (figure === undefined) throw new Error('the report holds no figure ' + cell.term)
@@ -210,7 +160,10 @@ function Cell({ cell, figures }: { cell: DrawnCell; figures: CitedFigure[] }) {
         title={figure.label}
         className="rounded-sm px-0.5 hover:bg-accent hover:underline"
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => target.insert(figure)}
+        onClick={(event) => {
+          event.stopPropagation()
+          target.insert(figure)
+        }}
       >
         {cell.printed}
       </button>
@@ -218,26 +171,47 @@ function Cell({ cell, figures }: { cell: DrawnCell; figures: CitedFigure[] }) {
   )
 }
 
-function Table({ table, figures }: { table: HydratedTable; figures: CitedFigure[] }) {
-  const shown = drawnTable(table)
-  const wide = shown.columns.length >= TRANSPOSE_FROM
-  const folds = shown.columns.length >= 4
+function Table({ table, figures, layout }: { table: HydratedTable; figures: CitedFigure[]; layout: TableLayout | null }) {
+  if (layout === null) throw new Error('the table ' + table.id + ' holds no layout')
+  const shown = drawnTable(table, layout)
+  const matrix = table.kind === 'stage_matrix'
+  const wide = layout.wide
+  const leading = table.kind !== 'source_table'
+  const folds = leading && !matrix && !wide && shown.columns.length >= 4
+  const fixed = wide && !matrix
+  const separateColumn = shown.columns.findIndex((column) => column.separate)
+  const width = (leading ? 12 : 0) + 7 * shown.columns.length
   return (
     <>
       {folds ? (
-        <div className={(wide ? FOLDED_SEVEN : FOLDED_FEW) + ' flex flex-col gap-2'}>
-          {shown.rows.map((row) => (
-            <Row key={row.key} row={row} columns={shown.columns} />
+        <div className={FOLDED_FEW + ' flex flex-col gap-2'}>
+          {shown.rows.map((row, at) => (
+            <Row key={row.key} row={row} columns={shown.columns} separateTop={row.separate && (at === 0 || !shown.rows[at - 1].separate)} />
           ))}
         </div>
       ) : null}
-      <div className={(folds ? (wide ? LAID_SEVEN : LAID_FEW) : '') + ' w-full overflow-x-auto'}>
-        <table className="w-full text-xs">
+      <div className={folds ? LAID_FEW + ' w-full overflow-x-auto' : 'w-full overflow-x-auto'}>
+        <table className={(fixed ? 'table-fixed min-w-full' : 'w-full') + ' text-xs'} style={fixed ? { width: width + 'rem' } : undefined}>
           <thead>
             <tr>
-              <td />
-              {shown.columns.map((column) => (
-                <th key={column.key} scope="col" title={column.title} className="px-1.5 py-1 text-right align-bottom font-semibold [overflow-wrap:anywhere]">
+              {leading ? (
+                <td className={matrix ? 'sticky left-0 z-10 bg-background' : wide ? 'w-[12rem]' : undefined} />
+              ) : null}
+              {shown.columns.map((column, at) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  title={column.title}
+                  className={
+                    (matrix
+                      ? 'whitespace-normal px-1.5 py-1 align-bottom font-semibold '
+                      : (table.kind === 'parameter_table' && column.key === 'spread' ? 'break-words whitespace-nowrap ' : 'break-words ') +
+                        'px-1.5 py-1 align-bottom font-semibold ') +
+                    (column.numeric ? 'text-right' : 'text-left') +
+                    (fixed ? ' w-[7rem]' : '') +
+                    (at === separateColumn ? ' border-l-2' : '')
+                  }
+                >
                   {column.header}
                   {column.unit === null ? null : <span className="block font-normal text-muted-foreground">{column.unit}</span>}
                 </th>
@@ -245,14 +219,24 @@ function Table({ table, figures }: { table: HydratedTable; figures: CitedFigure[
             </tr>
           </thead>
           <tbody>
-            {shown.rows.map((row) => (
-              <tr key={row.key} className="border-t">
-                <th scope="row" title={row.title} className="px-1.5 py-1 text-left font-normal [overflow-wrap:anywhere]">
-                  {row.header}
-                  {row.unit === null ? null : <span className="block text-[11px] font-normal text-muted-foreground">{row.unit}</span>}
-                </th>
-                {row.cells.map((cell) => (
-                  <Cell key={cell.key} cell={cell} figures={figures} />
+            {shown.rows.map((row, at) => (
+              <tr key={row.key} className={row.separate && (at === 0 || !shown.rows[at - 1].separate) ? 'border-t-2' : 'border-t'}>
+                {leading ? (
+                  <th
+                    scope="row"
+                    title={row.title}
+                    className={
+                      matrix
+                        ? 'sticky left-0 z-10 min-w-[7rem] break-words bg-background px-1.5 py-1 text-left font-normal'
+                        : 'break-words px-1.5 py-1 text-left font-normal' + (wide ? ' w-[12rem]' : '')
+                    }
+                  >
+                    {row.header}
+                    {row.unit === null ? null : <span className="block text-[11px] font-normal text-muted-foreground">{row.unit}</span>}
+                  </th>
+                ) : null}
+                {row.cells.map((cell, at) => (
+                  <Cell key={cell.key} cell={cell} numeric={shown.columns[at].numeric} figures={figures} separateColumn={at === separateColumn} />
                 ))}
               </tr>
             ))}
@@ -260,6 +244,48 @@ function Table({ table, figures }: { table: HydratedTable; figures: CitedFigure[
         </table>
       </div>
     </>
+  )
+}
+
+function Lead({ runs }: { runs: LeadRun[] }) {
+  if (runs.length === 0) return null
+  return (
+    <p className="text-sm">
+      {runs.map((run, at) =>
+        run.style === 'strong' ? (
+          <strong key={at}>{run.text}</strong>
+        ) : run.style === 'code' ? (
+          <code key={at} className="font-mono">
+            {run.text}
+          </code>
+        ) : (
+          <span key={at}>{run.text}</span>
+        ),
+      )}
+    </p>
+  )
+}
+
+function Listed({ sources }: { sources: ListedSource[] }) {
+  if (sources.length === 0) return null
+  return (
+    <div className="flex flex-col gap-2 text-xs">
+      {sources.map((source) => (
+        <div key={source.number} className="flex flex-col gap-1">
+          <p className="font-semibold">
+            {source.number} {source.label}
+          </p>
+          <div className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)] gap-x-4 gap-y-0.5">
+            {source.fields.map((field) => (
+              <Fragment key={field.key}>
+                <span className="text-muted-foreground">{field.key}</span>
+                <span>{field.value}</span>
+              </Fragment>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -272,7 +298,7 @@ function Gate({ gate }: { gate: HydratedGate }) {
       <ul className="flex flex-col gap-1">
         {gate.findings.map((finding) => (
           <li key={finding.check} className="flex flex-wrap items-baseline gap-2">
-            <Badge variant={OUTCOME_TONE[finding.outcome]}>{finding.check}</Badge>
+            <Badge variant={OUTCOME_TONE[finding.outcome]}>{finding.check_label}</Badge>
             <span className="break-words">{finding.detail}</span>
           </li>
         ))}
@@ -321,17 +347,53 @@ function Cited({ run, captions }: { run: FigureRun; captions: Record<string, str
   )
 }
 
-function Prose({ block, captions }: { block: HydratedNarrative; captions: Record<string, string> }) {
+/** The engine's own lines for a block, folded under a disclosure the reader opens, and drawn open where the report is edited. */
+function Engine({ editing, children }: { editing: boolean; children: ReactNode }) {
+  if (editing) return <div className="flex flex-col gap-1 text-xs text-muted-foreground">{children}</div>
+  return (
+    <Collapsible defaultOpen={false} className="flex flex-col gap-1">
+      <CollapsibleTrigger className="self-start rounded-sm border px-2 py-0.5 text-xs">Details</CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-1 text-xs text-muted-foreground">{children}</CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function Prose({
+  item,
+  block,
+  captions,
+  editing,
+}: {
+  item: SectionItem
+  block: HydratedNarrative
+  captions: Record<string, string>
+  editing: boolean
+}) {
   if (block.runs === null) {
+    if (block.prompt !== '') {
+      return item.gap === null ? null : <p className="text-xs text-muted-foreground">{item.gap}</p>
+    }
     const open = block.check.open_points
     return (
-      <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-        <p>{'The prose cites a figure that does not resolve, and it leaves ' + said(open.length, 'point', 'points') + ' open.'}</p>
-        <ul className="list-disc pl-4">
-          {open.map((point) => (
-            <li key={point}>{point}</li>
-          ))}
-        </ul>
+      <div className="flex flex-col gap-1">
+        {item.gap === null ? null : <p className="text-xs text-muted-foreground">{item.gap}</p>}
+        <Engine editing={editing}>
+          {block.check.missing.length === 0 ? null : (
+            <ul className="list-disc pl-4">
+              {block.check.missing.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <p>{'The prose cites a figure that does not resolve, and it leaves ' + said(open.length, 'point', 'points') + ' open.'}</p>
+          {open.length === 0 ? null : (
+            <ul className="list-disc pl-4">
+              {open.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          )}
+        </Engine>
       </div>
     )
   }
@@ -344,52 +406,134 @@ function Prose({ block, captions }: { block: HydratedNarrative; captions: Record
   )
 }
 
-function Caption({ item }: { item: SectionItem }) {
-  if (item.label === null) return item.caption === '' ? null : <p className="text-xs text-muted-foreground">{item.caption}</p>
+function Caption({ item, words, aside }: { item: SectionItem; words: ReportWords; aside?: ReactNode }) {
+  const label = item.label === null || item.number === null ? null : item.label === 'figure' ? words.figure : words.table
+  const caption =
+    item.caption === '' ? null : label === null ? (
+      <p className="text-xs text-muted-foreground">{item.caption}</p>
+    ) : (
+      <p className="text-xs text-muted-foreground">
+        <span className="font-semibold text-foreground">
+          {label} {item.number}
+        </span>{' '}
+        {item.caption}
+      </p>
+    )
+  if (caption === null && aside === undefined) return null
   return (
-    <p className="text-xs text-muted-foreground">
-      <span className="font-semibold text-foreground">
-        {item.label === 'figure' ? 'Figure' : 'Table'} {item.number}
-      </span>{' '}
-      {item.caption}
-    </p>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      {caption}
+      {aside}
+    </div>
   )
 }
 
-/** One block of the report as the page draws it: its number and caption, its chart, its table, its prose or its gate, its reason where the server answered it nothing, and its footnote. */
+/** One block of the report as the page draws it: its number and caption, its chart, its table, its prose or its gate, the reader's line where the server answered it no figure, the engine's own lines behind a disclosure, and its footnote. */
 export function ReportItem({
   item,
   block,
+  reportId,
+  opening,
   captions,
   figures,
+  words,
   prose,
   controls,
+  editing,
 }: {
   item: SectionItem
   block: HydratedBlock
+  reportId: string
+  opening: boolean
   captions: Record<string, string>
   figures: CitedFigure[]
+  words: ReportWords
   prose?: ReactNode
   controls?: ReactNode
+  editing: boolean
 }) {
+  const sourceTable = block.form === 'table' && block.kind === 'source_table'
+  const charts = block.form === 'table' ? block.drawn : []
+  const captioned = !opening || !namesItself(block)
+  if (block.form === 'image' && block.awaiting) return null
+  const gap = item.gap === null ? null : <p className="text-xs text-muted-foreground">{item.gap}</p>
+  const engine =
+    block.form === 'table' || block.form === 'headline' || block.form === 'graph' ? (
+      block.reason === null || block.reason === '' ? null : (
+        <Engine editing={editing}>
+          <p>{block.reason}</p>
+        </Engine>
+      )
+    ) : null
+  const caption =
+    block.form === 'graph' ? (
+      <Caption item={item} words={words} aside={<p className="text-xs text-muted-foreground">{block.counts}</p>} />
+    ) : (
+      <Caption item={item} words={words} />
+    )
   return (
     <div data-block={item.id} className="flex flex-col gap-1.5">
-      <Caption item={item} />
+      {sourceTable || !captioned ? null : caption}
       {controls === undefined ? null : <div className="flex flex-wrap items-center gap-1">{controls}</div>}
       {block.form === 'gate' ? (
         <Gate gate={block} />
       ) : block.form === 'prose' ? (
-        (prose ?? <Prose block={block} captions={captions} />)
-      ) : item.chart === null && !item.table ? (
-        <p className="text-xs text-muted-foreground">{block.reason}</p>
+        (prose ?? <Prose item={item} block={block} captions={captions} editing={editing} />)
+      ) : block.form === 'headline' ? (
+        <div className="flex flex-col gap-1">
+          {block.value === null ? null : <Headline block={block} />}
+          {gap}
+          {engine}
+        </div>
+      ) : block.form === 'image' ? (
+        <ProductImage reportId={reportId} block={block} />
+      ) : block.form === 'graph' ? (
+        <div className="flex flex-col gap-1">
+          {block.graph === null ? null : (
+            <StageGraph block={block} words={words} name={block.title === '' ? item.caption : block.title} />
+          )}
+          {gap}
+          {engine}
+        </div>
+      ) : charts.length === 0 && !item.table ? (
+        <div className="flex flex-col gap-1">
+          {gap}
+          {engine}
+        </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {item.chart === null ? null : item.chart === 'bars' ? <Bars table={block} /> : <Intervals table={block} />}
-          {item.table ? <Table table={block} figures={figures} /> : null}
+          {charts.map((chart, at) => (
+            <Chart key={at} chart={chart} words={words} />
+          ))}
+          {item.table ? (
+            block.kind === 'source_table' ? (
+              <>
+                <Lead runs={block.lead} />
+                <Table table={block} figures={figures} layout={item.layout} />
+                <Listed sources={block.listed} />
+              </>
+            ) : (
+              <Table table={block} figures={figures} layout={item.layout} />
+            )
+          ) : null}
+          {item.gap === null ? null : <p className="text-xs text-muted-foreground">{item.gap}</p>}
           {block.missing.length === 0 ? null : <p className="text-xs text-warning">{block.missing.join('; ')}</p>}
+          {block.reason === null || block.reason === '' ? null : (
+            <Engine editing={editing}>
+              <p>{block.reason}</p>
+            </Engine>
+          )}
         </div>
       )}
-      {item.footnote === null ? null : <p className="text-[11px] text-muted-foreground">{item.footnote}</p>}
+      {sourceTable && captioned ? <Caption item={item} words={words} /> : null}
+      {item.footnote === null || !captioned ? null : <p className="text-[11px] text-muted-foreground">{item.footnote}</p>}
+      {block.form === 'table'
+        ? block.notes.map((note) => (
+            <p key={note} className="text-[11px] text-muted-foreground">
+              {note}
+            </p>
+          ))
+        : null}
     </div>
   )
 }
@@ -415,7 +559,7 @@ export function ReportBody({ report, edit }: { report: HydratedReport; edit?: Bo
   const captions = captionsOf(report)
   const last = report.log[report.log.length - 1]
   const heading = (section: HydratedSection): ReactNode => {
-    const drawn = <h2 className="border-b pb-1 text-sm font-semibold">{section.number + ' ' + section.title}</h2>
+    const drawn = <h2 className="border-b pb-1 text-sm font-semibold">{sectionName(section)}</h2>
     return edit === undefined ? drawn : edit.heading(section, drawn)
   }
   return (
@@ -428,6 +572,7 @@ export function ReportBody({ report, edit }: { report: HydratedReport; edit?: Bo
         </p>
         {report.document.description === '' ? null : <p className="text-sm">{report.document.description}</p>}
       </header>
+      <Opening report={report} edit={edit} />
       {report.sections.map((section) => (
         <section key={section.id} id={'section-' + section.id} className="flex flex-col gap-2">
           {heading(section)}
@@ -440,7 +585,16 @@ export function ReportBody({ report, edit }: { report: HydratedReport; edit?: Bo
                   {edit === undefined ? null : edit.slot(section, position)}
                   <div className={itemSpan(item, block)}>
                     {edit === undefined ? (
-                      <ReportItem item={item} block={block} captions={captions} figures={report.figures} />
+                      <ReportItem
+                        item={item}
+                        block={block}
+                        reportId={report.document.id}
+                        opening={false}
+                        captions={captions}
+                        figures={report.figures}
+                        words={report.words}
+                        editing={false}
+                      />
                     ) : (
                       edit.item(
                         section,
@@ -448,8 +602,12 @@ export function ReportBody({ report, edit }: { report: HydratedReport; edit?: Bo
                         <ReportItem
                           item={item}
                           block={block}
+                          reportId={report.document.id}
+                          opening={false}
                           captions={captions}
                           figures={report.figures}
+                          words={report.words}
+                          editing
                           prose={block.form === 'prose' ? edit.prose(item, block) : undefined}
                         />,
                       )

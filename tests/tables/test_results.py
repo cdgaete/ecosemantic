@@ -18,6 +18,7 @@ from ecosemantic.conformance.data import FIXTURE_DATABASE
 from ecosemantic.model.entities import Method, method_id
 from ecosemantic.model.refs import BackgroundRef, DemandItem, ElementaryFlowRef, ForegroundRef
 from ecosemantic.ports.types import (
+    AvoidedPart,
     Cut,
     Drawn,
     DrawnCount,
@@ -207,6 +208,7 @@ def test_a_split_by_stage_writes_one_row_per_stage_process_and_input(tmp_path: P
     assert list(rows[0]) == [
         "stage",
         "kind",
+        "taken_by",
         "ref",
         "name",
         "location",
@@ -230,6 +232,59 @@ def test_a_split_by_stage_writes_one_row_per_stage_process_and_input(tmp_path: P
     assert rows[1]["location"] == "GLO" and rows[5]["location"] == ""
 
 
+def test_a_split_by_stage_writes_avoided_products_as_rows_of_their_own(tmp_path: Path) -> None:
+    avoided = AvoidedPart(
+        taken_by=ForegroundRef(code="widget"),
+        taken_by_name="widget assembly",
+        stage="assembly",
+        exchange_id=uuid.uuid4(),
+        type="product",
+        ref=BackgroundRef(database="ei", id="steel-rer"),
+        name="steel production",
+        location="RER",
+        score=-0.278,
+        counted=False,
+    )
+    result = ContributionResult(
+        database=FIXTURE_DATABASE,
+        by="stage",
+        method=GWP,
+        total=Score(value=2.462, unit="kg CO2-Eq", method_id=GWP.id),
+        credit_loops=[],
+        stages=[
+            StagePart(
+                stage="assembly",
+                score=2.74,
+                fraction=2.74 / 2.462,
+                processes=[
+                    StageProcess(
+                        ref=ForegroundRef(code="widget"),
+                        name="widget assembly",
+                        location="GLO",
+                        score=2.74,
+                        fraction=2.74 / 2.462,
+                        direct=0.1,
+                        inputs=[],
+                    )
+                ],
+            )
+        ],
+        avoided_products=[avoided],
+        without_avoided=Score(value=2.74, unit="kg CO2-Eq", method_id=GWP.id),
+    )
+    folder = write_contribution(tmp_path, key(), result, AT)
+    rows = list(csv.DictReader((folder / "contributions.csv").open(encoding="utf-8")))
+    [row] = [one for one in rows if one["kind"] == "avoided"]
+    assert row["stage"] == "assembly"
+    assert row["taken_by"] == ForegroundRef(code="widget").model_dump_json()
+    assert row["ref"] == BackgroundRef(database="ei", id="steel-rer").model_dump_json()
+    assert row["name"] == "steel production" and row["location"] == "RER"
+    assert row["score"] == "-0.278"
+    assert row["fraction"] == ""
+    schema = yaml.safe_load((folder / "schema.yaml").read_text(encoding="utf-8"))
+    assert schema["without_avoided"] == 2.74
+
+
 def test_a_contribution_run_records_the_cut_it_made(tmp_path: Path) -> None:
     result = ContributionResult(
         database=FIXTURE_DATABASE,
@@ -241,11 +296,11 @@ def test_a_contribution_run_records_the_cut_it_made(tmp_path: Path) -> None:
         cut=Cut(
             cutoff=0.01,
             below=2,
-            share=0.004,
-            below_score=-0.004,
+            below_burdens=0.0,
+            below_credits=-0.004,
             unlisted=3,
-            unlisted_share=0.2,
-            unlisted_score=0.15,
+            unlisted_burdens=0.2,
+            unlisted_credits=-0.05,
         ),
     )
     folder = write_contribution(tmp_path, key(), result, AT)
@@ -253,11 +308,11 @@ def test_a_contribution_run_records_the_cut_it_made(tmp_path: Path) -> None:
     assert schema["cut"] == {
         "cutoff": 0.01,
         "below": 2,
-        "share": 0.004,
-        "below_score": -0.004,
+        "below_burdens": 0.0,
+        "below_credits": -0.004,
         "unlisted": 3,
-        "unlisted_share": 0.2,
-        "unlisted_score": 0.15,
+        "unlisted_burdens": 0.2,
+        "unlisted_credits": -0.05,
     }
     root = TreeNode(name="battery", location="CH", score=4.21, fraction=1.0, level=0)
     tree = ContributionResult(
@@ -447,11 +502,9 @@ def test_an_inventory_run_records_the_floor_and_the_rows_it_dropped(tmp_path: Pa
     assert schema["floor"] == 1e-9 and schema["dropped"] == 3
 
 
-def test_each_run_schema_names_the_exchanges_running_a_treatment_backwards(
+def test_each_run_schema_carries_no_treatments_running_backwards(
     tmp_path: Path,
 ) -> None:
-    named = ["frame · steel at 2.4", "widget · steel at 0.5"]
-    doubled = ["frame · steel at 2.4", "widget · steel at 1"]
     total = Score(value=4.21, unit="kg CO2-Eq", method_id=GWP.id)
     variant = VariantScores(
         name="lean",
@@ -459,7 +512,6 @@ def test_each_run_schema_names_the_exchanges_running_a_treatment_backwards(
         deltas=[0.0],
         total_deltas=[],
         credit_loops=[],
-        treatments_run_backwards=doubled,
     )
     impact = ImpactResult(
         database=FIXTURE_DATABASE,
@@ -468,14 +520,17 @@ def test_each_run_schema_names_the_exchanges_running_a_treatment_backwards(
         demand=DEMAND,
         scores=[total],
         credit_loops=[],
-        treatments_run_backwards=named,
+        credit_inside=["plant · scrap metal, to landfill at -1.4 kg CO2-Eq per kilogram"],
         variants=[variant],
     )
     schema = yaml.safe_load(
         (write_impact(tmp_path, key(), impact, AT) / "schema.yaml").read_text(encoding="utf-8")
     )
-    assert schema["treatments_run_backwards"] == named
-    assert schema["variant_treatments_run_backwards"] == {"lean": doubled}
+    assert "treatments_run_backwards" not in schema
+    assert "variant_treatments_run_backwards" not in schema
+    assert schema["credit_inside"] == [
+        "plant · scrap metal, to landfill at -1.4 kg CO2-Eq per kilogram"
+    ]
     decomposed = ContributionResult(
         database=FIXTURE_DATABASE,
         by="process",
@@ -483,30 +538,25 @@ def test_each_run_schema_names_the_exchanges_running_a_treatment_backwards(
         total=total,
         processes=[],
         credit_loops=[],
-        treatments_run_backwards=named,
+        credit_inside=["plant · scrap metal, to landfill at -1.4 kg CO2-Eq per kilogram"],
     )
     folder = write_contribution(tmp_path / "c", key(), decomposed, AT)
-    assert (
-        yaml.safe_load((folder / "schema.yaml").read_text(encoding="utf-8"))[
-            "treatments_run_backwards"
-        ]
-        == named
-    )
+    contribution_schema = yaml.safe_load((folder / "schema.yaml").read_text(encoding="utf-8"))
+    assert "treatments_run_backwards" not in contribution_schema
+    assert contribution_schema["credit_inside"] == [
+        "plant · scrap metal, to landfill at -1.4 kg CO2-Eq per kilogram"
+    ]
     rows = Page[InventoryRow](items=[], has_more=False)
     result = InventoryResult(
         database=FIXTURE_DATABASE,
         credit_loops=[],
         floor=0.0,
         dropped=0,
-        treatments_run_backwards=named,
     )
     folder = write_inventory(tmp_path / "i", key(), result, rows, AT)
-    assert (
-        yaml.safe_load((folder / "schema.yaml").read_text(encoding="utf-8"))[
-            "treatments_run_backwards"
-        ]
-        == named
-    )
+    inventory_schema = yaml.safe_load((folder / "schema.yaml").read_text(encoding="utf-8"))
+    assert "treatments_run_backwards" not in inventory_schema
+    assert "credit_inside" not in inventory_schema
 
 
 def test_the_uncertainty_tables_count_the_dropped_draws_and_number_samples_by_draw(

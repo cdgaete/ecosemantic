@@ -143,6 +143,34 @@ it("names the demanded process by its name, as the system holds it", async () =>
   expect(field('Demand')).toBe('widget assembly × 1')
 })
 
+it('shows the stages a simulation leaves outside the total only where it leaves some', async () => {
+  const view = open()
+  await waitFor(() => expect(screen.getByText(/^6 iterations/)).toBeInTheDocument())
+  expect(screen.queryByText('Reported separately')).not.toBeInTheDocument()
+  view.unmount()
+  vi.mocked(api.run).mockResolvedValueOnce(
+    answer({ separate: { avoided_products: false, stages: ['use', 'end of life'] } }),
+  )
+  open()
+  await waitFor(() => expect(field('Reported separately')).toBe('use, end of life'))
+})
+
+it('names avoided products beside the stages a simulation leaves out', async () => {
+  vi.mocked(api.run).mockResolvedValueOnce(
+    answer({ separate: { avoided_products: true, stages: ['use'] } }),
+  )
+  open()
+  await waitFor(() => expect(field('Reported separately')).toBe('use, avoided products'))
+})
+
+it('names only avoided products where a simulation reports no stage separately', async () => {
+  vi.mocked(api.run).mockResolvedValueOnce(
+    answer({ separate: { avoided_products: true, stages: [] } }),
+  )
+  open()
+  await waitFor(() => expect(field('Reported separately')).toBe('avoided products'))
+})
+
 it('asks a running simulation to stop and says so while it stops', async () => {
   vi.mocked(api.run).mockResolvedValueOnce(running)
   vi.mocked(api.cancelRun).mockResolvedValueOnce(answer({ ...running.value, cancel_requested: true }))
@@ -237,18 +265,6 @@ it('names each loop holding a credit beside the results, and says nothing of non
   open()
   await waitFor(() => expect(screen.getByText(/^6 iterations/)).toBeInTheDocument())
   expect(screen.queryByText(/holds a credit/)).not.toBeInTheDocument()
-})
-
-it('names each exchange that runs a treatment backwards while the simulation runs, and says nothing of none', async () => {
-  vi.mocked(api.run).mockResolvedValueOnce(answer({ ...running.value, treatments_run_backwards: ['widget · steel at 0.5'] }))
-  const view = open()
-  await waitFor(() => expect(screen.getByText('widget · steel at 0.5 sends a positive amount to a treatment, which runs it backwards and counts its emissions as credits; waste goes to a treatment as a negative input.')).toBeInTheDocument())
-  expect(screen.getByText('The results appear when the simulation finishes.')).toBeInTheDocument()
-  view.unmount()
-  vi.mocked(api.run).mockResolvedValueOnce(answer({ treatments_run_backwards: [] }))
-  open()
-  await waitFor(() => expect(screen.getByText(/^6 iterations/)).toBeInTheDocument())
-  expect(screen.queryByText(/runs it backwards/)).not.toBeInTheDocument()
 })
 
 it('counts the draws it dropped and names the loops that made no more than they used', async () => {

@@ -10,9 +10,12 @@ import pytest
 from fastmcp import FastMCP
 from starlette.testclient import TestClient
 
+from ecosemantic.conformance.data import GWP
 from ecosemantic.mcp.context import ServerContext
-from ecosemantic.model.entities import ProductSystem
+from ecosemantic.model.entities import ProductSystem, method_id
 from ecosemantic.view.app import build_view
+from tests.mcp.test_reports import NO_SETTINGS, staged_fixture, stored
+from tests.ports.test_images import png
 
 NOWHERE = Path("/nonexistent-static")
 PDF_TYPE = "application/pdf"
@@ -22,6 +25,7 @@ MALLORY = "Mallory"
 ADA = "Ada"
 BLOCK = {"kind": "source_table", "id": "sources"}
 GROUP = {"id": "findings", "title": "Findings", "description": ""}
+GWP_ID = method_id(" > ".join(GWP))
 
 
 @pytest.fixture(scope="module")
@@ -84,6 +88,64 @@ def test_a_report_is_started_listed_read_and_checked(
     assert checked.json()["value"]["id"] == report_id
     assert [source["alias"] for source in checked.json()["value"]["sources"]] == ["widget"]
     assert checked.json()["value"]["passed"] is True
+
+
+async def test_a_staged_source_route_requires_reported_separately_and_updates_it(
+    client: TestClient, context: ServerContext
+) -> None:
+    system = await stored(context, staged_fixture("route_staged"))
+    created = started(client, "Staged route")
+    report_id = str(created["value"]["id"])
+    base = created["logged"]["seq"]
+    refused = client.post(
+        f"/api/reports/{report_id}/sources",
+        json={
+            "actor": MALLORY,
+            "base": base,
+            "source": {"alias": "widget", "product_system_id": str(system.id)},
+        },
+    )
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["message"] == (
+        "the model of route_staged states the stages materials, assembly. "
+        "Say which of them are reported separately, as "
+        'reported_separately={"stages": ["<stage>"]}, or reported_separately={"stages": []} '
+        "where every one counts."
+    )
+    accepted = client.post(
+        f"/api/reports/{report_id}/sources",
+        json={
+            "actor": MALLORY,
+            "base": base,
+            "source": {
+                "alias": "widget",
+                "product_system_id": str(system.id),
+                "reported_separately": {"stages": []},
+            },
+        },
+    )
+    assert accepted.status_code == 201, accepted.text
+    assert accepted.json()["value"]["sources"][0]["reported_separately"]["stages"] == []
+    changed = written(
+        client,
+        f"/api/reports/{report_id}/sources/widget",
+        {
+            "actor": MALLORY,
+            "base": accepted.json()["logged"]["seq"],
+            "reported_separately": {"stages": ["materials"]},
+        },
+    )
+    assert changed["value"]["sources"][0]["reported_separately"]["stages"] == ["materials"]
+    kept = written(
+        client,
+        f"/api/reports/{report_id}/sources/widget",
+        {
+            "actor": MALLORY,
+            "base": changed["logged"]["seq"],
+            "label": "Fewer stages",
+        },
+    )
+    assert kept["value"]["sources"][0]["reported_separately"]["stages"] == ["materials"]
 
 
 def test_a_source_a_group_and_a_block_are_written_changed_moved_and_removed(
@@ -238,9 +300,73 @@ def test_the_change_route_holds_a_look_and_a_cover(client: TestClient) -> None:
     assert read["look"] == {
         "name": "declaration",
         "held": True,
-        "looks": ["declaration", "plain", "technical"],
+        "looks": ["briefing", "declaration", "editorial", "plain", "sheet", "technical"],
+        "under": "plain",
+        "settings": NO_SETTINGS,
     }
     assert read["document"]["cover"]["client"] == "Acme"
+
+
+def test_the_change_route_writes_the_settings_whole(client: TestClient) -> None:
+    created = started(client, "Styled study")
+    report_id = str(created["value"]["id"])
+    changed = written(
+        client,
+        f"/api/reports/{report_id}",
+        {
+            "actor": MALLORY,
+            "base": created["logged"]["seq"],
+            "settings": {"paper": "letter", "primary": "#5b3fa0"},
+        },
+    )
+    assert changed["value"]["settings"]["paper"] == "letter"
+    assert changed["value"]["settings"]["primary"] == "#5b3fa0"
+    read = client.get(f"/api/reports/{report_id}").json()["value"]
+    assert read["look"]["settings"]["paper"] == "letter"
+    assert read["look"]["settings"]["primary"] == "#5b3fa0"
+    assert read["document"]["settings"]["paper"] == "letter"
+
+
+def test_the_change_route_refuses_a_setting_holding_an_unknown_field(client: TestClient) -> None:
+    created = started(client, "Odd study")
+    report_id = str(created["value"]["id"])
+    base = created["logged"]["seq"]
+    refused = client.post(
+        f"/api/reports/{report_id}",
+        json={"actor": MALLORY, "base": base, "settings": {"font": "serif"}},
+    )
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["error"] == "invalid"
+    assert "font" in refused.json()["message"]
+    read = client.get(f"/api/reports/{report_id}").json()["value"]
+    assert read["seq"] == base
+    assert read["document"]["settings"] == NO_SETTINGS
+
+
+def test_the_change_route_leaves_the_settings_where_the_body_names_another_field(
+    client: TestClient,
+) -> None:
+    created = started(client, "Kept study")
+    report_id = str(created["value"]["id"])
+    first = written(
+        client,
+        f"/api/reports/{report_id}",
+        {
+            "actor": MALLORY,
+            "base": created["logged"]["seq"],
+            "settings": {"paper": "letter", "primary": "#5b3fa0"},
+        },
+    )
+    retitled = written(
+        client,
+        f"/api/reports/{report_id}",
+        {
+            "actor": MALLORY,
+            "base": first["logged"]["seq"],
+            "title": "Kept study, retitled",
+        },
+    )
+    assert retitled["value"]["settings"] == first["value"]["settings"]
 
 
 def test_the_change_route_refuses_a_cover_holding_an_unknown_key(client: TestClient) -> None:
@@ -259,6 +385,93 @@ def test_the_change_route_refuses_a_cover_holding_an_unknown_key(client: TestCli
     assert read["document"]["cover"]["client"] == ""
 
 
+def test_the_start_route_writes_the_language_it_names(client: TestClient) -> None:
+    answered = client.post(
+        "/api/reports",
+        json={"actor": MALLORY, "title": "Informe", "description": "", "language": "es"},
+    )
+    assert answered.status_code == 201, answered.text
+    assert answered.json()["value"]["language"] == "es"
+
+
+def test_the_change_route_writes_the_language_it_names(client: TestClient) -> None:
+    created = started(client, "Spanish study")
+    report_id = str(created["value"]["id"])
+    changed = written(
+        client,
+        f"/api/reports/{report_id}",
+        {"actor": MALLORY, "base": created["logged"]["seq"], "language": "es"},
+    )
+    assert changed["value"]["language"] == "es"
+
+
+def test_the_change_route_refuses_a_language_it_does_not_hold(client: TestClient) -> None:
+    created = started(client, "French study")
+    report_id = str(created["value"]["id"])
+    refused = client.post(
+        f"/api/reports/{report_id}",
+        json={"actor": MALLORY, "base": created["logged"]["seq"], "language": "fr"},
+    )
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["error"] == "invalid"
+    assert "does not read" not in refused.json()["message"]
+    assert "en" in refused.json()["message"] and "es" in refused.json()["message"]
+
+
+def test_the_source_route_takes_a_label_inside_the_source(
+    client: TestClient, fixture_system_stored: ProductSystem
+) -> None:
+    created = started(client, "Labelled study")
+    report_id = str(created["value"]["id"])
+    answered = client.post(
+        f"/api/reports/{report_id}/sources",
+        json={
+            "actor": MALLORY,
+            "base": created["logged"]["seq"],
+            "source": {
+                "alias": "widget",
+                "product_system_id": str(fixture_system_stored.id),
+                "label": "Caso base",
+            },
+        },
+    )
+    assert answered.status_code == 201, answered.text
+    assert answered.json()["value"]["sources"][0]["label"] == "Caso base"
+
+
+def test_the_source_route_refuses_a_label_beside_the_source(
+    client: TestClient, fixture_system_stored: ProductSystem
+) -> None:
+    created = started(client, "Mislabelled study")
+    report_id = str(created["value"]["id"])
+    refused = client.post(
+        f"/api/reports/{report_id}/sources",
+        json={
+            "actor": MALLORY,
+            "base": created["logged"]["seq"],
+            "source": {"alias": "widget", "product_system_id": str(fixture_system_stored.id)},
+            "label": "Caso base",
+        },
+    )
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["error"] == "invalid"
+    assert refused.json()["message"] == "the body names what the write does not read: label"
+
+
+def test_the_source_change_route_writes_the_label_it_names(
+    client: TestClient, fixture_system_stored: ProductSystem
+) -> None:
+    created = started(client, "Labelled study two")
+    report_id = str(created["value"]["id"])
+    pinned = source_of(client, report_id, created["logged"]["seq"], fixture_system_stored)
+    changed = written(
+        client,
+        f"/api/reports/{report_id}/sources/widget",
+        {"actor": MALLORY, "base": pinned["logged"]["seq"], "label": "Caso base"},
+    )
+    assert changed["value"]["sources"][0]["label"] == "Caso base"
+
+
 def test_the_change_route_refuses_a_look_the_server_holds_not(client: TestClient) -> None:
     created = started(client, "Sepia study")
     report_id = str(created["value"]["id"])
@@ -269,7 +482,7 @@ def test_the_change_route_refuses_a_look_the_server_holds_not(client: TestClient
     assert refused.status_code == 404, refused.text
     assert refused.json()["error"] == "not_found"
     assert refused.json()["message"] == (
-        "no look sepia; this server holds declaration, plain, technical"
+        "no look sepia; this server holds briefing, declaration, editorial, plain, sheet, technical"
     )
 
 
@@ -307,7 +520,7 @@ def test_each_export_answers_its_media_type_and_file_name(client: TestClient) ->
         if suffix == "pdf":
             assert answered.content.startswith(b"%PDF-")
         elif suffix == "json":
-            assert json.loads(answered.content)["schema"] == 1
+            assert json.loads(answered.content)["schema"] == 2
         else:
             assert answered.content.startswith(b"PK")
 
@@ -377,6 +590,65 @@ def test_a_group_posted_with_a_layout_is_refused(client: TestClient) -> None:
     assert refused.status_code == 400, refused.text
     assert refused.json()["error"] == "invalid"
     assert "layout" in refused.json()["message"]
+    read = client.get(f"/api/reports/{report_id}").json()["value"]["document"]
+    assert read["groups"] == []
+
+
+def test_the_group_route_takes_an_opening_with_a_comparison_block_in_one_write(
+    client: TestClient, fixture_system_stored: ProductSystem
+) -> None:
+    created = started(client, "Opening study")
+    report_id = str(created["value"]["id"])
+    pinned = source_of(client, report_id, created["logged"]["seq"], fixture_system_stored)
+    group = client.post(
+        f"/api/reports/{report_id}/groups",
+        json={
+            "actor": MALLORY,
+            "base": pinned["logged"]["seq"],
+            "group": {
+                "id": "front",
+                "title": "Page 1",
+                "place": "opening",
+                "blocks": [
+                    {
+                        "kind": "comparison_matrix",
+                        "id": "scores",
+                        "aliases": ["widget"],
+                        "method_ids": [GWP_ID],
+                    }
+                ],
+            },
+        },
+    )
+    assert group.status_code == 201, group.text
+    [held] = group.json()["value"]["groups"]
+    assert (held["id"], held["place"]) == ("front", "opening")
+    assert [block["id"] for block in held["blocks"]] == ["scores"]
+    read = client.get(f"/api/reports/{report_id}").json()["value"]
+    assert read["opening"]["id"] == "front"
+    assert [item["number"] for item in read["opening"]["items"]] == [None]
+    assert read["sections"] == []
+
+
+def test_a_group_posted_with_a_narrative_is_refused(client: TestClient) -> None:
+    created = started(client, "Narrated opening")
+    report_id = str(created["value"]["id"])
+    refused = client.post(
+        f"/api/reports/{report_id}/groups",
+        json={
+            "actor": MALLORY,
+            "base": created["logged"]["seq"],
+            "group": {
+                "id": "front",
+                "title": "Page 1",
+                "place": "opening",
+                "blocks": [{"kind": "narrative", "id": "read", "body": "It scores 4.2."}],
+            },
+        },
+    )
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["error"] == "invalid"
+    assert "narrative" in refused.json()["message"]
     read = client.get(f"/api/reports/{report_id}").json()["value"]["document"]
     assert read["groups"] == []
 
@@ -550,3 +822,98 @@ def test_a_route_refuses_a_flag_or_a_seq_it_cannot_read(client: TestClient) -> N
         row["id"] for row in client.get("/api/reports", params={"deleted": "true"}).json()["value"]
     ]
     assert report_id in still
+
+
+PICTURE = {"kind": "product_image", "id": "shot", "alt": "a red square"}
+PNG = png(4)
+GIF = b"GIF89a" + bytes(16)
+
+
+def pictured(client: TestClient, system: ProductSystem, title: str) -> tuple[str, int]:
+    """A report whose opening holds one product image block, and the seq it stands at."""
+    created = started(client, title)
+    report_id = str(created["value"]["id"])
+    pinned = source_of(client, report_id, created["logged"]["seq"], system)
+    group = client.post(
+        f"/api/reports/{report_id}/groups",
+        json={
+            "actor": MALLORY,
+            "base": pinned["logged"]["seq"],
+            "group": {
+                "id": "opening",
+                "title": "Opening",
+                "place": "opening",
+                "blocks": [PICTURE],
+            },
+            "position": 0,
+        },
+    )
+    assert group.status_code == 201, group.text
+    return report_id, group.json()["logged"]["seq"]
+
+
+def uploaded(client: TestClient, report_id: str, base: int, content: bytes) -> dict:
+    """The image of the opening block posted as the route takes it, as the route answered."""
+    answered = client.post(
+        f"/api/reports/{report_id}/blocks/shot/image",
+        data={"actor": MALLORY, "base": str(base)},
+        files={"file": ("shot.png", content, "image/png")},
+    )
+    assert answered.status_code == 200, answered.text
+    return answered.json()
+
+
+def test_the_image_route_puts_the_bytes_and_answers_them(
+    client: TestClient, fixture_system_stored: ProductSystem
+) -> None:
+    report_id, base = pictured(client, fixture_system_stored, "Picture study")
+    written = uploaded(client, report_id, base, PNG)
+    assert written["logged"]["message"] == "set the image of block shot"
+    record = written["value"]["images"]["shot"]
+    assert (record["kind"], record["width"], record["height"]) == ("png", 4, 4)
+    sha = record["sha256"]
+    served = client.get(f"/api/reports/{report_id}/images/{sha}")
+    assert served.status_code == 200, served.text
+    assert served.headers["content-type"] == "image/png"
+    assert served.content == PNG
+    read = client.get(f"/api/reports/{report_id}").json()["value"]
+    assert read["blocks"]["shot"]["awaiting"] is False
+    assert read["document"]["images"] == {"shot": record}
+
+
+def test_the_image_route_refuses_bytes_that_are_no_image(
+    client: TestClient, fixture_system_stored: ProductSystem
+) -> None:
+    report_id, base = pictured(client, fixture_system_stored, "Refused picture")
+    answered = client.post(
+        f"/api/reports/{report_id}/blocks/shot/image",
+        data={"actor": MALLORY, "base": str(base)},
+        files={"file": ("shot.gif", GIF, "image/gif")},
+    )
+    assert answered.status_code == 400, answered.text
+    assert answered.json()["error"] == "invalid"
+    assert "neither a PNG nor a JPEG" in answered.json()["message"]
+
+
+def test_an_upload_on_a_seq_the_report_moved_past_is_a_conflict(
+    client: TestClient, fixture_system_stored: ProductSystem
+) -> None:
+    report_id, base = pictured(client, fixture_system_stored, "Stale picture")
+    answered = client.post(
+        f"/api/reports/{report_id}/blocks/shot/image",
+        data={"actor": MALLORY, "base": str(base + 3)},
+        files={"file": ("shot.png", PNG, "image/png")},
+    )
+    assert answered.status_code == 409, answered.text
+    assert answered.json()["error"] == "conflict"
+    read = client.get(f"/api/reports/{report_id}").json()["value"]
+    assert read["document"]["images"] == {}
+    assert read["blocks"]["shot"]["awaiting"] is True
+
+
+def test_an_image_the_report_holds_not_is_a_miss(client: TestClient) -> None:
+    created = started(client, "No picture")
+    report_id = str(created["value"]["id"])
+    sha = "a" * 64
+    answered = client.get(f"/api/reports/{report_id}/images/{sha}")
+    assert answered.status_code == 404, answered.text

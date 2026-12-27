@@ -50,6 +50,7 @@ def test_a_dataset_whose_production_enters_the_matrix_negative_is_a_treatment(
     # incineration states its waste as a negative output, as ecoinvent does; landfill takes
     # its waste in, as an openLCA treatment does; the mill uses a fifth of its own product
     assert background.treating() == frozenset({"incineration", "landfill"})
+    assert background.treating() is background.treating()
     background.save(tmp_path / "background")
     assert Background.load(tmp_path / "background").treating() == background.treating()
 

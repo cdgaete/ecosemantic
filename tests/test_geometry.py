@@ -187,3 +187,19 @@ def test_an_expanded_card_anchors_every_input_row_at_its_own_height() -> None:
     made, arrows, sides = _sided([1.0] * 7, [1.0] * 5)
     found, _ = ports(made, sides, arrows, expanded=True)
     assert len({port.y for port in found}) == 12
+
+
+def test_a_waste_row_stands_among_the_inputs_with_its_suppliers_arrow() -> None:
+    waste = Exchange(
+        id=uuid.uuid4(),
+        type="waste",
+        name="scrap",
+        amount=8.0,
+        unit="kg",
+        input=ForegroundRef(code="sink"),
+    )
+    process = _process([1.0, 0.0])
+    process.exchanges.append(waste)
+    inputs, outputs = rows(process, {}, [waste.id])
+    assert [e.name for e in inputs] == ["scrap", "i0", "i1"]
+    assert [e.name for e in outputs] == ["p"]

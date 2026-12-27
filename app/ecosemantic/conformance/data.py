@@ -1,4 +1,4 @@
-"""A synthetic background as constants: twelve processes, four elementary flows and two methods,
+"""A synthetic background as constants: fourteen processes, four elementary flows and two methods,
 and a looped background of three."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ FIXTURE_DB = "fixture"
 FIXTURE_BIO = "fixture-biosphere"
 GWP = ("fixture", "gwp", "climate change", "GWP100")
 WATER = ("fixture", "water", "water use", "m3")
-FIXTURE_FINGERPRINT = "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9"
+FIXTURE_FINGERPRINT = "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7"
 FIXTURE_DATABASE = Database(
     name=FIXTURE_DB,
     elementary_flows=FIXTURE_BIO,
@@ -63,7 +63,16 @@ PROCESSES: dict[str, tuple[str, str, str, dict[str, float], dict[str, float]]] =
     "copper": ("copper production", "copper", "kilogram", {"elec": 5.0}, {"co2": 1.0}),
     "diesel": ("diesel production", "diesel", "kilogram", {}, {"co2": 3.2}),
     "wood": ("wood production", "wood", "kilogram", {"elec": 0.1}, {"co2": 0.05}),
+    "landfill": ("scrap metal, to landfill", "scrap metal", "kilogram", {}, {"ch4": 0.05}),
+    "board": (
+        "fibreboard, from wood",
+        "fibreboard",
+        "kilogram",
+        {"wood": 1.2, "landfill": -0.1, "elec": -0.3},
+        {},
+    ),
 }
+TREATMENTS: set[str] = {"landfill"}
 CODES: dict[str, str] = {
     key: f"{uuid.uuid5(NS, 'process:' + key)}_{uuid.uuid5(NS, 'product:' + key)}"
     for key in PROCESSES

@@ -6,9 +6,22 @@ import pytest
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from ecosemantic.errors import NotFound
+from ecosemantic.errors import Invalid, NotFound
+from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.entities import Actor
-from ecosemantic.view.handling import ToolRefused, answering, created, working
+from ecosemantic.view.handling import (
+    NUMBER,
+    TEXT,
+    ToolRefused,
+    actor,
+    answering,
+    base,
+    created,
+    read,
+    version,
+    wanted,
+    working,
+)
 
 
 def _request() -> Request:
@@ -58,3 +71,18 @@ def test_a_write_answers_what_it_made_under_201() -> None:
     answered = created(Actor(kind="person", name="Ada"))
     assert answered.status_code == 201
     assert json.loads(answered.body)["name"] == "Ada"
+
+
+def test_a_body_field_and_a_query_are_read_as_the_write_asks(context: ServerContext) -> None:
+    assert read(TEXT, "Study", "the title") == "Study"
+    with pytest.raises(Invalid) as refused:
+        read(NUMBER, "x", "the seq")
+    assert "the seq" in str(refused.value)
+    assert (
+        base({"base": 2}),
+        base({}),
+        version(3, "the seq"),
+        wanted("true", "deleted"),
+        wanted(None, "deleted"),
+    ) == (2, None, 3, True, False)
+    assert actor(context, {"actor": "Ada"}) == Actor(kind="person", name="Ada")

@@ -1,0 +1,85 @@
+{
+  "hint": null,
+  "value": {
+    "classifications": [],
+    "comment": null,
+    "exchanges": [
+      {
+        "amount": 1.0,
+        "cut_off": null,
+        "flow": "fibreboard",
+        "input": {
+          "database": "fixture",
+          "id": "ba4acd25-f519-50a3-96b5-ff4488bd880d_a1488492-42f1-5138-83cf-c93c4f7c7375",
+          "kind": "background"
+        },
+        "reference": true,
+        "side": "output",
+        "supplier": null,
+        "supplier_location": null,
+        "type": "production",
+        "unit": "kilogram"
+      },
+      {
+        "amount": 1.2,
+        "cut_off": null,
+        "flow": "wood",
+        "input": {
+          "database": "fixture",
+          "id": "34a08ff3-e7fe-5e9c-9477-0e38751a4fef_e1a3c55f-6d78-5e90-8cd0-aef5857786ff",
+          "kind": "background"
+        },
+        "reference": false,
+        "side": "input",
+        "supplier": "wood production",
+        "supplier_location": "GLO",
+        "type": "product",
+        "unit": "kilogram"
+      },
+      {
+        "amount": 0.1,
+        "cut_off": null,
+        "flow": "scrap metal",
+        "input": {
+          "database": "fixture",
+          "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+          "kind": "background"
+        },
+        "reference": false,
+        "side": "output",
+        "supplier": "scrap metal, to landfill",
+        "supplier_location": "GLO",
+        "type": "waste",
+        "unit": "kilogram"
+      },
+      {
+        "amount": -0.3,
+        "cut_off": null,
+        "flow": "electricity",
+        "input": {
+          "database": "fixture",
+          "id": "4a018168-2ca8-56de-a7f7-c7ce8f6a5040_81c36885-6d13-58e3-ba9a-869123a0f84c",
+          "kind": "background"
+        },
+        "reference": false,
+        "side": "input",
+        "supplier": "electricity production",
+        "supplier_location": "GLO",
+        "type": "product",
+        "unit": "kilowatt hour"
+      }
+    ],
+    "location": "GLO",
+    "name": "fibreboard, from wood",
+    "ref": {
+      "database": "fixture",
+      "id": "ba4acd25-f519-50a3-96b5-ff4488bd880d_a1488492-42f1-5138-83cf-c93c4f7c7375",
+      "kind": "background"
+    },
+    "reference_product": "fibreboard",
+    "treats_waste": false,
+    "unit": "kilogram",
+    "url": null
+  },
+  "view_url": null
+}

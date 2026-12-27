@@ -21,8 +21,10 @@ def hit(number: int) -> ProcessHit:
         ref=BackgroundRef(database="fixture", id=f"p{number}"),
         name=f"process {number}",
         reference_product="product",
+        treats_waste=False,
         location="CL",
         unit="kg",
+        category=None,
         relevance=1.0,
     )
 
@@ -31,6 +33,29 @@ def test_a_process_hit_is_an_item_that_opens_it() -> None:
     assert hit(1).summary_item() == SummaryItem(
         label="process 1", detail="CL", kind="background", database="fixture", ref="p1"
     )
+
+
+def test_a_process_hit_and_a_background_process_that_treat_waste_say_so() -> None:
+    treating = ProcessHit(
+        ref=BackgroundRef(database="fixture", id="p1"),
+        name="incineration",
+        reference_product="waste",
+        treats_waste=True,
+        location="CL",
+        unit="kg",
+        category=None,
+        relevance=1.0,
+    )
+    assert treating.summary_item().detail == "CL · treats waste"
+    process = BackgroundProcess(
+        ref=BackgroundRef(database="fixture", id="p1"),
+        name="incineration",
+        reference_product="waste",
+        treats_waste=True,
+        location=None,
+        unit="kg",
+    )
+    assert process.summarise().items[0].detail == "treats waste"
 
 
 def test_a_flow_hit_and_a_method_are_items() -> None:
@@ -64,6 +89,7 @@ def test_a_background_process_is_one_item() -> None:
         ref=BackgroundRef(database="fixture", id="p1"),
         name="market for electricity",
         reference_product="electricity",
+        treats_waste=False,
         location="CL",
         unit="kWh",
     )

@@ -38,6 +38,7 @@ from tests.memory_installs import MemoryInstaller, MemoryInstalls
 from tests.memory_reports import MemoryReportRecords
 from tests.memory_runs import MemoryLauncher, MemoryRuns
 from tests.memory_storage import MemoryStorage
+from tests.memory_templates import MemoryTemplates
 
 PERSON = "x-test-person"
 CHOSEN = "test.person"
@@ -60,6 +61,7 @@ def store_of(base: ServerContext, view_url: str) -> ServerContext:
         installs=MemoryInstalls(),
         installer=MemoryInstaller([]),
         reports=StoredReports(MemoryReportRecords()),
+        templates=MemoryTemplates(),
         events=EventBus(),
         locks={},
         watchers=set(),

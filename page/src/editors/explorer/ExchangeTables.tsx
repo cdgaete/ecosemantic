@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import type { BackgroundExchange } from '@/api/types'
 import { elementaryRefs, useElementaryFlows, type FlowSide } from '@/api/useFlowSides'
-import { splitBackgroundExchanges } from '@/editors/explorer/exchanges'
+import { ExchangeWord } from '@/editors/ExchangeWord'
+import { amountTitle, splitBackgroundExchanges } from './exchanges'
 import { amountColumn, elementaryProvider, flowColumn, namedWithLocation, providerColumn, providerLink, unitColumn } from '@/editors/exchangeColumns'
 import { DataTable, type Column } from '@/window/DataTable'
 import { Section } from '@/window/Section'
@@ -31,8 +32,9 @@ export function BackgroundExchangeTables({ database, exchanges, sectionKey, link
       (exchange) => exchange.flow,
       (exchange) => (exchange.type === 'elementary' ? 'elementary' : 'product'),
       (exchange) => (exchange.input?.kind === 'elementary_flow' ? links.flow(database, exchange.input.id) : null),
+      (exchange) => <ExchangeWord exchange={exchange} />,
     ),
-    amountColumn((exchange) => exchange.amount),
+    amountColumn((exchange) => exchange.amount, amountTitle),
     unitColumn((exchange) => exchange.unit),
     providerColumn((exchange) => provider(exchange, flows, links)),
   ]

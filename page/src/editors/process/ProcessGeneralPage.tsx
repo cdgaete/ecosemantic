@@ -21,7 +21,10 @@ export function ProcessGeneralPage({ systemId, process }: { systemId: string; pr
           rows={[
             { label: 'Name', value: process.name },
             { label: 'Code', value: <span className={MACHINE}>{process.code}</span> },
-            { label: 'Reference product', value: process.reference_product },
+            {
+              label: process.treats_waste ? 'Waste treated' : 'Reference product',
+              value: process.reference_product,
+            },
             { label: 'Unit', value: process.unit },
             { label: 'Location', value: process.location },
             { label: 'Comment', value: process.comment, empty: 'No comment provided' },

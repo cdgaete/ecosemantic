@@ -32,6 +32,7 @@ from tests.memory_keyring import MemoryKeyring
 from tests.memory_reports import MemoryReportRecords
 from tests.memory_runs import MemoryLauncher, MemoryRuns
 from tests.memory_storage import MemoryStorage
+from tests.memory_templates import MemoryTemplates
 
 pytest_plugins = ["ecosemantic.conformance.fixtures"]
 
@@ -185,6 +186,7 @@ def ports_only(native_store: NativeStore, tmp_path: Path) -> ServerContext:
         ),
         reports=StoredReports(MemoryReportRecords()),
         brand=MemoryBrand(),
+        templates=MemoryTemplates(),
         systems_dir=tmp_path,
         data_dir=native_store.directory,
         uploads_dir=tmp_path / "uploads",

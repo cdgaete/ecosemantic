@@ -2,6 +2,7 @@ import { MarkerType, Position, type Edge, type Node, type NodeChange } from '@xy
 import type { EdgeText } from './FlowEdge'
 import type { Arrangement, CardGeometry, ContributionResult, Exchange, Label, LogEntry, Placement, Process, ProductSystem, Route, StageRegions } from '@/api/types'
 import { formatAmount, formatShare } from '@/lib/format'
+import { OWN_WORD } from '@/lib/shares'
 import { stageColour } from '@/lib/stageColours'
 
 export interface OwnShown {
@@ -52,6 +53,7 @@ export interface StageNodeData extends Record<string, unknown> {
   fill: string
   line: string
   label: string
+  share: string | null
 }
 
 export type StageNodeType = Node<StageNodeData, 'stage'>
@@ -98,7 +100,14 @@ export function droppedCards(changes: NodeChange<GraphNode>[], nodes: GraphNode[
 function stageLabel(stage: string, split: ContributionResult | undefined): string {
   const part = split?.stages?.find((one) => one.stage === stage)
   if (split === undefined || part === undefined) return stage
-  return `${stage} · ${formatShare(part.fraction)} · ${formatAmount(part.score)} ${split.total.unit}`
+  return `${stage} · ${OWN_WORD} ${formatShare(part.fraction)} · ${formatAmount(part.score)} ${split.total.unit}`
+}
+
+/** The stage's share of the split as a signed percentage, or null without a result or part. */
+export function stageShare(stage: string, split: ContributionResult | undefined): string | null {
+  const part = split?.stages?.find((one) => one.stage === stage)
+  if (split === undefined || part === undefined) return null
+  return formatShare(part.fraction)
 }
 
 /** Each stage's regions as boxes behind the cards, in its colour and labelled with its part of the split. */
@@ -111,6 +120,7 @@ export function stageNodes(stages: StageRegions[], split?: ContributionResult): 
       position: { x: region.x, y: region.y },
       width: region.width,
       height: region.height,
+      measured: { width: region.width, height: region.height },
       zIndex: -1,
       selectable: false,
       draggable: false,
@@ -127,6 +137,7 @@ export function stageNodes(stages: StageRegions[], split?: ContributionResult): 
         fill: stageColour(names, one.stage, 0.07),
         line: stageColour(names, one.stage, 0.6),
         label: stageLabel(one.stage, split),
+        share: stageShare(one.stage, split),
       },
     })),
   )

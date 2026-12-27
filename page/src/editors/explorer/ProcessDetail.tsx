@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useBackgroundProcess } from '@/api/queries'
 import type { BackgroundProcess } from '@/api/types'
+import { TreatsWaste } from '@/editors/TreatsWaste'
 import { paths } from '@/lib/paths'
 import { AppLink } from '@/lib/router'
 import { DataTable, type Column } from '@/window/DataTable'
@@ -46,8 +47,8 @@ function factsOf(name: string, process: BackgroundProcess): [string, string][] {
   ]
 }
 
-function listed(title: string): ReactNode {
-  return <DetailHeader title={title} />
+function listed(title: string, tag: ReactNode): ReactNode {
+  return <DetailHeader title={title} tag={tag} />
 }
 
 /** One background process: its facts, classifications, comment and exchanges, under the header and with the links its place gives it; the explorer's by default. */
@@ -60,7 +61,7 @@ export function ProcessDetail({
   name: string
   item: string
   links?: DatasetLinks
-  header?: (title: string) => ReactNode
+  header?: (title: string, tag: ReactNode) => ReactNode
 }) {
   const read = useBackgroundProcess(name, item)
   const [opened, setOpened] = useState(false)
@@ -91,9 +92,10 @@ export function ProcessDetail({
     },
   ]
   const key = `explorer:${name}:${item}`
+  const tag = process.treats_waste ? <TreatsWaste /> : null
   return (
     <section aria-label={process.name} className="flex min-w-0 flex-col">
-      {header(process.name)}
+      {header(process.name, tag)}
       <Facts rows={factsOf(name, process)} />
       {process.url === null ? null : (
         <a href={process.url} target="_blank" rel="noreferrer" className="min-w-0 pt-1 text-xs text-accent [overflow-wrap:anywhere]">

@@ -37,8 +37,8 @@ def compiled(rows: BaseRows, directory: Path) -> Background:
 def test_the_fixture_compiles_to_its_datasets_flows_and_methods(tmp_path: Path) -> None:
     background = fixture_background(tmp_path)
     assert background.database == FIXTURE_DATABASE
-    assert background.technosphere.shape == (12, 12)
-    assert background.biosphere.shape == (4, 12)
+    assert background.technosphere.shape == (14, 14)
+    assert background.biosphere.shape == (4, 14)
     assert [method.spec for method in background.methods] == [
         "fixture > gwp > climate change > GWP100",
         "fixture > water > water use > m3",

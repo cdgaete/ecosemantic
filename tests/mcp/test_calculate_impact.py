@@ -13,7 +13,15 @@ from mcp.types import Implementation
 from pydantic import ValidationError
 
 from ecosemantic.compute.parameters import materialize
-from ecosemantic.conformance.data import CODES, FIXTURE_DB, FIXTURE_FINGERPRINT, GWP, WATER
+from ecosemantic.conformance.data import (
+    CODES,
+    FIXTURE_BIO,
+    FIXTURE_DB,
+    FIXTURE_FINGERPRINT,
+    FLOW_IDS,
+    GWP,
+    WATER,
+)
 from ecosemantic.mcp import calculation
 from ecosemantic.mcp.calculation import MAX_ITERATIONS, ImpactMonteCarlo, impact_of
 from ecosemantic.mcp.context import ServerContext
@@ -619,32 +627,7 @@ async def test_impact_of_scores_a_system_and_each_variant(
     assert result.variants[0].deltas == [pytest.approx(-0.5)]
     assert result.variants[1].deltas == [pytest.approx(1.39)]
     assert result.uncertainty is None
-    assert result.treatments_run_backwards == []
-    assert all(v.treatments_run_backwards == [] for v in result.variants)
     assert all(v.uncertainty is None and v.paired_deltas is None for v in result.variants)
-
-
-async def test_impact_of_names_a_positive_input_to_a_treatment_in_the_base_and_each_variant(
-    context: ServerContext, varied: uuid.UUID
-) -> None:
-    stored = await context.storage.get_product_system(varied)
-    methods = [await context.inventory.resolve_method(stored.database.name, GWP_ID)]
-    steel = BackgroundRef(database=FIXTURE_DB, id=CODES["steel"])
-    result = await impact_of(
-        context.calculation,
-        materialize(stored),
-        methods,
-        variants=["half", "double_steel"],
-        treatments=frozenset({steel}),
-    )
-    # the frame and the widget both take steel, in the order the system's processes were written
-    base = ["widget · steel at 0.5", "frame · steel at 2.4"]
-    assert result.treatments_run_backwards == base
-    # the scenario doubles the widget's steel, so its variant names the doubled amount
-    assert [v.treatments_run_backwards for v in result.variants] == [
-        base,
-        ["widget · steel at 1", "frame · steel at 2.4"],
-    ]
 
 
 async def test_a_loop_holding_a_credit_is_named_beside_the_scores(
@@ -708,6 +691,28 @@ async def test_a_system_that_fails_validation_still_calculates(
     ]
     # nothing uses the loose process, so the widget scores what it scores alone
     assert scored.structured_content["value"]["scores"][0]["value"] == pytest.approx(4.158)
+
+
+async def test_a_stored_product_of_minus_five_is_not_valid_and_still_calculates(
+    full_server: FastMCP, context: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    system = fixture_system_stored.model_copy(deep=True, update={"hash": None})
+    system.id = uuid.uuid5(system.id, "signed")
+    system.name = "widget_signed"
+    steel = system.process("widget").exchanges[1]
+    steel.amount = -5.0
+    steel.uncertainty = None
+    await context.storage.put_product_system(system, context.actor, "created")
+    async with Client(full_server) as client:
+        report = await client.call_tool(
+            "validate_product_system", {"product_system_id": str(system.id)}
+        )
+        scored = await client.call_tool(
+            "calculate_impact", {"product_system_id": str(system.id), "method_id": GWP_ID}
+        )
+    issues = [e for e in report.structured_content["value"]["errors"] if e["case"] == "words_agree"]
+    assert any("widget · steel at -5" in issue["message"] for issue in issues)
+    assert isinstance(scored.structured_content["value"]["scores"][0]["value"], float)
 
 
 async def test_a_stale_scenario_refusal_names_the_entry_that_moved_the_base(
@@ -924,3 +929,272 @@ async def test_a_variants_totals_answer_how_far_each_moved(
     assert variant["total_deltas"][1] == pytest.approx(
         variant["scores"][0]["value"] - value["scores"][0]["value"]
     )
+
+
+async def _waste_plant(
+    client: Client,
+    name: str,
+    *,
+    waste: float,
+    avoided: float,
+    formulas: bool = False,
+) -> tuple[str, str, str]:
+    made = await client.call_tool("create_product_system", {"name": name, "database": FIXTURE_DB})
+    system_id = made.structured_content["value"]["id"]
+    await client.call_tool(
+        "create_process",
+        {
+            "product_system_id": system_id,
+            "code": "plant",
+            "name": "plant",
+            "unit": "kilogram",
+            "reference_product": "plant",
+        },
+    )
+    await client.call_tool(
+        "update_product_system",
+        {"product_system_id": system_id, "reference_process": "plant"},
+    )
+    if formulas:
+        await client.call_tool(
+            "set_parameters",
+            {
+                "product_system_id": system_id,
+                "parameters": [
+                    {"name": "waste_kg", "value": waste},
+                    {"name": "avoided_kwh", "value": avoided},
+                ],
+            },
+        )
+    fields = {"code": "plant"}
+    if formulas:
+        waste_args = {**fields, "formula": "waste_kg"}
+        avoided_args = {**fields, "formula": "avoided_kwh"}
+    else:
+        waste_args = {**fields, "amount": waste}
+        avoided_args = {**fields, "amount": avoided}
+    waste_id = (
+        await client.call_tool(
+            "create_exchange",
+            {
+                "product_system_id": system_id,
+                "type": "waste",
+                "input": {
+                    "kind": "background",
+                    "database": FIXTURE_DB,
+                    "id": CODES["landfill"],
+                },
+                **waste_args,
+            },
+        )
+    ).structured_content["value"]["id"]
+    avoided_id = (
+        await client.call_tool(
+            "create_exchange",
+            {
+                "product_system_id": system_id,
+                "type": "product",
+                "avoided": True,
+                "input": {"kind": "background", "database": FIXTURE_DB, "id": CODES["elec"]},
+                **avoided_args,
+            },
+        )
+    ).structured_content["value"]["id"]
+    return system_id, waste_id, avoided_id
+
+
+async def test_waste_and_avoided_product_score_and_follow_their_scenarios(
+    full_server: FastMCP,
+) -> None:
+    async with Client(full_server) as client:
+        system_id, waste, avoided = await _waste_plant(
+            client, "recycling", waste=8.0, avoided=100.0, formulas=True
+        )
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": system_id,
+                "code": "sink",
+                "name": "incinerator",
+                "unit": "kilogram",
+                "reference_product": "scrap",
+                "treats_waste": True,
+            },
+        )
+        await client.call_tool(
+            "create_exchange",
+            {
+                "product_system_id": system_id,
+                "code": "sink",
+                "type": "elementary",
+                "amount": 2.0,
+                "input": {
+                    "kind": "elementary_flow",
+                    "database": FIXTURE_BIO,
+                    "id": FLOW_IDS["co2"],
+                },
+            },
+        )
+        for name, override in (
+            (
+                "waste_amount",
+                {"kind": "exchange", "exchange_id": waste, "amount": 4.0},
+            ),
+            (
+                "avoided_amount",
+                {"kind": "exchange", "exchange_id": avoided, "amount": 50.0},
+            ),
+            (
+                "waste_multiplier",
+                {"kind": "exchange", "exchange_id": waste, "multiplier": 0.5},
+            ),
+            (
+                "avoided_multiplier",
+                {"kind": "exchange", "exchange_id": avoided, "multiplier": 0.5},
+            ),
+            ("waste_parameter", {"kind": "parameter", "name": "waste_kg", "value": 4.0}),
+            (
+                "waste_swap",
+                {
+                    "kind": "exchange",
+                    "exchange_id": waste,
+                    "input": {"kind": "foreground", "code": "sink"},
+                },
+            ),
+        ):
+            await client.call_tool(
+                "create_scenario",
+                {
+                    "product_system_id": system_id,
+                    "name": name,
+                    "overrides": [override],
+                },
+            )
+        names = [
+            "waste_amount",
+            "avoided_amount",
+            "waste_multiplier",
+            "avoided_multiplier",
+            "waste_parameter",
+            "waste_swap",
+        ]
+        out = (
+            await client.call_tool(
+                "calculate_impact",
+                {"product_system_id": system_id, "method_id": GWP_ID, "variants": names},
+            )
+        ).structured_content["value"]
+    # 8 kg to landfill at 1.4 kg CO2-Eq per kg, less 100 kWh at 1.0
+    assert out["scores"][0]["value"] == pytest.approx(8 * 1.4 - 100)
+    scores = {v["name"]: v["scores"][0]["value"] for v in out["variants"]}
+    assert scores == {
+        "waste_amount": pytest.approx(4 * 1.4 - 100),
+        "avoided_amount": pytest.approx(8 * 1.4 - 50),
+        "waste_multiplier": pytest.approx(4 * 1.4 - 100),
+        "avoided_multiplier": pytest.approx(8 * 1.4 - 50),
+        "waste_parameter": pytest.approx(4 * 1.4 - 100),
+        "waste_swap": pytest.approx(8 * 2.0 - 100),
+    }
+
+
+async def test_twenty_draws_with_a_lognormal_on_each_stand_on_the_right_side_of_zero(
+    full_server: FastMCP,
+) -> None:
+    async with Client(full_server) as client:
+        system_id, waste, avoided = await _waste_plant(client, "drawn", waste=100.0, avoided=1.0)
+        for exchange_id, amount in ((waste, 100.0), (avoided, 1.0)):
+            await client.call_tool(
+                "update_exchange",
+                {
+                    "product_system_id": system_id,
+                    "exchange_id": exchange_id,
+                    "uncertainty": {
+                        "type": "lognormal",
+                        "params": {"loc": math.log(amount), "scale": 0.05},
+                    },
+                },
+            )
+        out = (
+            await client.call_tool(
+                "calculate_impact",
+                {
+                    "product_system_id": system_id,
+                    "method_id": GWP_ID,
+                    "monte_carlo": {"n": 20, "seed": 7},
+                    "samples": True,
+                },
+            )
+        ).structured_content["value"]
+    samples = out["uncertainty"]["categories"][0]["samples"]
+    assert len(samples) == 20 and all(sample > 0 for sample in samples)
+
+
+async def test_a_case_that_turns_an_avoided_net_flow_negative_scores_as_a_burden(
+    full_server: FastMCP,
+) -> None:
+    async with Client(full_server) as client:
+        made = await client.call_tool(
+            "create_product_system", {"name": "net flow", "database": FIXTURE_DB}
+        )
+        system_id = made.structured_content["value"]["id"]
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": system_id,
+                "code": "plant",
+                "name": "plant",
+                "unit": "kilogram",
+                "reference_product": "plant",
+            },
+        )
+        await client.call_tool(
+            "update_product_system",
+            {"product_system_id": system_id, "reference_process": "plant"},
+        )
+        await client.call_tool(
+            "set_parameters",
+            {
+                "product_system_id": system_id,
+                "parameters": [
+                    {"name": "collected", "value": 0.9},
+                    {"name": "content", "value": 0.4},
+                ],
+            },
+        )
+        exchange = (
+            await client.call_tool(
+                "create_exchange",
+                {
+                    "product_system_id": system_id,
+                    "code": "plant",
+                    "type": "product",
+                    "avoided": True,
+                    "formula": "collected - content",
+                    "input": {"kind": "background", "database": FIXTURE_DB, "id": CODES["steel"]},
+                },
+            )
+        ).structured_content["value"]["id"]
+        await client.call_tool(
+            "set_parameters",
+            {
+                "product_system_id": system_id,
+                "cases": [{"name": "beyond", "values": {"content": 0.95}}],
+            },
+        )
+        out = (
+            await client.call_tool(
+                "calculate_impact",
+                {"product_system_id": system_id, "method_id": GWP_ID, "variants": ["beyond"]},
+            )
+        ).structured_content["value"]
+        read = (
+            await client.call_tool(
+                "get_product_system",
+                {"product_system_id": system_id, "variant": "beyond", "detail": "full"},
+            )
+        ).structured_content["value"]
+    # steel scores 2.78 kg CO2-Eq per kg: 0.5 kg avoided is a credit, -0.05 kg a burden
+    assert out["scores"][0]["value"] == pytest.approx(-(0.9 - 0.4) * 2.78)
+    assert out["variants"][0]["scores"][0]["value"] == pytest.approx((0.95 - 0.9) * 2.78)
+    read_exchange = next(e for e in read["processes"][0]["exchanges"] if e["id"] == exchange)
+    assert read_exchange["amount"] == pytest.approx(-0.05)

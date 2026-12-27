@@ -57,7 +57,7 @@ def test_install_writes_the_entry_the_catalog_and_the_background(
     installed = put(tmp_path, bundle)
     target = tmp_path / "databases" / "fixture"
     assert installed.directory == target
-    assert (installed.datasets, installed.flows, installed.methods) == (12, 4, 2)
+    assert (installed.datasets, installed.flows, installed.methods) == (14, 4, 2)
     build = served_build(target)
     entry = json.loads((build / "entry.json").read_text(encoding="utf-8"))
     digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
@@ -173,7 +173,7 @@ def test_the_catalog_holds_the_datasets_exchanges_flows_methods_and_terms(
     assert [(kind, rows) for kind, rows, _ in lengths] == [
         ("flow", 4),
         ("method", 2),
-        ("process", 12),
+        ("process", 14),
     ]
 
 

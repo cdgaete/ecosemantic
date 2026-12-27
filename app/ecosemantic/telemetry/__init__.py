@@ -1,6 +1,5 @@
-"""Pseudonymous counts of server starts and tool calls: whether they are on, the install
-identifier and the person's answer for their country kept beside the data, and the meter provider
-that sends them."""
+"""Pseudonymous counts of server starts and tool calls with this computer's country: whether they
+are on, the install identifier kept beside the data, and the meter provider that sends them."""
 
 from __future__ import annotations
 
@@ -50,14 +49,13 @@ COUNTRY = "geo.country.iso_code"
 INTERVAL_MILLIS = 3_600_000
 TIMEOUT_MILLIS = 5_000
 NOTICE = (
-    "EcoSemantic sends counts of server starts and tool calls, under a random install "
-    "identifier, so its author can see how many people use it. It sends this computer's country, "
-    "as two letters, only after your yes: `ecosemantic init` and `ecosemantic telemetry on` ask "
-    "at a terminal. `ecosemantic telemetry off` "
-    "turns it all off for every server on this machine. What is sent: "
-    "https://github.com/cdgaete/ecosemantic/blob/main/TELEMETRY.md"
+    "EcoSemantic sends counts of server starts and tool calls, with this computer's country as "
+    "two letters, under a random install identifier, so its author can see how many people use "
+    "it and where. The country is read from the time zone or Windows' region setting, never from "
+    "an address. `ecosemantic telemetry off` turns it all off for every server on this machine. "
+    "What is sent: https://github.com/cdgaete/ecosemantic/blob/main/TELEMETRY.md"
 )
-NOTICE_EDITION = 2
+NOTICE_EDITION = 3
 CHOICES = ("on", "off")
 CONTENT_TYPE = "application/x-protobuf"
 LOG = logging.getLogger("opentelemetry.ecosemantic")
@@ -173,39 +171,35 @@ def chosen(environ: Mapping[str, str], data_dir: Path) -> Choice:
 
 
 def record(environ: Mapping[str, str], data_dir: Path, on: bool) -> None:
-    """Writes the choice to telemetry.json, keeping its other keys but the country's answer,
-    which off withdraws. A policy that turns telemetry off refuses a recorded on; a mistyped
-    ECOSEMANTIC_TELEMETRY refuses it before anything is written."""
+    """Writes the choice to telemetry.json, keeping its other keys. A policy that turns telemetry
+    off refuses a recorded on; a mistyped ECOSEMANTIC_TELEMETRY refuses it before anything is
+    written."""
     if on:
         rules_for(data_dir).allows_telemetry_on()
     _switched(environ)
     held = _read(data_dir)
     held["choice"] = "on" if on else "off"
-    if not on:
-        held.pop("country", None)
     _write(data_dir, held)
 
 
-def record_country(data_dir: Path, yes: bool) -> None:
-    """Writes the answer a person gave when asked for their country: the one thing that lets a
-    start send it."""
-    held = _read(data_dir)
-    answer: CountryAnswer = "yes" if yes else "no"
-    held["country"] = answer
-    _write(data_dir, held)
+def _sends_country(held: Mapping[str, object]) -> bool:
+    """Whether a start sends the country it finds: unless telemetry.json holds `"country": "no"`,
+    a refusal a person typed at a terminal."""
+    return held.get("country") != "no"
 
 
 def status(environ: Mapping[str, str], data_dir: Path) -> dict[str, object]:
-    """The choice, its reason, the country this computer names with the answer given for it, the
-    kept identifier if any, the endpoint and the file; the policy file that decided where a
-    policy did."""
+    """The choice, its reason, the country this computer names and whether it is sent, the kept
+    identifier if any, the endpoint and the file; the policy file that decided where a policy
+    did."""
     ruled = rules_for(data_dir)
     decided, held = _decided(environ, data_dir, ruled, always_read=True)
+    country = country_here(environ)
     answered: dict[str, object] = {
         "on": decided.on,
         "reason": decided.reason,
-        "country": country_here(environ),
-        "country_answer": held.get("country"),
+        "country": country,
+        "country_sent": decided.on and country is not None and _sends_country(held),
         "install_id": held.get("install_id"),
         "endpoint": environ.get(ENDPOINT_VARIABLE, ENDPOINT),
         "file": str(data_dir / FILE),
@@ -269,15 +263,15 @@ def begin(
     stream: TextIO,
     reader: MetricReader | None = None,
 ) -> MeterProvider | None:
-    """Starts counting when telemetry is on: tells the person once of each edition of the notice
-    until they have answered for their country, keeps the identifier, names the country after a
-    yes and counts this start. Nothing is sent until the reader exports."""
+    """Starts counting when telemetry is on: tells the person once of each edition of the notice,
+    keeps the identifier, names the country it finds and counts this start. Nothing is sent until
+    the reader exports."""
     from ecosemantic.mcp.counting import METER
 
     decided, held = _decided(environ, data_dir, rules_for(data_dir))
     if not decided.on:
         return None
-    tell = "country" not in held and held.get("told") != NOTICE_EDITION
+    tell = held.get("told") != NOTICE_EDITION
     install_id = str(held.get("install_id") or uuid.uuid4())
     if tell or "install_id" not in held:
         held["install_id"] = install_id
@@ -293,7 +287,7 @@ def begin(
         "os.type": sys.platform,
         "ecosemantic.transport": transport,
     }
-    if held.get("country") == "yes":
+    if _sends_country(held):
         country = country_here(environ)
         if country is not None:
             attributes[COUNTRY] = country

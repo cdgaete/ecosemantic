@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import uuid
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Literal, cast
 
 import numpy as np
@@ -15,7 +16,8 @@ from scipy.sparse.linalg import splu
 
 from ecosemantic.errors import Invalid, build_label
 from ecosemantic.model.canonical import stale
-from ecosemantic.model.entities import Process, ProductSystem
+from ecosemantic.model.direction import agrees, signed
+from ecosemantic.model.entities import Exchange, ExchangeType, Process, ProductSystem
 from ecosemantic.model.refs import BackgroundRef, Database, ForegroundRef, SystemRef
 
 Node = tuple[uuid.UUID, str]
@@ -92,7 +94,7 @@ def _edges(product_system: ProductSystem) -> list[tuple[Node, ForegroundRef]]:
         ((product_system.id, a.code), e.input)
         for a in product_system.processes
         for e in a.exchanges
-        if e.type == "product" and isinstance(e.input, ForegroundRef)
+        if e.supplied() and isinstance(e.input, ForegroundRef)
     ]
 
 
@@ -119,12 +121,14 @@ class Loop(BaseModel):
 
 def loops(product_system: ProductSystem) -> list[Loop]:
     """Every loop among the processes, through inputs local to the system. An input runs
-    against its loop, a credit, when its sign differs from its provider's production, as an
-    avoided product's does; waste sent to a treatment, whose production is negative, runs with
-    it. An input naming no process is in no loop."""
+    against its loop, a credit, when the amount entering it differs in sign from its provider's
+    signed production, as an avoided product's does; waste sent to a treatment runs with it. An
+    input naming no process is in no loop."""
     processes = product_system.processes
     index = {p.code: i for i, p in enumerate(processes)}
-    production = [sum(e.amount for e in p.exchanges if e.type == "production") for p in processes]
+    production = [
+        sum(signed(p, e) for e in p.exchanges if e.type == "production") for p in processes
+    ]
     net: dict[tuple[int, int], float] = {}
     for j, process in enumerate(processes):
         for e in process.exchanges:
@@ -135,7 +139,7 @@ def loops(product_system: ProductSystem) -> list[Loop]:
                 and isinstance(ref, ForegroundRef)
                 and ref.code in index
             ):
-                net[(index[ref.code], j)] = net.get((index[ref.code], j), 0.0) + e.amount
+                net[(index[ref.code], j)] = net.get((index[ref.code], j), 0.0) + signed(process, e)
     fed = np.zeros((len(processes), len(processes)), dtype=bool)
     for i, j in net:
         fed[i, j] = True
@@ -146,7 +150,7 @@ def loops(product_system: ProductSystem) -> list[Loop]:
         if len(members) == 1 and not fed[next(iter(members)), next(iter(members))]:
             continue
         credit = any(
-            i != j and i in members and j in members and np.sign(production[i]) * amount < 0
+            i != j and i in members and j in members and np.sign(production[i]) * amount > 0
             for (i, j), amount in net.items()
         )
         found.append(Loop(codes=sorted(processes[m].code for m in members), credit=credit))
@@ -181,12 +185,13 @@ def loop_block(product_system: ProductSystem, loop: Loop) -> np.ndarray:
     block = np.zeros((len(index), len(index)))
     production = np.zeros(len(index))
     for code, j in index.items():
-        for e in product_system.process(code).exchanges:
+        process = product_system.process(code)
+        for e in process.exchanges:
             if e.type == "production":
-                block[j, j] += e.amount
-                production[j] += e.amount
+                block[j, j] += signed(process, e)
+                production[j] += signed(process, e)
             elif isinstance(e.input, ForegroundRef) and e.input.code in index:
-                block[index[e.input.code], j] -= e.amount
+                block[index[e.input.code], j] += signed(process, e)
     return np.sign(production)[:, None] * block
 
 
@@ -210,17 +215,61 @@ def _undelivering(product_system: ProductSystem, owner: str | None) -> list[Stuc
             found.append(Stuck(codes=loop.codes, named=named, message=message))
             continue
         process = product_system.process(loop.codes[0])
-        made = sum(e.amount for e in process.exchanges if e.type == "production")
+        made = sum(signed(process, e) for e in process.exchanges if e.type == "production")
         own = sum(
-            e.amount
+            signed(process, e)
             for e in process.exchanges
             if e.type != "production"
             and isinstance(e.input, ForegroundRef)
             and e.input.code == process.code
         )
-        message = f"{named} uses {own:g} of its own product and makes {made:g}; it delivers none"
+        sign = np.sign(made)
+        message = (
+            f"{named} uses {-sign * own:g} of its own product and makes {sign * made:g}; "
+            "it delivers none"
+        )
         found.append(Stuck(codes=loop.codes, named=named, message=message))
     return found
+
+
+def stuck_without_credit(
+    system: ProductSystem, linked: Mapping[uuid.UUID, ProductSystem]
+) -> list[str]:
+    """The codes of the first loop that uses more of its products than it makes once every
+    avoided exchange is out, empty where every loop delivers or no avoided exchange is held."""
+    docs = [
+        system,
+        *(
+            doc
+            for doc in sorted(linked.values(), key=lambda one: str(one.id))
+            if doc.id != system.id
+        ),
+    ]
+    if not any(
+        exchange.avoided
+        for doc in docs
+        for process in doc.processes
+        for exchange in process.exchanges
+    ):
+        return []
+    if any(_undelivering(doc, None) for doc in docs):
+        return []
+    avoided_free: list[ProductSystem] = []
+    for doc in docs:
+        processes = []
+        changed = False
+        for process in doc.processes:
+            kept = [exchange for exchange in process.exchanges if not exchange.avoided]
+            if len(kept) != len(process.exchanges):
+                changed = True
+                process = process.model_copy(update={"exchanges": kept})
+            processes.append(process)
+        avoided_free.append(doc.model_copy(update={"processes": processes}) if changed else doc)
+    for doc in avoided_free:
+        stuck = _undelivering(doc, None)
+        if stuck:
+            return stuck[0].codes
+    return []
 
 
 def credit_loops(product_system: ProductSystem) -> list[list[str]]:
@@ -268,39 +317,121 @@ def off_build(documents: Sequence[ProductSystem], installed: Database) -> list[P
     ]
 
 
-class Backwards(BaseModel):
-    """A product exchange sending a positive amount to a treatment, and the system holding it
-    when that is not the one asked about."""
+SIGN_REMEDY = (
+    "an amount is positive: type waste sends waste, and avoided credits what the process's "
+    "output replaces"
+)
+PRODUCTION_REMEDY = (
+    "a production amount is positive: a process that takes in a waste says treats_waste"
+)
+
+
+def sign_remedy(type: ExchangeType) -> str:
+    """The remedy for an amount below zero, by the exchange's type."""
+    return PRODUCTION_REMEDY if type == "production" else SIGN_REMEDY
+
+
+@dataclass(frozen=True)
+class WrongWord:
+    """An exchange whose sign or type disagrees with its supplier, with its remedy."""
 
     owner: str | None
-    code: str
+    process: str
     exchange: str
     amount: float
+    remedy: str
 
     @property
     def named(self) -> str:
         """The process, its system when another, the exchange and its amount."""
-        where = self.code if self.owner is None else f"{self.code} of {self.owner}"
-        return f"{where} · {self.exchange} at {self.amount:g}"
+        where = self.process if self.owner is None else f"{self.process} of {self.owner}"
+        amount = 0.0 if self.amount == 0 else self.amount
+        return f"{where} · {self.exchange} at {amount:g}"
+
+    @property
+    def message(self) -> str:
+        """What disagrees and the remedy."""
+        return f"{self.named}: {self.remedy}"
+
+    @property
+    def process_codes(self) -> list[str]:
+        """The process code when the system asked about holds it, none for a linked system."""
+        return [] if self.owner is not None else [self.process]
 
 
-def sent_backwards(
-    documents: Sequence[tuple[str | None, ProductSystem]], treatments: frozenset[BackgroundRef]
-) -> list[Backwards]:
-    """Each product exchange of these documents, each with the name of the system holding it or
-    None for the one asked about, that sends a positive amount to a treatment: a treatment takes
-    its waste in, so waste goes to it as a negative input, and a positive one runs it
-    backwards."""
-    return [
-        Backwards(owner=owner, code=process.code, exchange=exchange.name, amount=exchange.amount)
-        for owner, document in documents
-        for process in document.processes
-        for exchange in process.exchanges
-        if exchange.type == "product"
-        and isinstance(exchange.input, BackgroundRef)
-        and exchange.input in treatments
-        and exchange.amount > 0
+def negative_exchanges(
+    documents: Sequence[tuple[str | None, ProductSystem]],
+) -> list[tuple[str | None, Process, Exchange]]:
+    """Each non-elementary exchange below zero in these documents, with the owner and process
+    that hold it."""
+    found: list[tuple[str | None, Process, Exchange]] = []
+    for owner, document in documents:
+        for process in document.processes:
+            for exchange in process.exchanges:
+                if exchange.type != "elementary" and exchange.amount < 0:
+                    found.append((owner, process, exchange))
+    return found
+
+
+def supplier_treats(
+    exchange_input: object,
+    processes: dict[str, Process],
+    pins: Sequence[Pin],
+    treatments: frozenset[BackgroundRef],
+) -> bool | None:
+    """Whether the supplier of an exchange treats waste, or None where it is not known."""
+    if isinstance(exchange_input, BackgroundRef):
+        return exchange_input in treatments
+    if isinstance(exchange_input, ForegroundRef):
+        target = processes.get(exchange_input.code)
+        return None if target is None else target.treats_waste
+    if isinstance(exchange_input, SystemRef):
+        for pin in pins:
+            if pin.ref == exchange_input and pin.document is not None:
+                reference = pin.document.reference_process
+                return None if reference is None else pin.document.process(reference).treats_waste
+    return None
+
+
+def words_agree(
+    documents: Sequence[tuple[str | None, ProductSystem]],
+    pins: Sequence[Pin],
+    treatments: frozenset[BackgroundRef],
+) -> list[WrongWord]:
+    """Each production, product and waste below zero, and each product or waste whose type
+    contradicts its supplier, in these documents."""
+    found = [
+        WrongWord(
+            owner=owner,
+            process=process.code,
+            exchange=exchange.name,
+            amount=exchange.amount,
+            remedy=sign_remedy(exchange.type),
+        )
+        for owner, process, exchange in negative_exchanges(documents)
     ]
+    for owner, document in documents:
+        processes = {process.code: process for process in document.processes}
+        for process in document.processes:
+            for exchange in process.exchanges:
+                if not exchange.supplied():
+                    continue
+                treats = supplier_treats(exchange.input, processes, pins, treatments)
+                if treats is None or agrees(exchange.type, treats=treats):
+                    continue
+                remedy = (
+                    "send waste to it with type waste" if treats else "take it with type product"
+                )
+                found.append(
+                    WrongWord(
+                        owner=owner,
+                        process=process.code,
+                        exchange=exchange.name,
+                        amount=exchange.amount,
+                        remedy=remedy,
+                    )
+                )
+    return found
 
 
 def validate(
@@ -355,7 +486,7 @@ def validate(
     )
     if code is not None:
         target = product_system.process(code)
-        technosphere = [e for e in target.exchanges if e.type == "product"]
+        technosphere = [e for e in target.exchanges if e.supplied()]
         elementary_flows = [e for e in target.exchanges if e.type == "elementary"]
         production = [e for e in target.exchanges if e.type == "production"]
         record(
@@ -438,17 +569,15 @@ def validate(
             (None, product_system),
             *((p.name or p.document.name, p.document) for p in pins if p.document is not None),
         ]
-        backwards = sent_backwards(documents, treatments)
-        named = [b.named for b in backwards]
+        findings = words_agree(documents, pins, treatments)
         record(
-            "treatments_take_waste",
-            not backwards,
-            "treatment_runs_backwards",
-            "positive inputs to a treatment run it backwards, its emissions counted as credits: "
-            + "; ".join(named),
-            sorted({b.code for b in backwards if b.owner is None}),
-            "negate the amount: waste sent to a treatment is a negative input",
-            detail="; ".join(named),
+            "words_agree",
+            not findings,
+            "words_disagree",
+            "; ".join(f.message for f in findings),
+            sorted({code for f in findings for code in f.process_codes}),
+            "; ".join(dict.fromkeys(f.remedy for f in findings)),
+            detail=None if not findings else "; ".join(f.named for f in findings),
         )
 
     def _named(pin: Pin) -> str:

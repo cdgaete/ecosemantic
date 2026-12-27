@@ -11,7 +11,8 @@ from starlette.testclient import TestClient
 
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.entities import Person
-from ecosemantic.ports.brand import LOGO_BYTES, PNG_HEAD
+from ecosemantic.ports.brand import LOGO_BYTES
+from ecosemantic.ports.images import PNG_HEAD
 from ecosemantic.view.app import build_view
 from tests.callers import PERSON, Host
 

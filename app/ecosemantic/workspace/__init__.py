@@ -55,6 +55,7 @@ from ecosemantic.mcp.envelopes import (
     PlacedBlock,
     ReportAnswer,
     ReportWritten,
+    TemplateSections,
     Written,
     WrittenPath,
     WrittenReport,
@@ -124,6 +125,13 @@ from ecosemantic.mcp.systems import (
     validate_product_system,
 )
 from ecosemantic.mcp.tables import export_tables, import_tables
+from ecosemantic.mcp.templates import (
+    add_template_sections,
+    create_report_template,
+    get_report_template,
+    list_report_templates,
+    update_report_template,
+)
 from ecosemantic.mcp.view import view_link
 from ecosemantic.model.entities import (
     Actor,
@@ -141,14 +149,24 @@ from ecosemantic.model.refs import Database as DatabaseRecord
 from ecosemantic.model.refs import DemandItem, ExchangeInput, ForegroundRef, SystemRef
 from ecosemantic.model.validation import ValidationReport
 from ecosemantic.ports.calculation import CUTOFF, MAX_LEVEL, MAX_NODES, TOP_N
+from ecosemantic.ports.looks import LookSettings
 from ecosemantic.ports.reports import (
+    GroupPlace,
+    Language,
     ListedReport,
     ReportBlock,
     ReportCover,
     ReportDocument,
+    ReportedSeparately,
     ReportFormat,
     ReportSummary,
     SourceRef,
+)
+from ecosemantic.ports.templates import (
+    Outline,
+    ReportTemplate,
+    StoredTemplate,
+    TemplateSummary,
 )
 from ecosemantic.ports.types import (
     BackgroundProcess,
@@ -391,9 +409,21 @@ class Workspace:
         """The `compare_product_systems` tool."""
         return self.call(compare_product_systems, sources=sources, method_ids=method_ids)
 
-    def create_report(self, title: str, description: str = "") -> ReportWritten[ReportDocument]:
+    def create_report(
+        self,
+        title: str,
+        description: str = "",
+        language: Language | None = None,
+        template: str | None = None,
+    ) -> ReportWritten[ReportDocument]:
         """The `create_report` tool."""
-        return self.call(create_report, title=title, description=description)
+        return self.call(
+            create_report,
+            title=title,
+            description=description,
+            language=language,
+            template=template,
+        )
 
     def update_report(
         self,
@@ -402,6 +432,9 @@ class Workspace:
         description: str | None = None,
         look: str | None = None,
         cover: ReportCover | None = None,
+        language: Language | None = None,
+        settings: LookSettings | None = None,
+        template: str | None = None,
     ) -> ReportWritten[ReportDocument]:
         """The `update_report` tool."""
         return self.call(
@@ -411,6 +444,9 @@ class Workspace:
             description=description,
             look=look,
             cover=cover,
+            language=language,
+            settings=settings,
+            template=template,
         )
 
     def delete_report(self, report_id: str, for_good: bool = False) -> Answer[ReportSummary]:
@@ -433,6 +469,8 @@ class Workspace:
         quantity: float = 1.0,
         role: str | None = None,
         metadata: dict[str, JsonValue] | None = None,
+        label: str = "",
+        reported_separately: ReportedSeparately | None = None,
     ) -> ReportWritten[ReportDocument]:
         """The `create_report_source` tool."""
         return self.call(
@@ -445,6 +483,8 @@ class Workspace:
             quantity=quantity,
             role=role,
             metadata=metadata,
+            label=label,
+            reported_separately=reported_separately,
         )
 
     def update_report_source(
@@ -455,6 +495,8 @@ class Workspace:
         variant: str | None = None,
         role: str | None = None,
         metadata: dict[str, JsonValue] | None = None,
+        label: str | None = None,
+        reported_separately: ReportedSeparately | None = None,
     ) -> ReportWritten[ReportDocument]:
         """The `update_report_source` tool."""
         return self.call(
@@ -465,6 +507,8 @@ class Workspace:
             variant=variant,
             role=role,
             metadata=metadata,
+            label=label,
+            reported_separately=reported_separately,
         )
 
     def delete_report_source(self, report_id: str, alias: str) -> ReportWritten[ReportDocument]:
@@ -484,6 +528,7 @@ class Workspace:
         title: str,
         description: str = "",
         position: int | None = None,
+        place: GroupPlace = "section",
     ) -> ReportWritten[ReportDocument]:
         """The `create_report_group` tool."""
         return self.call(
@@ -493,6 +538,7 @@ class Workspace:
             title=title,
             description=description,
             position=position,
+            place=place,
         )
 
     def update_report_group(
@@ -502,6 +548,7 @@ class Workspace:
         title: str | None = None,
         description: str | None = None,
         position: int | None = None,
+        place: GroupPlace | None = None,
     ) -> ReportWritten[ReportDocument]:
         """The `update_report_group` tool."""
         return self.call(
@@ -511,6 +558,7 @@ class Workspace:
             title=title,
             description=description,
             position=position,
+            place=place,
         )
 
     def delete_report_group(self, report_id: str, group_id: str) -> ReportWritten[ReportDocument]:
@@ -568,6 +616,72 @@ class Workspace:
         return self.call(
             export_report, report_id=report_id, path=path, format=format, replace=replace
         )
+
+    def list_report_templates(self, retired: bool = False) -> Answer[list[TemplateSummary]]:
+        """The `list_report_templates` tool."""
+        return self.call(list_report_templates, retired=retired)
+
+    def get_report_template(
+        self, template_id: str, revision: int | None = None
+    ) -> Answer[StoredTemplate]:
+        """The `get_report_template` tool."""
+        return self.call(get_report_template, template_id=template_id, revision=revision)
+
+    def create_report_template(
+        self,
+        name: str,
+        description: str = "",
+        report_id: str | None = None,
+        standing: list[str] | None = None,
+        language: Language | None = None,
+        look: str | None = None,
+        settings: LookSettings | None = None,
+        outline: Outline | None = None,
+    ) -> ReportWritten[ReportTemplate]:
+        """The `create_report_template` tool."""
+        return self.call(
+            create_report_template,
+            name=name,
+            description=description,
+            report_id=report_id,
+            standing=standing,
+            language=language,
+            look=look,
+            settings=settings,
+            outline=outline,
+        )
+
+    def update_report_template(
+        self,
+        template_id: str,
+        name: str | None = None,
+        description: str | None = None,
+        language: Language | None = None,
+        look: str | None = None,
+        settings: LookSettings | None = None,
+        outline: Outline | None = None,
+        retired: bool | None = None,
+        base: int | None = None,
+    ) -> ReportWritten[ReportTemplate]:
+        """The `update_report_template` tool."""
+        return self.call(
+            update_report_template,
+            template_id=template_id,
+            name=name,
+            description=description,
+            language=language,
+            look=look,
+            settings=settings,
+            outline=outline,
+            retired=retired,
+            base=base,
+        )
+
+    def add_template_sections(
+        self, report_id: str, method_ids: list[str]
+    ) -> Answer[TemplateSections]:
+        """The `add_template_sections` tool."""
+        return self.call(add_template_sections, report_id=report_id, method_ids=method_ids)
 
 
 class Database:
@@ -811,6 +925,7 @@ class ProductSystem:
         comment: str | None = None,
         metadata: dict[str, JsonValue] | None = None,
         production_amount: float = 1.0,
+        treats_waste: bool = False,
     ) -> Process:
         """The `create_process` tool, answering a handle with its answer in `written`."""
         written = self.workspace.call(
@@ -824,6 +939,7 @@ class ProductSystem:
             comment=comment,
             metadata=metadata,
             production_amount=production_amount,
+            treats_waste=treats_waste,
         )
         return Process(self, written.value.code, written)
 
@@ -837,6 +953,7 @@ class ProductSystem:
         comment: str | None = None,
         uncertainty: Uncertainty | None = None,
         clear: list[ExchangeClearable] | None = None,
+        avoided: bool | None = None,
     ) -> Written[Exchange]:
         """The `update_exchange` tool."""
         return self.workspace.call(
@@ -850,6 +967,7 @@ class ProductSystem:
             comment=comment,
             uncertainty=uncertainty,
             clear=clear,
+            avoided=avoided,
         )
 
     def delete_exchange(self, exchange_id: str) -> Written[str]:
@@ -986,6 +1104,7 @@ class ProductSystem:
         impact_method: str | None = None,
         demand: list[DemandItem] | None = None,
         monte_carlo: MonteCarloConfig | None = None,
+        reported_separately: ReportedSeparately | None = None,
     ) -> Answer[Run]:
         """The `start_monte_carlo` tool."""
         return self.workspace.call(
@@ -995,6 +1114,7 @@ class ProductSystem:
             impact_method=impact_method,
             demand=demand,
             monte_carlo=monte_carlo,
+            reported_separately=reported_separately,
         )
 
     def list_runs(self) -> Answer[list[RunState]]:
@@ -1037,6 +1157,7 @@ class Process:
         comment: str | None = None,
         metadata: dict[str, JsonValue] | None = None,
         clear: list[ProcessClearable] | None = None,
+        treats_waste: bool | None = None,
     ) -> Written[ProcessEntity]:
         """The `update_process` tool."""
         return self.system.workspace.call(
@@ -1050,6 +1171,7 @@ class Process:
             comment=comment,
             metadata=metadata,
             clear=clear,
+            treats_waste=treats_waste,
         )
 
     def delete_process(self) -> Written[str]:
@@ -1074,6 +1196,7 @@ class Process:
         | None = None,
         comment: str | None = None,
         uncertainty: Uncertainty | None = None,
+        avoided: bool = False,
     ) -> Written[Exchange]:
         """The `create_exchange` tool."""
         return self.system.workspace.call(
@@ -1088,4 +1211,5 @@ class Process:
             input=input,
             comment=comment,
             uncertainty=uncertainty,
+            avoided=avoided,
         )

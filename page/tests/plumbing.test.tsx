@@ -5,6 +5,7 @@ import { useLive } from '@/api/stream'
 import type { LogEntry } from '@/api/types'
 import { OpenTrails } from '@/activity/OpenTrails'
 import { Histogram } from '@/editors/results/figures/Histogram'
+import { breakable } from '@/lib/breakable'
 import { useUi } from '@/store/ui'
 import { DataTable } from '@/window/DataTable'
 import { LiveStatus } from '@/window/LiveStatus'
@@ -44,13 +45,27 @@ it('lets a table cell wrap rather than widen the panel', () => {
 })
 
 it('lets a table header wrap rather than widen the panel to its longest header', () => {
-  const { container } = render(<DataTable columns={[{ key: 'score', header: 'Result [kg CO2-Eq]', align: 'right', render: (r: string) => r }]} rows={['1']} rowKey={(r) => r} />)
+  const { container } = render(<DataTable columns={[{ key: 'score', header: 'Result', unit: 'kg CO2-Eq', align: 'right', render: (r: string) => r }]} rows={['1']} rowKey={(r) => r} />)
   expect(container.querySelector('th')!.className).not.toContain('whitespace-nowrap')
 })
 
-it('breaks a machine string in a table cell anywhere rather than widen the panel', () => {
+it('breaks a machine string in a table cell between its words rather than inside one', () => {
+  const { container } = render(<DataTable columns={[{ key: 'f', header: 'Formula', render: (r: string) => <code>{breakable(r)}</code> }]} rows={['oxygen_per_kg_conc*conc_per_kg_anode']} rowKey={(r) => r} />)
+  const cell = container.querySelector('td')!
+  expect(cell.className).not.toContain('overflow-wrap:anywhere')
+  expect(cell.querySelectorAll('code wbr').length).toBeGreaterThan(0)
+})
+
+it('draws a unit on its own line under the header', () => {
+  const { container } = render(<DataTable columns={[{ key: 'score', header: 'Result', unit: 'kg CO2-Eq', align: 'right', render: (r: string) => r }]} rows={['1']} rowKey={(r) => r} />)
+  const header = container.querySelector('th')!
+  expect([...header.children].map((child) => child.textContent)).toEqual(['Result', 'kg CO2-Eq'])
+  for (const child of header.children) expect(child).toHaveClass('whitespace-nowrap')
+})
+
+it('lets no code break anywhere', () => {
   const { container } = render(<DataTable columns={[{ key: 'f', header: 'Formula', render: (r: string) => <code>{r}</code> }]} rows={['oxygen_per_kg_conc*conc_per_kg_anode']} rowKey={(r) => r} />)
-  expect(container.querySelector('td')!.className).toContain('[&_code]:[overflow-wrap:anywhere]')
+  expect(container.querySelector('td')!.className).not.toContain('overflow-wrap:anywhere')
 })
 
 it('writes the histogram axis and its close markers as page text, never scaled with the figure or over the bars', () => {

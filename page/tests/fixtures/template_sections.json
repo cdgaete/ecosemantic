@@ -1,0 +1,33 @@
+{
+  "hint": null,
+  "value": {
+    "logged": {
+      "actor": {
+        "id": null,
+        "kind": "person",
+        "name": "Carlos"
+      },
+      "message": "added 1 block from the template Firm report",
+      "seq": 4,
+      "timestamp": "2026-12-25T04:05:26.624156Z"
+    },
+    "placed": [
+      {
+        "block_id": "source_list",
+        "group_id": "appendix"
+      }
+    ],
+    "seq": 4,
+    "waiting": [
+      {
+        "block_id": "water_by_stage",
+        "group_id": "appendix",
+        "title": "Water by stage",
+        "waits_for": [
+          "method 2: water: Water use"
+        ]
+      }
+    ]
+  },
+  "view_url": null
+}

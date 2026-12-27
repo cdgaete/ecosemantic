@@ -43,7 +43,8 @@ class PathTree:
 @dataclass(frozen=True)
 class Walked:
     """What the walk reads: each foreground process's and background activity's cradle-to-gate
-    score per unit of its product, the characterisation factors, the matrices, and the labels."""
+    score per unit of its product, the characterisation factors, the matrices, each matrix's
+    diagonal, which is its own net production, and the labels."""
 
     foreground_intensity: np.ndarray
     background_intensity: np.ndarray
@@ -53,6 +54,8 @@ class Walked:
     direct: sp.csc_matrix
     technosphere: sp.csc_matrix
     biosphere: sp.csc_matrix
+    process_diagonal: np.ndarray
+    activity_diagonal: np.ndarray
     process_labels: np.ndarray
     activity_labels: np.ndarray
     flow_labels: np.ndarray
@@ -72,11 +75,18 @@ def walk(
     once `max_nodes` nodes are kept. Every off-diagonal input is a child, a credit with a
     negative score among them; a node's unexpanded share is a remainder child."""
     w = walked
+
+    def per_product(intensity: np.ndarray, diagonal: np.ndarray, row: int) -> float:
+        """The score of one unit of a supplier's product: the intensity read in the sign of that
+        supplier's own net production, so a unit of a waste taken in scores as one of a product
+        made."""
+        return float(intensity[row]) * float(np.sign(diagonal[row]))
+
     start = PathNode(
         kind="process",
         label=str(w.process_labels[root]),
         amount=amount,
-        score=amount * float(w.foreground_intensity[root]),
+        score=amount * per_product(w.foreground_intensity, w.process_diagonal, root),
         level=0,
         position=root,
     )
@@ -123,18 +133,24 @@ def walk(
         column: int,
         per_unit: float,
         kind: PathKind,
-        sign: float,
+        uses_are_positive: bool,
         skip: int,
     ) -> list[PathNode]:
+        """The suppliers of a node whose column is `column`: each entry's flow from the supplier
+        per unit of the node, positive where it runs with that supplier's net production and
+        negative where it runs against it, a credit. The supplier's own diagonal, and whether the
+        matrix states a use as positive, decide the sign."""
         intensity = w.foreground_intensity if kind == "process" else w.background_intensity
         labels = w.process_labels if kind == "process" else w.activity_labels
+        diagonal = w.process_diagonal if kind == "process" else w.activity_diagonal
         found: list[PathNode] = []
         start, end = matrix.indptr[column], matrix.indptr[column + 1]
         for row, value in zip(matrix.indices[start:end], matrix.data[start:end], strict=True):
             if row == skip or not value:
                 continue
-            supplied = per_unit * sign * float(value)
-            score = supplied * float(intensity[row])
+            running = float(np.sign(diagonal[row])) * (1.0 if uses_are_positive else -1.0)
+            supplied = per_unit * running * float(value)
+            score = supplied * per_product(intensity, diagonal, row)
             if above_cutoff(score):
                 found.append(
                     PathNode(
@@ -154,14 +170,38 @@ def walk(
         _, _, node = heapq.heappop(frontier)
         c = node.position
         if node.kind == "process":
-            per_unit = node.amount / float(w.foreground[c, c])
+            per_unit = node.amount / abs(float(w.foreground[c, c]))
             children = flows(node, w.direct, c, per_unit)
-            children += suppliers(node, w.foreground, c, per_unit, "process", -1.0, c)
-            children += suppliers(node, w.uses, c, per_unit, "activity", 1.0, -1)
+            children += suppliers(
+                node,
+                matrix=w.foreground,
+                column=c,
+                per_unit=per_unit,
+                kind="process",
+                uses_are_positive=False,
+                skip=c,
+            )
+            children += suppliers(
+                node,
+                matrix=w.uses,
+                column=c,
+                per_unit=per_unit,
+                kind="activity",
+                uses_are_positive=True,
+                skip=-1,
+            )
         else:
-            per_unit = node.amount / float(w.technosphere[c, c])
+            per_unit = node.amount / abs(float(w.technosphere[c, c]))
             children = flows(node, w.biosphere, c, per_unit)
-            children += suppliers(node, w.technosphere, c, per_unit, "activity", -1.0, c)
+            children += suppliers(
+                node,
+                matrix=w.technosphere,
+                column=c,
+                per_unit=per_unit,
+                kind="activity",
+                uses_are_positive=False,
+                skip=c,
+            )
         children.sort(key=lambda child: -abs(child.score))
         kept: list[PathNode] = []
         for child in children:

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useContributions } from '@/api/queries'
 import { useCategory } from '@/lib/address'
 import { categoryLabel, formatAmount, formatShare, methodById } from '@/lib/format'
+import { UPSTREAM_LINE, UPSTREAM_RESULT, UPSTREAM_SHARE } from '@/lib/shares'
 import { stageByCode, stageNames } from '@/lib/stageColours'
 import { RequestAction } from '@/requests/RequestAction'
 import { DataTable, type Column } from '@/window/DataTable'
@@ -30,8 +31,8 @@ export function SankeyPage({ result }: { result: Result }) {
   const action = <RequestAction systemId={id} entity="product_system" entityId={id} />
   const columns: Column<SankeyNodeDatum>[] = [
     { key: 'process', header: 'Process', render: (n) => (n.location ? `${n.name} · ${n.location}` : n.name) },
-    { key: 'share', header: 'Upstream total', align: 'right', render: (n) => formatShare(n.fraction) },
-    { key: 'score', header: `Score${unit ? ` [${unit}]` : ''}`, align: 'right', render: (n) => formatAmount(n.score) },
+    { key: 'share', header: UPSTREAM_SHARE, align: 'right', render: (n) => formatShare(n.fraction) },
+    { key: 'score', header: UPSTREAM_RESULT, unit: unit || undefined, align: 'right', render: (n) => formatAmount(n.score) },
   ]
   return (
     <>
@@ -70,6 +71,7 @@ export function SankeyPage({ result }: { result: Result }) {
       {figure ? (
         <Section title="Sankey nodes" sectionKey={`results:${id}:sankey-nodes`} actions={action}>
           <DataTable columns={columns} rows={figure.nodes} rowKey={(n) => n.id} />
+          <p className="pt-1 text-xs text-muted-foreground">{UPSTREAM_LINE}</p>
           <Hint of={tree.data} />
         </Section>
       ) : null}

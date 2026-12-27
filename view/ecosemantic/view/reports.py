@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal, get_args
+from typing import get_args
 
 from fastmcp import FastMCP
-from pydantic import JsonValue, StrictBool, TypeAdapter, ValidationError
+from pydantic import JsonValue, TypeAdapter
+from starlette.datastructures import UploadFile
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
@@ -22,6 +23,8 @@ from ecosemantic.mcp.reports import (
     deleted_report,
     moved_block,
     placed_block,
+    placed_image,
+    previewed_report,
     rebased_sources,
     removed_block,
     removed_group,
@@ -31,78 +34,72 @@ from ecosemantic.mcp.reports import (
     restored_report,
     updated_report,
 )
-from ecosemantic.model.entities import Actor
+from ecosemantic.mcp.templates import added_sections
+from ecosemantic.ports.images import IMAGE_MEDIA, REPORT_IMAGE_BYTES, image_kind
+from ecosemantic.ports.looks import LookSettings
 from ecosemantic.ports.reports import (
+    GroupPlace,
     NamedGroup,
+    NarrativeBlock,
     ReportBlock,
     ReportCover,
+    ReportedSeparately,
     ReportFormat,
     SourceRef,
 )
 from ecosemantic.view.api import call_tool
-from ecosemantic.view.handling import created, for_caller, read_body
+from ecosemantic.view.handling import (
+    FLAG,
+    MAYBE_LANGUAGE,
+    MAYBE_TEXT,
+    NUMBER,
+    SETTINGS,
+    TEXT,
+    actor,
+    base,
+    created,
+    for_caller,
+    read,
+    read_body,
+    version,
+    wanted,
+)
 
-_NUMBER = TypeAdapter(int | None)
-_TEXT = TypeAdapter(str)
-_MAYBE_TEXT = TypeAdapter(str | None)
+_MAYBE_PLACE = TypeAdapter(GroupPlace | None)
 _QUANTITY = TypeAdapter(float | None)
+_REPORTED = TypeAdapter(ReportedSeparately | None)
 _METADATA = TypeAdapter(dict[str, JsonValue] | None)
-_FLAG = TypeAdapter(StrictBool | None)
-_WANTED = TypeAdapter(Literal["true"] | None)
 _GROUP = TypeAdapter(NamedGroup)
 _BLOCK = TypeAdapter(ReportBlock)
 _SOURCE = TypeAdapter(SourceRef)
 _COVER = TypeAdapter(ReportCover | None)
+_LOOK_SETTINGS = TypeAdapter(LookSettings)
+_METHOD_IDS = TypeAdapter(list[str])
 _FORMAT = TypeAdapter(ReportFormat)
 FORMATS: tuple[str, ...] = get_args(ReportFormat)
-
-
-def _read[T](adapter: TypeAdapter[T], value: JsonValue, what: str) -> T:
-    """The value an adapter makes of one field, Invalid naming the field when it makes none."""
-    try:
-        return adapter.validate_python(value)
-    except ValidationError as error:
-        raise Invalid(f"{what}: {error}") from error
-
-
-def _actor(context: ServerContext, body: dict[str, JsonValue]) -> Actor:
-    """Who a write is made by: the person the context names, or the one the body states."""
-    return context.posted_by(str(body.get("actor", "")))
-
-
-def _base(body: dict[str, JsonValue]) -> int | None:
-    """The seq of the report a write is based on, or None when the body names none."""
-    return _read(_NUMBER, body.get("base"), "the seq of the report the write is based on")
+IMAGE_FIELD = "file"
 
 
 def _flag(body: dict[str, JsonValue], name: str) -> bool:
     """Whether a body sets one flag: a JSON boolean, and false where it names none. What a body
     states another way is refused, so no malformed value removes a report for good."""
-    return _read(_FLAG, body.get(name), f"the {name} flag") is True
-
-
-def _wanted(query: str | None, name: str) -> bool:
-    """Whether a query asks for what one parameter names: only the value true asks for it, and a
-    query that names none asks for neither."""
-    return _read(_WANTED, query, f"the {name} parameter, true or absent") == "true"
-
-
-def _version(value: JsonValue, what: str) -> int | None:
-    """The seq a request names as a version of a report, or None when it names none."""
-    return _read(_NUMBER, value, what)
+    return read(FLAG, body.get(name), f"the {name} flag") is True
 
 
 def _format(query: str | None) -> ReportFormat:
     """The export format a query names, Invalid for a name that is none of them."""
-    return _read(_FORMAT, query, f"the report format, one of {', '.join(FORMATS)}")
+    return read(_FORMAT, query, f"the report format, one of {', '.join(FORMATS)}")
 
 
 def _new_group(value: JsonValue) -> NamedGroup:
-    """The group a body names, Invalid when it carries a block: a block lands through the blocks
-    route, which pins the figures its narrative cites."""
-    group = _read(_GROUP, value, "the group")
-    if group.blocks:
-        raise Invalid("a new group holds no block; place a block through the report's blocks route")
+    """The group a body names, Invalid when it holds a narrative: a narrative lands through the
+    blocks route, which pins the figures it cites."""
+    group = read(_GROUP, value, "the group")
+    narratives = [block.id for block in group.blocks if isinstance(block, NarrativeBlock)]
+    if narratives:
+        raise Invalid(
+            f"block {narratives[0]} is a narrative; place it through the report's blocks route"
+        )
     return group
 
 
@@ -113,25 +110,29 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
     @for_caller(callers)
     async def reports_listed(request: Request, context: ServerContext) -> Response:
         arguments: dict[str, JsonValue] = {}
-        if _wanted(request.query_params.get("deleted"), "deleted"):
+        if wanted(request.query_params.get("deleted"), "deleted"):
             arguments["deleted"] = True
         return await call_tool(server, context, "list_reports", arguments)
 
     @for_caller(callers)
     async def report_started(request: Request, context: ServerContext) -> Response:
-        body = await read_body(request, frozenset({"actor", "title", "description"}))
+        body = await read_body(
+            request, frozenset({"actor", "title", "description", "language", "template"})
+        )
         written = await created_report(
             context,
-            _read(_TEXT, body.get("title"), "the report title"),
-            _read(_TEXT, body.get("description", ""), "the report description"),
-            _actor(context, body),
+            read(TEXT, body.get("title"), "the report title"),
+            read(TEXT, body.get("description", ""), "the report description"),
+            read(MAYBE_LANGUAGE, body.get("language"), "the report language"),
+            actor(context, body),
+            template=read(MAYBE_TEXT, body.get("template"), "the report template"),
         )
         return created(written)
 
     @for_caller(callers)
     async def report_read(request: Request, context: ServerContext) -> Response:
         arguments: dict[str, JsonValue] = {"report_id": request.path_params["id"]}
-        seq = _version(request.query_params.get("seq"), "the seq of the report version")
+        seq = version(request.query_params.get("seq"), "the seq of the report version")
         if seq is not None:
             arguments["seq"] = seq
         return await call_tool(server, context, "get_report", arguments)
@@ -140,19 +141,61 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
     async def report_changed(request: Request, context: ServerContext) -> Response:
         body = await read_body(
             request,
-            frozenset({"actor", "base", "title", "description", "look", "cover"}),
+            frozenset(
+                {
+                    "actor",
+                    "base",
+                    "title",
+                    "description",
+                    "look",
+                    "cover",
+                    "language",
+                    "settings",
+                    "template",
+                }
+            ),
         )
         written = await updated_report(
             context,
             as_uuid(request.path_params["id"]),
-            _read(_MAYBE_TEXT, body.get("title"), "the report title"),
-            _read(_MAYBE_TEXT, body.get("description"), "the report description"),
-            _read(_MAYBE_TEXT, body.get("look"), "the report look"),
-            _read(_COVER, body.get("cover"), "the report cover"),
-            _actor(context, body),
-            _base(body),
+            read(MAYBE_TEXT, body.get("title"), "the report title"),
+            read(MAYBE_TEXT, body.get("description"), "the report description"),
+            read(MAYBE_TEXT, body.get("look"), "the report look"),
+            read(_COVER, body.get("cover"), "the report cover"),
+            read(MAYBE_LANGUAGE, body.get("language"), "the report language"),
+            read(SETTINGS, body.get("settings"), "the report settings"),
+            actor(context, body),
+            base(body),
+            template=read(MAYBE_TEXT, body.get("template"), "the report template"),
         )
         return JSONResponse(written.model_dump(mode="json"))
+
+    @for_caller(callers)
+    async def template_sections_added(request: Request, context: ServerContext) -> Response:
+        body = await read_body(request, frozenset({"actor", "base", "method_ids"}))
+        written = await added_sections(
+            context,
+            as_uuid(request.path_params["id"]),
+            read(_METHOD_IDS, body.get("method_ids"), "the method ids of the template sections"),
+            actor(context, body),
+            base(body),
+        )
+        return JSONResponse(written.model_dump(mode="json"))
+
+    @for_caller(callers)
+    async def report_previewed(request: Request, context: ServerContext) -> Response:
+        body = await read_body(request, frozenset({"look", "settings"}))
+        preview = await previewed_report(
+            context,
+            as_uuid(request.path_params["id"]),
+            read(TEXT, body.get("look"), "the report look"),
+            read(_LOOK_SETTINGS, body.get("settings"), "the report settings"),
+        )
+        return Response(
+            preview.content,
+            media_type=preview.media_type,
+            headers={"Content-Disposition": f'inline; filename="{preview.filename}"'},
+        )
 
     @for_caller(callers)
     async def report_deleted(request: Request, context: ServerContext) -> Response:
@@ -160,8 +203,8 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
         summary = await deleted_report(
             context,
             as_uuid(request.path_params["id"]),
-            _actor(context, body),
-            _base(body),
+            actor(context, body),
+            base(body),
             _flag(body, "for_good"),
         )
         return JSONResponse(summary.model_dump(mode="json"))
@@ -172,9 +215,9 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
         written = await restored_report(
             context,
             as_uuid(request.path_params["id"]),
-            _version(body.get("seq"), "the seq of the version to restore"),
-            _actor(context, body),
-            _base(body),
+            version(body.get("seq"), "the seq of the version to restore"),
+            actor(context, body),
+            base(body),
         )
         return JSONResponse(written.model_dump(mode="json"))
 
@@ -189,27 +232,41 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
         written = await added_source(
             context,
             as_uuid(request.path_params["id"]),
-            _read(_SOURCE, body.get("source"), "the source"),
-            _actor(context, body),
-            _base(body),
+            read(_SOURCE, body.get("source"), "the source"),
+            actor(context, body),
+            base(body),
         )
         return created(written)
 
     @for_caller(callers)
     async def source_changed(request: Request, context: ServerContext) -> Response:
         body = await read_body(
-            request, frozenset({"actor", "base", "quantity", "variant", "role", "metadata"})
+            request,
+            frozenset(
+                {
+                    "actor",
+                    "base",
+                    "quantity",
+                    "variant",
+                    "role",
+                    "metadata",
+                    "label",
+                    "reported_separately",
+                }
+            ),
         )
         written = await changed_source(
             context,
             as_uuid(request.path_params["id"]),
             request.path_params["alias"],
-            _read(_QUANTITY, body.get("quantity"), "the source quantity"),
-            _read(_MAYBE_TEXT, body.get("variant"), "the source variant"),
-            _read(_MAYBE_TEXT, body.get("role"), "the source role"),
-            _read(_METADATA, body.get("metadata"), "the source metadata"),
-            _actor(context, body),
-            _base(body),
+            read(_QUANTITY, body.get("quantity"), "the source quantity"),
+            read(MAYBE_TEXT, body.get("variant"), "the source variant"),
+            read(MAYBE_TEXT, body.get("role"), "the source role"),
+            read(_METADATA, body.get("metadata"), "the source metadata"),
+            read(MAYBE_TEXT, body.get("label"), "the source label"),
+            read(_REPORTED, body.get("reported_separately"), "the reported separately choice"),
+            actor(context, body),
+            base(body),
         )
         return JSONResponse(written.model_dump(mode="json"))
 
@@ -220,8 +277,8 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
             context,
             as_uuid(request.path_params["id"]),
             request.path_params["alias"],
-            _actor(context, body),
-            _base(body),
+            actor(context, body),
+            base(body),
         )
         return JSONResponse(written.model_dump(mode="json"))
 
@@ -231,9 +288,9 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
         written = await rebased_sources(
             context,
             as_uuid(request.path_params["id"]),
-            _read(_MAYBE_TEXT, body.get("alias"), "the alias of the source to rebase"),
-            _actor(context, body),
-            _base(body),
+            read(MAYBE_TEXT, body.get("alias"), "the alias of the source to rebase"),
+            actor(context, body),
+            base(body),
         )
         return JSONResponse(written.model_dump(mode="json"))
 
@@ -244,29 +301,28 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
         written = await added_group(
             context,
             as_uuid(request.path_params["id"]),
-            group.id,
-            group.title,
-            group.description,
-            _read(_NUMBER, body.get("position"), "the position of the group"),
-            _actor(context, body),
-            _base(body),
+            group,
+            read(NUMBER, body.get("position"), "the position of the group"),
+            actor(context, body),
+            base(body),
         )
         return created(written)
 
     @for_caller(callers)
     async def group_changed(request: Request, context: ServerContext) -> Response:
         body = await read_body(
-            request, frozenset({"actor", "base", "title", "description", "position"})
+            request, frozenset({"actor", "base", "title", "description", "position", "place"})
         )
         written = await changed_group(
             context,
             as_uuid(request.path_params["id"]),
             request.path_params["group_id"],
-            _read(_MAYBE_TEXT, body.get("title"), "the group title"),
-            _read(_MAYBE_TEXT, body.get("description"), "the group description"),
-            _read(_NUMBER, body.get("position"), "the position of the group"),
-            _actor(context, body),
-            _base(body),
+            read(MAYBE_TEXT, body.get("title"), "the group title"),
+            read(MAYBE_TEXT, body.get("description"), "the group description"),
+            read(NUMBER, body.get("position"), "the position of the group"),
+            read(_MAYBE_PLACE, body.get("place"), "the place of the group"),
+            actor(context, body),
+            base(body),
         )
         return JSONResponse(written.model_dump(mode="json"))
 
@@ -277,8 +333,8 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
             context,
             as_uuid(request.path_params["id"]),
             request.path_params["group_id"],
-            _actor(context, body),
-            _base(body),
+            actor(context, body),
+            base(body),
         )
         return JSONResponse(written.model_dump(mode="json"))
 
@@ -289,11 +345,11 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
         written = await placed_block(
             context,
             as_uuid(request.path_params["id"]),
-            _read(_TEXT, body.get("group_id"), "the group the block lands in"),
-            _read(_BLOCK, body.get("block"), "the block"),
-            _read(_NUMBER, body.get("position"), "the position of the block"),
-            _actor(context, body),
-            _base(body),
+            read(TEXT, body.get("group_id"), "the group the block lands in"),
+            read(_BLOCK, body.get("block"), "the block"),
+            read(NUMBER, body.get("position"), "the position of the block"),
+            actor(context, body),
+            base(body),
         )
         return created(written)
 
@@ -301,11 +357,11 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
     async def block_replaced(request: Request, context: ServerContext) -> Response:
         body = await read_body(request, frozenset({"actor", "base", "block"}))
         block_id = request.path_params["block_id"]
-        block = _read(_BLOCK, body.get("block"), "the block")
+        block = read(_BLOCK, body.get("block"), "the block")
         if block.id != block_id:
             raise Invalid(f"the body names block {block.id!r}, not {block_id!r}")
         written = await replaced_block(
-            context, as_uuid(request.path_params["id"]), block, _actor(context, body), _base(body)
+            context, as_uuid(request.path_params["id"]), block, actor(context, body), base(body)
         )
         return JSONResponse(written.model_dump(mode="json"))
 
@@ -316,10 +372,10 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
             context,
             as_uuid(request.path_params["id"]),
             request.path_params["block_id"],
-            _read(_TEXT, body.get("group_id"), "the group the block lands in"),
-            _read(_NUMBER, body.get("position"), "the position of the block"),
-            _actor(context, body),
-            _base(body),
+            read(TEXT, body.get("group_id"), "the group the block lands in"),
+            read(NUMBER, body.get("position"), "the position of the block"),
+            actor(context, body),
+            base(body),
         )
         return JSONResponse(written.model_dump(mode="json"))
 
@@ -330,10 +386,36 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
             context,
             as_uuid(request.path_params["id"]),
             request.path_params["block_id"],
-            _actor(context, body),
-            _base(body),
+            actor(context, body),
+            base(body),
         )
         return JSONResponse(written.model_dump(mode="json"))
+
+    @for_caller(callers)
+    async def block_image_set(request: Request, context: ServerContext) -> Response:
+        form = await request.form()
+        upload = form.get(IMAGE_FIELD)
+        if not isinstance(upload, UploadFile):
+            raise Invalid(f"the form field {IMAGE_FIELD!r} carries the image")
+        stated = form.get("base")
+        if stated is not None and not isinstance(stated, str):
+            raise Invalid("the form field 'base' carries the seq of the report the write names")
+        written = await placed_image(
+            context,
+            as_uuid(request.path_params["id"]),
+            request.path_params["block_id"],
+            await upload.read(REPORT_IMAGE_BYTES + 1),
+            context.posted_by(str(form.get("actor", ""))),
+            read(NUMBER, stated, "the seq of the report the write is based on"),
+        )
+        return JSONResponse(written.model_dump(mode="json"))
+
+    @for_caller(callers)
+    async def block_image(request: Request, context: ServerContext) -> Response:
+        content = await context.reports.image(
+            as_uuid(request.path_params["id"]), request.path_params["sha256"]
+        )
+        return Response(content, media_type=IMAGE_MEDIA[image_kind(content, "a report image")])
 
     @for_caller(callers)
     async def report_exported(request: Request, context: ServerContext) -> Response:
@@ -348,25 +430,29 @@ def routes(server: FastMCP, callers: Callers) -> list[Route]:
             headers={"Content-Disposition": f'attachment; filename="{exported.filename}"'},
         )
 
-    base = "/api/reports"
+    prefix = "/api/reports"
     return [
-        Route(base, reports_listed),
-        Route(base, report_started, methods=["POST"]),
-        Route(f"{base}/{{id}}", report_read),
-        Route(f"{base}/{{id}}", report_changed, methods=["POST"]),
-        Route(f"{base}/{{id}}/delete", report_deleted, methods=["POST"]),
-        Route(f"{base}/{{id}}/restore", report_restored, methods=["POST"]),
-        Route(f"{base}/{{id}}/check", report_checked),
-        Route(f"{base}/{{id}}/sources", source_added, methods=["POST"]),
-        Route(f"{base}/{{id}}/sources/{{alias}}", source_changed, methods=["POST"]),
-        Route(f"{base}/{{id}}/sources/{{alias}}/delete", source_removed, methods=["POST"]),
-        Route(f"{base}/{{id}}/rebase", sources_rebased, methods=["POST"]),
-        Route(f"{base}/{{id}}/groups", group_added, methods=["POST"]),
-        Route(f"{base}/{{id}}/groups/{{group_id}}", group_changed, methods=["POST"]),
-        Route(f"{base}/{{id}}/groups/{{group_id}}/delete", group_removed, methods=["POST"]),
-        Route(f"{base}/{{id}}/blocks", block_placed, methods=["POST"]),
-        Route(f"{base}/{{id}}/blocks/{{block_id}}", block_replaced, methods=["POST"]),
-        Route(f"{base}/{{id}}/blocks/{{block_id}}/move", block_moved, methods=["POST"]),
-        Route(f"{base}/{{id}}/blocks/{{block_id}}/delete", block_removed, methods=["POST"]),
-        Route(f"{base}/{{id}}/export", report_exported),
+        Route(prefix, reports_listed),
+        Route(prefix, report_started, methods=["POST"]),
+        Route(f"{prefix}/{{id}}", report_read),
+        Route(f"{prefix}/{{id}}", report_changed, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/delete", report_deleted, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/restore", report_restored, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/template-sections", template_sections_added, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/preview", report_previewed, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/check", report_checked),
+        Route(f"{prefix}/{{id}}/sources", source_added, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/sources/{{alias}}", source_changed, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/sources/{{alias}}/delete", source_removed, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/rebase", sources_rebased, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/groups", group_added, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/groups/{{group_id}}", group_changed, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/groups/{{group_id}}/delete", group_removed, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/blocks", block_placed, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/blocks/{{block_id}}", block_replaced, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/blocks/{{block_id}}/move", block_moved, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/blocks/{{block_id}}/delete", block_removed, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/blocks/{{block_id}}/image", block_image_set, methods=["POST"]),
+        Route(f"{prefix}/{{id}}/images/{{sha256}}", block_image),
+        Route(f"{prefix}/{{id}}/export", report_exported),
     ]

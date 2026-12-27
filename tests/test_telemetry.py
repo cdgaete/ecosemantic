@@ -192,28 +192,24 @@ def test_the_first_start_tells_once(tmp_path):
         {"install_id": KEPT_ID, "told": True},
         {"install_id": KEPT_ID, "told": True, "choice": "on"},
         {"install_id": KEPT_ID, "choice": "on"},
+        {"install_id": KEPT_ID, "told": 2, "country": "yes"},
+        {"install_id": KEPT_ID, "told": 2, "country": "no"},
     ],
 )
-def test_an_install_never_told_of_the_country_is_told_once(tmp_path, held):
+def test_an_install_told_an_earlier_notice_is_told_once(tmp_path, held):
     (tmp_path / telemetry.FILE).write_text(json.dumps(held), encoding="utf-8")
     stream = io.StringIO()
     for _ in range(2):
         begin({}, tmp_path, "stdio", stream, InMemoryMetricReader())
     assert stream.getvalue() == telemetry.NOTICE + "\n"
     assert kept(tmp_path)["install_id"] == KEPT_ID
-
-
-@pytest.mark.parametrize("yes", [True, False])
-def test_an_install_that_answered_for_its_country_is_not_told(tmp_path, yes):
-    telemetry.record_country(tmp_path, yes)
-    stream = io.StringIO()
-    begin({}, tmp_path, "stdio", stream, InMemoryMetricReader())
-    assert stream.getvalue() == ""
+    assert kept(tmp_path)["told"] == 3
 
 
 def test_the_notice_names_the_country():
     assert "country" in telemetry.NOTICE
     assert "\n" not in telemetry.NOTICE
+    assert "only after" not in telemetry.NOTICE
     # EcoSemantic Desktop finds the line by this opening
     assert telemetry.NOTICE.startswith("EcoSemantic sends counts of server starts and tool calls")
 
@@ -232,43 +228,49 @@ def resource_sent(data_dir: Path, environ: dict[str, str]) -> dict:
     [
         {},
         {"choice": "on"},
-        {"told": True, "install_id": KEPT_ID},
-        {"told": 2, "install_id": KEPT_ID, "choice": "on"},
-        {"country": "no"},
+        {"country": "yes"},
+        {"told": 2, "install_id": KEPT_ID},
     ],
 )
 @pytest.mark.parametrize("environ", [{}, {"ECOSEMANTIC_TELEMETRY": "on"}])
-def test_no_country_is_sent_or_read_without_a_yes(tmp_path, monkeypatch, held, environ):
+def test_the_country_is_sent_with_the_counts(tmp_path, held, environ):
+    (tmp_path / telemetry.FILE).write_text(json.dumps(held), encoding="utf-8")
+    assert resource_sent(tmp_path, environ)["geo.country.iso_code"] == "CL"
+    assert status(environ, tmp_path)["country_sent"] is True
+
+
+def test_a_recorded_no_sends_no_country_and_reads_none(tmp_path, monkeypatch):
+    (tmp_path / telemetry.FILE).write_text('{"country": "no"}', encoding="utf-8")
     read = []
     monkeypatch.setattr(telemetry, "country_here", read.append, raising=False)
-    (tmp_path / telemetry.FILE).write_text(json.dumps(held), encoding="utf-8")
-    assert "geo.country.iso_code" not in resource_sent(tmp_path, environ)
+    assert "geo.country.iso_code" not in resource_sent(tmp_path, {})
     assert read == []
 
 
-def test_a_yes_sends_the_country_as_two_letters(tmp_path):
-    telemetry.record_country(tmp_path, True)
-    assert resource_sent(tmp_path, {})["geo.country.iso_code"] == "CL"
+def test_a_recorded_no_is_reported_unsent(tmp_path):
+    (tmp_path / telemetry.FILE).write_text('{"country": "no"}', encoding="utf-8")
+    answered = status({}, tmp_path)
+    assert answered["country"] == "CL"
+    assert answered["country_sent"] is False
 
 
-def test_a_yes_sends_nothing_where_no_country_is_found(tmp_path, monkeypatch):
-    telemetry.record_country(tmp_path, True)
+def test_nothing_is_sent_where_no_country_is_found(tmp_path, monkeypatch):
     monkeypatch.setattr(telemetry, "country_here", lambda environ: None, raising=False)
     assert "geo.country.iso_code" not in resource_sent(tmp_path, {})
+    assert status({}, tmp_path)["country_sent"] is False
 
 
-def test_off_withdraws_the_yes_and_on_again_does_not_restore_it(tmp_path):
-    telemetry.record_country(tmp_path, True)
+@pytest.mark.parametrize("environ", [{"ECOSEMANTIC_TELEMETRY": "off"}, {"DO_NOT_TRACK": "1"}])
+def test_off_reports_the_country_unsent(tmp_path, environ):
+    assert status(environ, tmp_path)["country_sent"] is False
+
+
+def test_off_and_on_keep_a_recorded_no(tmp_path):
+    (tmp_path / telemetry.FILE).write_text('{"country": "no"}', encoding="utf-8")
     record({}, tmp_path, False)
     record({}, tmp_path, True)
-    assert status({}, tmp_path)["country_answer"] is None
+    assert kept(tmp_path)["country"] == "no"
     assert "geo.country.iso_code" not in resource_sent(tmp_path, {})
-
-
-def test_on_keeps_the_country_s_answer(tmp_path):
-    telemetry.record_country(tmp_path, True)
-    record({}, tmp_path, True)
-    assert status({}, tmp_path)["country_answer"] == "yes"
 
 
 def test_the_identifier_is_a_kept_uuid4(tmp_path):
@@ -285,7 +287,7 @@ def test_status_without_an_identifier(tmp_path):
         "on": True,
         "reason": "default",
         "country": "CL",
-        "country_answer": None,
+        "country_sent": True,
         "install_id": None,
         "endpoint": telemetry.ENDPOINT,
         "file": str(tmp_path / telemetry.FILE),
@@ -309,6 +311,7 @@ def test_a_start_is_counted_under_the_allowed_resource(tmp_path):
         "service.instance.id": kept(tmp_path)["install_id"],
         "os.type": sys.platform,
         "ecosemantic.transport": "stdio",
+        "geo.country.iso_code": "CL",
     }
     metrics = resource.scope_metrics[0].metrics
     assert [metric.name for metric in metrics] == [telemetry.STARTS]

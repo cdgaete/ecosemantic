@@ -18,12 +18,14 @@ import { cn } from '@/lib/utils'
  */
 export function ConfirmRemove({
   label,
+  ariaLabel,
   title,
   className,
   disabled,
   remove,
 }: {
   label: string
+  ariaLabel?: string
   title: string
   className?: string
   disabled?: boolean
@@ -31,7 +33,7 @@ export function ConfirmRemove({
 }) {
   return (
     <AlertDialog>
-      <AlertDialogTrigger className={cn('text-xs disabled:opacity-50', className)} disabled={disabled}>
+      <AlertDialogTrigger aria-label={ariaLabel} className={cn('text-xs disabled:opacity-50', className)} disabled={disabled}>
         {label}
       </AlertDialogTrigger>
       <AlertDialogContent aria-describedby={undefined}>

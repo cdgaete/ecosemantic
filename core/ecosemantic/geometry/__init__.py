@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from ecosemantic.errors import Invalid
 from ecosemantic.model.entities import ActorKind, Exchange, Process, ProductSystem
-from ecosemantic.model.refs import ElementaryFlowRef, ForegroundRef, SystemRef
+from ecosemantic.model.refs import ElementaryFlowRef
 from ecosemantic.model.summary import SummaryItem
 from ecosemantic.model.units import symbol
 from ecosemantic.ports.types import Side
@@ -28,7 +28,6 @@ ROW_HEIGHT = 22.0
 FOLD_AFTER = 6
 SECTION = 2 * SECTION_PADDING + SECTION_LABEL
 LINKED_HEIGHT = HEADER_HEIGHT + 2 * SECTION_PADDING + ROW_HEIGHT
-LINKED = "system:"
 
 
 class CardGeometry(BaseModel):
@@ -51,11 +50,6 @@ def card_geometry() -> CardGeometry:
         section_label=SECTION_LABEL,
         row_height=ROW_HEIGHT,
     )
-
-
-def linked_code(ref: SystemRef) -> str:
-    """The key a linked system's card is drawn and held by."""
-    return f"{LINKED}{ref.product_system_id}"
 
 
 class Port(BaseModel):
@@ -121,7 +115,7 @@ class SharedSupplier(BaseModel):
 
 
 def _is_input(exchange: Exchange, sides: Mapping[str, Side]) -> bool:
-    if exchange.type == "product":
+    if exchange.supplied():
         return True
     return isinstance(exchange.input, ElementaryFlowRef) and sides[exchange.input.id] == "input"
 
@@ -233,30 +227,6 @@ def linked_card() -> tuple[float, float, float]:
     """A linked system's card: its width, its height of a header and one row, and its output
     anchor at its middle."""
     return CARD_WIDTH, LINKED_HEIGHT, LINKED_HEIGHT / 2
-
-
-class Link(BaseModel):
-    """One arrow of a drawing: the card that provides, the card that consumes, and the input
-    exchange it feeds."""
-
-    provider: str
-    consumer: str
-    exchange_id: uuid.UUID
-
-
-def links(system: ProductSystem) -> list[Link]:
-    """Every arrow of a drawing, one per foreground or linked input, in the system's order."""
-    codes = {p.code for p in system.processes}
-    found: list[Link] = []
-    for process in system.processes:
-        for e in process.exchanges:
-            if isinstance(e.input, ForegroundRef) and e.input.code in codes:
-                found.append(Link(provider=e.input.code, consumer=process.code, exchange_id=e.id))
-            elif isinstance(e.input, SystemRef):
-                found.append(
-                    Link(provider=linked_code(e.input), consumer=process.code, exchange_id=e.id)
-                )
-    return found
 
 
 class LinkText(NamedTuple):

@@ -1,0 +1,38 @@
+[
+  {
+    "avoided": false,
+    "leaves": true,
+    "treats_waste": false,
+    "type": "production"
+  },
+  {
+    "avoided": false,
+    "leaves": false,
+    "treats_waste": true,
+    "type": "production"
+  },
+  {
+    "avoided": false,
+    "leaves": false,
+    "treats_waste": false,
+    "type": "product"
+  },
+  {
+    "avoided": true,
+    "leaves": true,
+    "treats_waste": false,
+    "type": "product"
+  },
+  {
+    "avoided": false,
+    "leaves": true,
+    "treats_waste": false,
+    "type": "waste"
+  },
+  {
+    "avoided": true,
+    "leaves": false,
+    "treats_waste": false,
+    "type": "waste"
+  }
+]

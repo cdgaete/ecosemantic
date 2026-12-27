@@ -1,19 +1,23 @@
 import type { MouseEvent, ReactNode } from 'react'
+import type { Exchange } from '@/api/types'
 import type { FlowSide } from '@/api/useFlowSides'
 import { formatAmount } from '@/lib/format'
 import { AppLink } from '@/lib/router'
 import { NUMERIC, type Column } from '@/window/DataTable'
 import { Icon, type IconName } from '@/window/Icon'
 
-export function flowColumn<T>(name: (row: T) => string, icon: (row: T) => IconName, to?: (row: T) => string | null): Column<T> {
+export function flowColumn<T>(name: (row: T) => string, icon: (row: T) => IconName, to?: (row: T) => string | null, word?: (row: T) => ReactNode): Column<T> {
   return {
     key: 'flow',
     header: 'Flow',
     render: (row) => {
       const label = (
-        <span className="flex min-w-0 items-center gap-1 break-words">
+        <span className="flex min-w-0 items-start gap-1 break-words">
           <Icon name={icon(row)} />
-          {name(row)}
+          <span className="min-w-0 break-words">
+            {name(row)}
+            {word === undefined ? null : <> {word(row)}</>}
+          </span>
         </span>
       )
       const href = to?.(row) ?? null
@@ -26,12 +30,25 @@ export function flowColumn<T>(name: (row: T) => string, icon: (row: T) => IconNa
   }
 }
 
-export function amountColumn<T>(amount: (row: T) => number): Column<T> {
-  return { key: 'amount', header: 'Amount', align: 'right', render: (row) => <span className={NUMERIC}>{formatAmount(amount(row))}</span> }
+export interface ExchangeWords {
+  full: string
+  compact: string
+}
+
+export function exchangeWord(exchange: Pick<Exchange, 'type'> & { avoided?: boolean }): ExchangeWords | null {
+  if (exchange.type === 'product' && exchange.avoided === true) return { full: 'Avoided product', compact: 'avoided' }
+  if (exchange.type === 'waste') {
+    return exchange.avoided === true ? { full: 'Avoided waste', compact: 'avoided waste' } : { full: 'Waste', compact: 'waste' }
+  }
+  return null
+}
+
+export function amountColumn<T>(amount: (row: T) => number, title?: (row: T) => string | undefined): Column<T> {
+  return { key: 'amount', header: 'Amount', align: 'right', render: (row) => <span className={NUMERIC} title={title?.(row)}>{formatAmount(amount(row))}</span> }
 }
 
 export function unitColumn<T>(unit: (row: T) => string): Column<T> {
-  return { key: 'unit', header: 'Unit', render: (row) => unit(row) }
+  return { key: 'unit', header: 'Unit', width: 'content', render: (row) => unit(row) }
 }
 
 export function providerColumn<T>(provider: (row: T) => ReactNode): Column<T> {

@@ -1,6 +1,6 @@
 import { useRuns } from '@/api/queries'
 import type { RunState } from '@/api/types'
-import { formatAmount, shortHash } from '@/lib/format'
+import { formatAmount, separateNames, shortHash } from '@/lib/format'
 import { movedSince } from '@/lib/hashes'
 import { paths } from '@/lib/paths'
 import { AppLink } from '@/lib/router'
@@ -25,7 +25,14 @@ export function SimulationsPage({ view }: { view: SystemView }) {
     },
     { key: 'iterations', header: 'Iterations', align: 'right', render: (r) => String(r.progress.iterations) },
     { key: 'worst', header: 'Worst median relative SE', align: 'right', render: (r) => (r.progress.worst_rel_se === null ? '–' : formatAmount(r.progress.worst_rel_se)) },
-    { key: 'method', header: 'Impact method', render: (r) => r.methods[0]?.impact_method ?? '' },
+    {
+      key: 'method',
+      header: 'Impact method',
+      render: (r) => {
+        const leftOut = separateNames(r.separate)
+        return [r.methods[0]?.impact_method ?? '', leftOut === null ? '' : `without ${leftOut}`].filter(Boolean).join(', ')
+      },
+    },
     { key: 'posted', header: 'Posted', render: (r) => <When instant={r.posted_at} /> },
     { key: 'finished', header: 'Finished', render: (r) => (r.finished_at === null ? '–' : <When instant={r.finished_at} />) },
     { key: 'hash', header: 'Computed on', render: (r) => (movedSince(r.at_hash, view.system.hash) ? `${shortHash(r.at_hash)} (an earlier state)` : shortHash(r.at_hash)) },

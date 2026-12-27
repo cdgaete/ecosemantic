@@ -1,0 +1,258 @@
+{
+  "_meta": {
+    "ecosemantic/panel": {
+      "again": null,
+      "body": {
+        "charts": [
+          {
+            "form": "bars",
+            "panels": [
+              {
+                "bars": [
+                  {
+                    "credit": false,
+                    "end": 0.7136972193614831,
+                    "key": "base",
+                    "label": "widget",
+                    "printed": "4.158",
+                    "share": "",
+                    "start": 0.0
+                  },
+                  {
+                    "credit": false,
+                    "end": 1.0,
+                    "key": "heavy",
+                    "label": "heavy",
+                    "printed": "5.826",
+                    "share": "+40.1\u202f%",
+                    "start": 0.0
+                  }
+                ],
+                "heading": "Climate change (kg CO2-Eq)",
+                "scale": {
+                  "high": 5.826,
+                  "low": 0.0,
+                  "ticks": [
+                    {
+                      "at": 0.0,
+                      "printed": "0"
+                    },
+                    {
+                      "at": 0.17164435290078958,
+                      "printed": "1"
+                    },
+                    {
+                      "at": 0.34328870580157916,
+                      "printed": "2"
+                    },
+                    {
+                      "at": 0.5149330587023687,
+                      "printed": "3"
+                    },
+                    {
+                      "at": 0.6865774116031583,
+                      "printed": "4"
+                    },
+                    {
+                      "at": 0.8582217645039478,
+                      "printed": "5"
+                    }
+                  ],
+                  "zero": 0.0
+                },
+                "separate": []
+              }
+            ],
+            "ring": null,
+            "total": ""
+          }
+        ],
+        "facts": [
+          "against widget",
+          "per 1 unit widget",
+          "gwp",
+          "fixture"
+        ],
+        "headline": null,
+        "notes": [],
+        "rows": [],
+        "rows_heading": "",
+        "title": "Comparison of 2 cases",
+        "warnings": [],
+        "words": {
+          "amount": "Amount",
+          "appendix": "Appendix",
+          "base": "Base",
+          "case": "Case",
+          "central": "central 95 %",
+          "change": "Change",
+          "contents": "Contents",
+          "continued": "continued",
+          "draft_version": "Draft \u00b7 version",
+          "figure": "Figure",
+          "median": "Median",
+          "reported": "Reported",
+          "running": "Running total",
+          "share": "Share",
+          "sources": "Sources",
+          "stage": "Stage",
+          "supplies": "Supplies",
+          "table": "Table",
+          "total": "Total",
+          "variation": "Change",
+          "version": "version"
+        }
+      },
+      "place": "This computer",
+      "reports": "some",
+      "result": "the comparison by gwp > climate change > GWP100 of widget (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9, case Base case); heavy (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9, case heavy)"
+    }
+  },
+  "structuredContent": {
+    "hint": null,
+    "value": {
+      "sources": [
+        {
+          "alias": "base",
+          "avoided": [],
+          "avoided_label": null,
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "counted": [
+            "Frame production",
+            "Assembly"
+          ],
+          "counts_avoided": false,
+          "current": true,
+          "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": false,
+          "label": "widget",
+          "metadata": {},
+          "name": "widget",
+          "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": null,
+          "role": null,
+          "separates_avoided": false,
+          "short_hash": "209323\u202690d9",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": null
+        },
+        {
+          "alias": "heavy",
+          "avoided": [],
+          "avoided_label": null,
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "counted": [
+            "Frame production",
+            "Assembly"
+          ],
+          "counts_avoided": false,
+          "current": true,
+          "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": false,
+          "label": "heavy",
+          "metadata": {},
+          "name": "widget",
+          "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": null,
+          "role": null,
+          "separates_avoided": false,
+          "short_hash": "209323\u202690d9",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": "heavy"
+        }
+      ],
+      "table": {
+        "causes": [],
+        "columns": [
+          {
+            "key": "m_bff077f3bd",
+            "label": "gwp > climate change > GWP100",
+            "separate": false,
+            "short_label": "Climate change",
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "drawn": [],
+        "form": "table",
+        "id": "comparison",
+        "kind": "comparison_matrix",
+        "lead": [],
+        "listed": [],
+        "method_id": null,
+        "missing": [],
+        "notes": [],
+        "reason": null,
+        "rows": [
+          {
+            "cells": [
+              4.158
+            ],
+            "family": null,
+            "key": "base",
+            "label": "widget",
+            "method_id": null,
+            "printed": [
+              "4.16"
+            ],
+            "separate": false,
+            "terms": [
+              "score:base:m_bff077f3bd"
+            ],
+            "unit": null
+          },
+          {
+            "cells": [
+              5.826
+            ],
+            "family": null,
+            "key": "heavy",
+            "label": "heavy",
+            "method_id": null,
+            "printed": [
+              "5.83"
+            ],
+            "separate": false,
+            "terms": [
+              "score:heavy:m_bff077f3bd"
+            ],
+            "unit": null
+          }
+        ],
+        "separate": [],
+        "state": "ok",
+        "title": "",
+        "total": null,
+        "unprinted": []
+      }
+    },
+    "view_url": null
+  }
+}

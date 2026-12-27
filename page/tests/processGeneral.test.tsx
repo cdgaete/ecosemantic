@@ -10,6 +10,7 @@ const baking: Process = {
   unit: 'kg',
   location: 'CH',
   reference_product: 'bread',
+  treats_waste: false,
   comment: null,
   metadata: {},
   exchanges: [],
@@ -60,4 +61,19 @@ it('reads an absent name and location as not provided while a comment is shown',
   expect(rowOf(general, 'Name')).toEqual(['Not provided'])
   expect(rowOf(general, 'Location')).toEqual(['Not provided'])
   expect(rowOf(general, 'Comment')).toEqual(['Baked for the retail case.'])
+})
+
+it('labels the reference product of a process that treats waste as the waste treated without a tag', () => {
+  renderProcess({ ...baking, treats_waste: true, reference_product: 'waste oil' })
+  const general = sectionOf('General information')
+  expect(within(general).queryByText('Treats waste')).toBeNull()
+  expect(rowOf(general, 'Waste treated')).toEqual(['waste oil'])
+  expect(within(general).queryByText('Reference product')).toBeNull()
+})
+
+it('labels the reference product of a process that makes a product without the waste tag', () => {
+  renderProcess(baking)
+  const general = sectionOf('General information')
+  expect(within(general).queryByText('Treats waste')).toBeNull()
+  expect(rowOf(general, 'Reference product')).toEqual(['bread'])
 })

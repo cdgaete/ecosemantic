@@ -38,7 +38,7 @@ def named(value: str, what: str) -> str:
     return value
 
 
-ExchangeType = Literal["production", "product", "elementary"]
+ExchangeType = Literal["production", "product", "waste", "elementary"]
 UncertaintyType = Literal["lognormal", "normal", "uniform", "triangular"]
 Scope = Literal["full", "biosphere_only"]
 ActorKind = Literal["agent", "person", "service"]
@@ -178,9 +178,12 @@ class Exchange(BaseModel):
     formula: str | None = None
     comment: str | None = None
     uncertainty: Uncertainty | None = None
+    avoided: bool = False
 
     @model_validator(mode="after")
     def _check_input(self) -> Exchange:
+        if self.avoided and (self.type == "production" or self.type == "elementary"):
+            raise ValueError(f"avoided marks a product or a waste; this exchange is {self.type}")
         if self.type == "production":
             if self.input is not None:
                 raise ValueError("a production exchange carries no input")
@@ -192,6 +195,10 @@ class Exchange(BaseModel):
         elif not isinstance(self.input, BackgroundRef | ForegroundRef | SystemRef):
             raise ValueError("a technosphere exchange needs a process reference")
         return self
+
+    def supplied(self) -> bool:
+        """Whether this exchange names a supplier: a product taken or a waste sent."""
+        return self.type == "product" or self.type == "waste"
 
 
 class Process(BaseModel):
@@ -205,6 +212,7 @@ class Process(BaseModel):
     unit: str
     location: str
     reference_product: str
+    treats_waste: bool = False
     comment: str | None = None
     metadata: dict[str, JsonValue] = Field(
         default_factory=lambda: {key: None for key in METADATA_KEYS}
@@ -594,6 +602,13 @@ class ProductSystem(BaseModel):
             if process.code == code:
                 return process
         raise NotFound(f"no process {code!r} in {self.name!r}")
+
+    @property
+    def treats_waste(self) -> bool:
+        """Whether the reference process treats waste, false where none is named."""
+        if self.reference_process is None:
+            return False
+        return self.process(self.reference_process).treats_waste
 
     def exchange(self, exchange_id: uuid.UUID) -> tuple[Process, Exchange]:
         """The exchange with this id and the process holding it, or NotFound."""

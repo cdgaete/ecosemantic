@@ -14,6 +14,7 @@ from ecosemantic.model.entities import (
     Exchange,
     ExchangeOverride,
     Parameter,
+    ParameterOverride,
     ProductSystem,
     Scenario,
 )
@@ -42,13 +43,16 @@ async def credited_stored(context: ServerContext) -> ProductSystem:
         id=uuid.uuid5(system.id, "credit"),
         type="product",
         name="widget",
-        amount=-4.0,
+        amount=4.0,
+        formula="widget_credit",
         unit="unit",
         input=ForegroundRef(code="widget"),
+        avoided=True,
     )
     system.process("frame").exchanges.append(credit)
+    system.parameters.append(Parameter(name="widget_credit", value=4.0))
     system.scenarios = [
-        Scenario(name="used", overrides=[ExchangeOverride(exchange_id=credit.id, amount=2.0)])
+        Scenario(name="used", overrides=[ParameterOverride(name="widget_credit", value=-2.0)])
     ]
     system.scenarios[0].base_hash = base_pin(system)
     await context.storage.put_product_system(system, context.actor, "created")

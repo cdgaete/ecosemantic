@@ -13,10 +13,12 @@ from ecosemantic.backends.filesystem.installs import FilesystemInstalls, uploads
 from ecosemantic.backends.filesystem.reports import FilesystemReportRecords
 from ecosemantic.backends.filesystem.runs import FilesystemRuns
 from ecosemantic.backends.filesystem.systems import FilesystemSystemRecords
+from ecosemantic.backends.filesystem.templates import TEMPLATES_DIR, FilesystemTemplates
 from ecosemantic.compute.parameters import materialize
 from ecosemantic.conformance.calculation import GWP_METHOD, WIDGET
 from ecosemantic.conformance.data import CODES, FIXTURE_DB
 from ecosemantic.conformance.systems import fixture_system
+from ecosemantic.conformance.templates import TEMPLATE, committed, template_of
 from ecosemantic.engine.solver import DEFAULT_SOLVER
 from ecosemantic.errors import Unavailable
 from ecosemantic.installs.supervisor import LocalInstaller
@@ -33,6 +35,7 @@ from ecosemantic.model.refs import BackgroundRef
 from ecosemantic.package.resolver import InventoryResolver
 from ecosemantic.ports.types import System
 from ecosemantic.runs.supervisor import LocalLauncher
+from tests.memory_templates import MemoryTemplates
 
 
 @pytest.fixture
@@ -105,9 +108,11 @@ def test_building_a_context_removes_the_lock_files_of_ids_the_directories_do_not
     systems = tmp_path / "systems"
     (data / "installs" / "uploads").mkdir(parents=True)
     (systems / "runs").mkdir(parents=True)
+    (systems / "templates").mkdir(parents=True)
     orphans = [
         systems / f"{uuid.uuid4()}.lock",
         systems / "runs" / f"{uuid.uuid4()}.lock",
+        systems / "templates" / f"{uuid.uuid4()}.lock",
         data / "installs" / f"{uuid.uuid4()}.lock",
     ]
     for lock in orphans:
@@ -156,6 +161,22 @@ async def test_a_context_bound_from_a_folder_keeps_the_brand_under_the_systems_d
         context.close()
 
 
+async def test_a_context_bound_from_a_folder_keeps_templates_under_the_systems_directory(
+    bundle_dir: Path, tmp_path: Path
+) -> None:
+    systems = tmp_path / "systems"
+    systems.mkdir()
+    context = build_context(bundle_dir, systems)
+    try:
+        assert isinstance(context.templates, FilesystemTemplates)
+        record = committed(template_of())
+        await context.templates.commit(record, base=None)
+        assert (systems / TEMPLATES_DIR / str(TEMPLATE) / "template.json").is_file()
+        assert await FilesystemTemplates(systems).get(TEMPLATE) == record
+    finally:
+        context.close()
+
+
 def bound(
     bundle_dir: Path, systems: Path, released: Callable[[], None] | None = None
 ) -> ServerContext:
@@ -176,6 +197,7 @@ def bound(
         uploads_dir(bundle_dir),
         reports=FilesystemReportRecords(systems),
         brand=FilesystemBrand(systems),
+        templates=MemoryTemplates(),
         release=ports.close if released is None else released,
     )
 

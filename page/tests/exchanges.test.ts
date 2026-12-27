@@ -1,9 +1,13 @@
-import { splitBackgroundExchanges } from '@/editors/explorer/exchanges'
+import { amountTitle, splitBackgroundExchanges } from '@/editors/explorer/exchanges'
 import { describeUncertainty } from '@/lib/uncertainty'
 import backgroundProcess from './fixtures/background_process.json'
+import backgroundBoard from './fixtures/background_board.json'
+import backgroundLandfill from './fixtures/background_landfill.json'
 import type { BackgroundExchange, BackgroundProcess } from '@/api/types'
 
 const background = (backgroundProcess.value as BackgroundProcess).exchanges! as BackgroundExchange[]
+const board = (backgroundBoard.value as BackgroundProcess).exchanges! as BackgroundExchange[]
+const landfill = (backgroundLandfill.value as BackgroundProcess).exchanges! as BackgroundExchange[]
 
 describe('splitBackgroundExchanges', () => {
   const cutOff: BackgroundExchange = {
@@ -35,6 +39,30 @@ describe('splitBackgroundExchanges', () => {
     const split = splitBackgroundExchanges([cutOff, ...background])
     expect(split.inputs.map((e) => e.flow)).toEqual(['sand', 'electricity'])
     expect(split.inputs[0].cut_off).toBe('no provider for the input')
+  })
+
+  it('keeps a treatment reference first among the inputs', () => {
+    const treatmentReference: BackgroundExchange = { ...cutOff, cut_off: null, flow: 'scrap metal', reference: true, side: 'input', type: 'production' }
+    const taken: BackgroundExchange = { ...cutOff, cut_off: null, flow: 'wood', reference: false, side: 'input', type: 'product' }
+    const split = splitBackgroundExchanges([taken, treatmentReference])
+    expect(split.inputs.map((e) => e.flow)).toEqual(['scrap metal', 'wood'])
+    expect(split.inputs[0].reference).toBe(true)
+  })
+
+  it('puts the landfill fixture reference first among its inputs and its emission among the outputs', () => {
+    const split = splitBackgroundExchanges(landfill)
+    expect(split.inputs.map((e) => e.flow)).toEqual(['scrap metal'])
+    expect(split.inputs[0].reference).toBe(true)
+    expect(split.outputs.map((e) => e.flow)).toEqual(['Methane, fossil'])
+  })
+})
+
+describe('amountTitle', () => {
+  it('says an amount below zero runs against its supplier, the publisher credit or correction', () => {
+    const negative = board.find((exchange) => exchange.flow === 'electricity')!
+    expect(amountTitle(negative)).toBe("This amount runs against its supplier: the publisher's credit or correction.")
+    const positive = board.find((exchange) => exchange.flow === 'wood')!
+    expect(amountTitle(positive)).toBeUndefined()
   })
 })
 

@@ -79,7 +79,7 @@ def apply_scenario(product_system: ProductSystem, scenario: Scenario) -> Product
                 exchange.formula = f"({exchange.formula}) * {override.multiplier!r}"
             exchange.amount = exchange.amount * override.multiplier
         elif override.input is not None:
-            if exchange.type != "product":
+            if not exchange.supplied():
                 raise Invalid(f"only technosphere exchanges take an input swap: {exchange.name!r}")
             if override.name is None:
                 raise Invalid(

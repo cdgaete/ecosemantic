@@ -1,18 +1,76 @@
 {
   "hint": null,
   "value": {
+    "boundaries": [
+      {
+        "alias": "widget",
+        "counted": [
+          "Frame production",
+          "Assembly"
+        ],
+        "counted_avoided": [],
+        "counts_avoided": false,
+        "decided": true,
+        "separates_avoided": false,
+        "stages_out": [],
+        "taken": {
+          "m_bff077f3bd": []
+        },
+        "unmarked": []
+      },
+      {
+        "alias": "lighter",
+        "counted": [
+          "Frame production",
+          "Assembly"
+        ],
+        "counted_avoided": [],
+        "counts_avoided": false,
+        "decided": true,
+        "separates_avoided": false,
+        "stages_out": [],
+        "taken": {},
+        "unmarked": []
+      },
+      {
+        "alias": "avoided",
+        "counted": [],
+        "counted_avoided": [],
+        "counts_avoided": false,
+        "decided": true,
+        "separates_avoided": true,
+        "stages_out": [],
+        "taken": {},
+        "unmarked": []
+      },
+      {
+        "alias": "counted",
+        "counted": [],
+        "counted_avoided": [],
+        "counts_avoided": true,
+        "decided": true,
+        "separates_avoided": false,
+        "stages_out": [],
+        "taken": {},
+        "unmarked": []
+      }
+    ],
     "gates": [
       {
         "findings": [
           {
             "check": "hash_currency",
+            "check_label": "Hash currency",
             "detail": "every source is at its current hash",
-            "outcome": "pass"
+            "outcome": "pass",
+            "outcome_label": "passes"
           },
           {
             "check": "source_states",
+            "check_label": "Source states",
             "detail": "every source was read",
-            "outcome": "pass"
+            "outcome": "pass",
+            "outcome_label": "passes"
           }
         ],
         "form": "gate",
@@ -23,7 +81,8 @@
         "title": ""
       }
     ],
-    "id": "d7920d96-a1cf-43b3-8b82-071346c6a3e6",
+    "id": "5f224a75-ed47-493d-831d-d96186313c3d",
+    "incomplete": [],
     "narratives": [
       {
         "block_id": "read",
@@ -33,38 +92,183 @@
         "staleness": "none"
       }
     ],
+    "open": [],
     "passed": true,
-    "seq": 1,
+    "seq": 3,
     "sources": [
       {
         "alias": "widget",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "avoided": [],
+        "avoided_label": null,
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "counted": [
+          "Frame production",
+          "Assembly"
+        ],
+        "counts_avoided": false,
         "current": true,
-        "current_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "database": {
           "elementary_flows": "fixture-biosphere",
-          "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
           "name": "fixture",
           "revision": null,
           "scheme": "olca",
           "system_model": "unit process",
           "version": "1"
         },
+        "decided": true,
         "label": "widget",
+        "metadata": {
+          "boundary": "Cradle to gate",
+          "declared_unit": "one finished widget"
+        },
+        "name": "widget",
+        "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+        "quantity": 1.0,
+        "reason": null,
+        "reference_product": "widget",
+        "reported_separately": {
+          "avoided_products": null,
+          "label": "",
+          "stages": []
+        },
+        "role": "baseline",
+        "separates_avoided": false,
+        "short_hash": "209323\u202690d9",
+        "stages_out": [],
+        "state": "ok",
+        "unit": "unit",
+        "variant": null
+      },
+      {
+        "alias": "lighter",
+        "avoided": [],
+        "avoided_label": null,
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "counted": [
+          "Frame production",
+          "Assembly"
+        ],
+        "counts_avoided": false,
+        "current": true,
+        "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "database": {
+          "elementary_flows": "fixture-biosphere",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+          "name": "fixture",
+          "revision": null,
+          "scheme": "olca",
+          "system_model": "unit process",
+          "version": "1"
+        },
+        "decided": true,
+        "label": "lighter",
         "metadata": {},
         "name": "widget",
         "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
         "quantity": 1.0,
         "reason": null,
         "reference_product": "widget",
-        "role": "baseline",
-        "short_hash": "5e7cbc\u20267630",
+        "reported_separately": {
+          "avoided_products": null,
+          "label": "",
+          "stages": []
+        },
+        "role": "case",
+        "separates_avoided": false,
+        "short_hash": "209323\u202690d9",
+        "stages_out": [],
+        "state": "ok",
+        "unit": "unit",
+        "variant": "lighter"
+      },
+      {
+        "alias": "avoided",
+        "avoided": [
+          "steel, avoided",
+          "scrap, avoided"
+        ],
+        "avoided_label": "Avoided products",
+        "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+        "counted": [],
+        "counts_avoided": false,
+        "current": true,
+        "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+        "database": {
+          "elementary_flows": "fixture-biosphere",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+          "name": "fixture",
+          "revision": null,
+          "scheme": "olca",
+          "system_model": "unit process",
+          "version": "1"
+        },
+        "decided": true,
+        "label": "Words reported separately",
+        "metadata": {},
+        "name": "words",
+        "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+        "quantity": 1.0,
+        "reason": null,
+        "reference_product": "widget",
+        "reported_separately": {
+          "avoided_products": true,
+          "label": "",
+          "stages": []
+        },
+        "role": null,
+        "separates_avoided": true,
+        "short_hash": "5edba0\u20268bdb",
+        "stages_out": [],
+        "state": "ok",
+        "unit": "unit",
+        "variant": null
+      },
+      {
+        "alias": "counted",
+        "avoided": [
+          "steel, avoided",
+          "scrap, avoided"
+        ],
+        "avoided_label": null,
+        "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+        "counted": [],
+        "counts_avoided": true,
+        "current": true,
+        "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+        "database": {
+          "elementary_flows": "fixture-biosphere",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+          "name": "fixture",
+          "revision": null,
+          "scheme": "olca",
+          "system_model": "unit process",
+          "version": "1"
+        },
+        "decided": true,
+        "label": "Words counted",
+        "metadata": {},
+        "name": "words",
+        "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+        "quantity": 1.0,
+        "reason": null,
+        "reference_product": "widget",
+        "reported_separately": {
+          "avoided_products": false,
+          "label": "",
+          "stages": []
+        },
+        "role": null,
+        "separates_avoided": false,
+        "short_hash": "5edba0\u20268bdb",
+        "stages_out": [],
         "state": "ok",
         "unit": "unit",
         "variant": null
       }
     ],
-    "sources_current": 1
+    "sources_current": 4
   },
   "view_url": null
 }

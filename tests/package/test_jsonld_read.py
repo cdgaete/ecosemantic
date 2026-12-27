@@ -2,26 +2,45 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import uuid
 from pathlib import Path
 
 import pytest
 
+from ecosemantic.compute.parameters import materialize
+from ecosemantic.conformance.background import fixture_background
+from ecosemantic.conformance.data import (
+    FIXTURE_BIO,
+    FIXTURE_DATABASE,
+    FLOW_IDS,
+    GWP,
+)
 from ecosemantic.conformance.dict_resolver import DictResolver
 from ecosemantic.conformance.systems import (
     BACKGROUNDS,
     CO2,
+    DATABASE,
     ELEC_CH,
     FLOWS,
+    WATER_CH,
     ex,
     label_system,
     tshirt_labelled,
+    uid,
 )
+from ecosemantic.engine.calculation import Calculation
 from ecosemantic.errors import Invalid, NotFound
 from ecosemantic.model.canonical import content_hash
-from ecosemantic.model.entities import ProductSystem, Uncertainty
-from ecosemantic.model.refs import BackgroundRef
-from ecosemantic.package.jsonld import read_jsonld, write_jsonld
+from ecosemantic.model.entities import Method, Parameter, Process, ProductSystem, Uncertainty
+from ecosemantic.model.refs import (
+    BackgroundRef,
+    DemandItem,
+    ElementaryFlowRef,
+    ForegroundRef,
+    SystemRef,
+)
+from ecosemantic.package.jsonld import read_documents, read_jsonld, write_jsonld
 from ecosemantic.package.log import diff_product_systems
 from ecosemantic.package.sidecar import (
     ActivityRecord,
@@ -31,7 +50,7 @@ from ecosemantic.package.sidecar import (
     write_sidecar,
 )
 from ecosemantic.ports.records import Identities
-from ecosemantic.ports.resolver import BackgroundInfo
+from ecosemantic.ports.resolver import BackgroundInfo, FlowInfo
 from tests.package.test_jsonld_write import bounded
 
 
@@ -268,27 +287,109 @@ def _transport_flagged(
 
 
 @pytest.mark.parametrize(
-    "flags",
+    ("flags", "expected_type", "expected_avoided"),
     [
-        {"isInput": False, "flowType": "WASTE_FLOW"},
-        {"isInput": False, "isAvoidedProduct": True},
+        ({"isInput": False, "flowType": "WASTE_FLOW"}, "waste", False),
+        ({"isInput": False, "isAvoidedProduct": True}, "product", True),
     ],
     ids=["waste-output", "avoided-product"],
 )
-def test_a_waste_output_or_an_avoided_product_reads_as_a_negated_product_exchange(
-    product_system: ProductSystem, resolver: DictResolver, tmp_path: Path, flags: dict[str, object]
+def test_a_waste_output_or_an_avoided_product_reads_as_the_words_say(
+    product_system: ProductSystem,
+    resolver: DictResolver,
+    tmp_path: Path,
+    flags: dict[str, object],
+    expected_type: str,
+    expected_avoided: bool,
 ) -> None:
-    sidecar = _transport_flagged(product_system, resolver, tmp_path, flags)
+    sidecar = _transport_flagged(product_system, resolver, tmp_path, dict(flags))
     back = read_jsonld(tmp_path, sidecar)
     stated = product_system.process("tshirt").exchanges[3]
     read = back.process("tshirt").exchanges[3]
-    assert (read.type, read.amount, read.input) == ("product", -0.0005, stated.input)
-    assert stated.uncertainty is not None and read.uncertainty is not None
-    negated = stated.uncertainty.scaled(-1.0).params
-    assert read.uncertainty.params["negative"] is True and negated["negative"] is True
-    # the scale crosses exp and log on the way through openLCA's geometric deviation
-    assert read.uncertainty.params["scale"] == pytest.approx(negated["scale"])
-    assert read.uncertainty.params["loc"] == pytest.approx(negated["loc"])
+    assert (read.type, read.amount, read.input, read.avoided) == (
+        expected_type,
+        0.0005,
+        stated.input,
+        expected_avoided,
+    )
+    assert stated.uncertainty is not None and read.uncertainty == stated.uncertainty
+
+
+@pytest.mark.parametrize(
+    ("flags", "expected_type", "expected_avoided"),
+    [
+        (
+            {"isInput": True, "flowType": "WASTE_FLOW", "isAvoidedProduct": True},
+            "waste",
+            True,
+        ),
+        ({"isInput": True, "flowType": "WASTE_FLOW"}, "product", False),
+    ],
+    ids=["flagged-waste-input", "unflagged-waste-input"],
+)
+def test_a_waste_flow_input_reads_avoided_flagged_as_waste_and_otherwise_product(
+    product_system: ProductSystem,
+    resolver: DictResolver,
+    tmp_path: Path,
+    flags: dict[str, object],
+    expected_type: str,
+    expected_avoided: bool,
+) -> None:
+    sidecar = _transport_flagged(product_system, resolver, tmp_path, dict(flags))
+    back = read_jsonld(tmp_path, sidecar)
+    read = back.process("tshirt").exchanges[3]
+    assert (read.type, read.avoided, read.amount) == (expected_type, expected_avoided, 0.0005)
+
+
+def test_a_reference_output_of_a_waste_flow_does_not_make_its_process_treat_waste(
+    product_system: ProductSystem, resolver: DictResolver, tmp_path: Path
+) -> None:
+    tshirt = product_system.process("tshirt")
+    sidecar = _sidecar(product_system, write_jsonld(product_system, tmp_path, resolver))
+    path = tmp_path / "processes" / f"{tshirt.id}.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    reference = next(e for e in document["exchanges"] if e.get("isQuantitativeReference"))
+    reference["isInput"] = False
+    reference["flow"]["flowType"] = "WASTE_FLOW"
+    flow_path = tmp_path / "flows" / f"{reference['flow']['@id']}.json"
+    flow = json.loads(flow_path.read_text(encoding="utf-8"))
+    flow["flowType"] = "WASTE_FLOW"
+    flow_path.write_text(json.dumps(flow), encoding="utf-8")
+    path.write_text(json.dumps(document), encoding="utf-8")
+    back = read_jsonld(tmp_path, sidecar)
+    assert back.process("tshirt").treats_waste is False
+
+
+@pytest.mark.parametrize(
+    ("internal_id", "flow_name", "what"),
+    [
+        (1, "cotton t-shirt", "the quantitative reference"),
+        (5, "Carbon dioxide, fossil", "an elementary flow"),
+    ],
+    ids=["reference", "elementary"],
+)
+def test_is_avoided_product_on_a_reference_or_elementary_exchange_is_refused(
+    product_system: ProductSystem,
+    resolver: DictResolver,
+    tmp_path: Path,
+    internal_id: int,
+    flow_name: str,
+    what: str,
+) -> None:
+    tshirt = product_system.process("tshirt")
+    sidecar = _sidecar(product_system, write_jsonld(product_system, tmp_path, resolver))
+    path = tmp_path / "processes" / f"{tshirt.id}.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    exchange = next(e for e in document["exchanges"] if e["internalId"] == internal_id)
+    exchange["isAvoidedProduct"] = True
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(Invalid) as raised:
+        read_jsonld(tmp_path, sidecar)
+    message = str(raised.value)
+    assert str(internal_id) in message
+    assert flow_name in message
+    assert "cotton t-shirt, assembled" in message
+    assert what in message
 
 
 def test_a_product_output_neither_reference_nor_avoided_is_refused_as_a_co_product(
@@ -436,3 +537,296 @@ def test_two_suppliers_of_one_product_keep_their_own_supplier(
     assert inputs[("tshirt", "wind electricity")] == WIND_CH
     assert inputs[("yarn", "wind electricity")] == WIND_CH
     assert inputs[("fabric", "weaving electricity")] == ELEC_CH
+
+
+STAMP = re.compile(r'"lastChange": "[^"]*"')
+ROUNDTRIP_AMOUNT = 2.5
+FIXTURE_GWP = Method.of(GWP, "kg CO2-Eq", direction=None, caveat=None)
+
+
+def _untimed(documents: dict[str, str]) -> dict[str, str]:
+    return {path: STAMP.sub('"lastChange": ""', text) for path, text in documents.items()}
+
+
+def _uncertainty(kind: str) -> Uncertainty:
+    if kind == "triangular":
+        return Uncertainty(
+            type="triangular", params={"minimum": 1.0, "loc": ROUNDTRIP_AMOUNT, "maximum": 4.0}
+        )
+    params: dict[str, float] = {"loc": math.log(ROUNDTRIP_AMOUNT), "scale": 0.2}
+    if kind == "lognormal-bounds":
+        params.update(minimum=1.0, maximum=5.0)
+    return Uncertainty(type="lognormal", params=params)
+
+
+def _system(name: str, processes: list[Process], reference: Process) -> ProductSystem:
+    return ProductSystem(
+        id=uid("product_system", name),
+        name=name,
+        database=DATABASE,
+        processes=processes,
+        reference_process=reference.code,
+        parameters=[Parameter(name="rate", value=2.0)],
+    )
+
+
+@pytest.mark.parametrize("spread_kind", ["lognormal", "triangular", "lognormal-bounds"])
+@pytest.mark.parametrize("by", ["amount", "formula"])
+@pytest.mark.parametrize(
+    ("row", "type_", "avoided"),
+    [
+        ("waste", "waste", False),
+        ("waste-avoided", "waste", True),
+        ("product", "product", False),
+        ("product-avoided", "product", True),
+    ],
+)
+@pytest.mark.parametrize("supplier_kind", ["background", "foreground", "linked"])
+def test_each_table_row_round_trips_by_amount_or_formula_over_every_supplier(
+    supplier_kind: str,
+    row: str,
+    type_: str,
+    avoided: bool,
+    by: str,
+    spread_kind: str,
+    resolver: DictResolver,
+    tmp_path: Path,
+) -> None:
+    waste = row.startswith("waste")
+    code = "treatment" if waste else "maker"
+    product = "scrap" if waste else "product"
+    name = "scrap treatment" if waste else "part maker"
+    supplier = Process(
+        id=uid("act", code),
+        code=code,
+        name=name,
+        unit="kilogram",
+        location="GLO",
+        reference_product=product,
+        treats_waste=waste,
+        exchanges=[ex(code, 0, "production", product, 1.0, "kilogram")],
+    )
+    linked: dict[uuid.UUID, ProductSystem] = {}
+    extra: list[Process] = []
+    if supplier_kind == "background":
+        input_: BackgroundRef | ForegroundRef | SystemRef = WATER_CH
+    elif supplier_kind == "foreground":
+        input_ = ForegroundRef(code=code)
+        extra = [supplier]
+    else:
+        base = _system("supplier-systems", [supplier], supplier)
+        linked_system = base.model_copy(update={"hash": content_hash(base)})
+        linked = {linked_system.id: linked_system}
+        input_ = SystemRef(product_system_id=linked_system.id, at_hash=linked_system.hash)
+    formula = "rate * 1.25" if by == "formula" else None
+    main = Process(
+        id=uid("act", "main"),
+        code="main",
+        name="assembly",
+        unit="unit",
+        location="GLO",
+        reference_product="assembly",
+        exchanges=[
+            ex("main", 0, "production", "assembly", 1.0, "unit"),
+            ex(
+                "main",
+                1,
+                type_,
+                "flow",
+                ROUNDTRIP_AMOUNT,
+                "kilogram",
+                input_,
+                formula=formula,
+                uncertainty=_uncertainty(spread_kind),
+                avoided=avoided,
+            ),
+        ],
+    )
+    system = _system("round", [main, *extra], main)
+    identities = write_jsonld(system, tmp_path / "once", resolver, linked=linked)
+    back = read_jsonld(tmp_path / "once", _sidecar(system, identities))
+    assert back.model_dump(exclude={"hash"}) == system.model_dump(exclude={"hash"})
+    assert content_hash(back) == content_hash(system)
+    write_jsonld(back, tmp_path / "twice", resolver, linked=linked)
+    assert _untimed(read_documents(tmp_path / "twice")) == _untimed(
+        read_documents(tmp_path / "once")
+    )
+
+
+@pytest.mark.parametrize("spread_kind", ["lognormal", "triangular", "lognormal-bounds"])
+@pytest.mark.parametrize("by", ["amount", "formula"])
+def test_a_treatments_reference_round_trips_as_a_waste_flow_on_the_input_side(
+    by: str, spread_kind: str, resolver: DictResolver, tmp_path: Path
+) -> None:
+    formula = "rate * 1.25" if by == "formula" else None
+    treatment = Process(
+        id=uid("act", "sink"),
+        code="sink",
+        name="scrap treatment",
+        unit="kilogram",
+        location="GLO",
+        reference_product="scrap",
+        treats_waste=True,
+        exchanges=[
+            ex(
+                "sink",
+                0,
+                "production",
+                "scrap",
+                ROUNDTRIP_AMOUNT,
+                "kilogram",
+                formula=formula,
+                uncertainty=_uncertainty(spread_kind),
+            )
+        ],
+    )
+    system = _system("treatment", [treatment], treatment)
+    identities = write_jsonld(system, tmp_path / "once", resolver)
+    back = read_jsonld(tmp_path / "once", _sidecar(system, identities))
+    assert back.process("sink").treats_waste is True
+    assert back.model_dump(exclude={"hash"}) == system.model_dump(exclude={"hash"})
+    assert content_hash(back) == content_hash(system)
+    write_jsonld(back, tmp_path / "twice", resolver)
+    assert _untimed(read_documents(tmp_path / "twice")) == _untimed(
+        read_documents(tmp_path / "once")
+    )
+
+
+def _foreign_resolver() -> DictResolver:
+    return DictResolver(
+        {},
+        {
+            FLOW_IDS["co2"]: FlowInfo(
+                name="Carbon dioxide, fossil",
+                compartment="air",
+                sub_compartment=None,
+                unit="kilogram",
+                flow_type="emission",
+            )
+        },
+    )
+
+
+def _foreign_score(
+    system: ProductSystem, root: Path, demanded: str, tmp_path: Path
+) -> tuple[ProductSystem, float]:
+    identities = write_jsonld(system, root, _foreign_resolver())
+    sidecar = _sidecar(system, Identities(parameter_prefix=identities.parameter_prefix))
+    read = read_jsonld(root, sidecar)
+    materialised = materialize(read)
+    background_dir = tmp_path / "background"
+    background_dir.mkdir()
+    calculation = Calculation(fixture_background(background_dir))
+    main = next(p for p in materialised.processes if p.name == demanded)
+    solution = calculation.solve(
+        calculation.foreground(materialised, {}),
+        [DemandItem(ref=ForegroundRef(code=main.code), amount=1.0)],
+    )
+    score = float(calculation.scores(solution, [FIXTURE_GWP]).values()[0])
+    return materialised, score
+
+
+def test_a_foreign_avoided_product_by_formula_is_six_and_scores_as_a_credit(
+    tmp_path: Path,
+) -> None:
+    co2 = ElementaryFlowRef(database=FIXTURE_BIO, id=FLOW_IDS["co2"])
+    maker = Process(
+        id=uid("act", "foreign-maker"),
+        code="maker",
+        name="widget maker",
+        unit="unit",
+        location="GLO",
+        reference_product="widget",
+        exchanges=[
+            ex("foreign-maker", 0, "production", "widget", 1.0, "unit"),
+            ex("foreign-maker", 1, "elementary", "Carbon dioxide, fossil", 1.0, "kilogram", co2),
+        ],
+    )
+    main = Process(
+        id=uid("act", "foreign-main"),
+        code="assembly",
+        name="assembly",
+        unit="unit",
+        location="GLO",
+        reference_product="assembly",
+        exchanges=[
+            ex("foreign-main", 0, "production", "assembly", 1.0, "unit"),
+            ex(
+                "foreign-main",
+                1,
+                "product",
+                "widget avoided",
+                0.0,
+                "unit",
+                ForegroundRef(code="maker"),
+                formula="2 * 3",
+                avoided=True,
+            ),
+        ],
+    )
+    system = ProductSystem(
+        id=uid("product_system", "foreign-avoided"),
+        name="foreign avoided",
+        database=FIXTURE_DATABASE,
+        processes=[main, maker],
+        reference_process="assembly",
+    )
+    back, score = _foreign_score(system, tmp_path / "package", "assembly", tmp_path)
+    main_read = next(p for p in back.processes if p.name == "assembly")
+    avoided = next(e for e in main_read.exchanges if e.avoided)
+    assert (avoided.type, avoided.amount) == ("product", 6.0)
+    # the maker emits 1 kg CO2 per widget and 6 widgets are avoided
+    assert score == pytest.approx(-6.0)
+
+
+def test_a_foreign_waste_output_by_formula_is_six_sent_and_scores_as_a_burden(
+    tmp_path: Path,
+) -> None:
+    co2 = ElementaryFlowRef(database=FIXTURE_BIO, id=FLOW_IDS["co2"])
+    sink = Process(
+        id=uid("act", "foreign-sink"),
+        code="sink",
+        name="scrap treatment",
+        unit="kilogram",
+        location="GLO",
+        reference_product="scrap",
+        treats_waste=True,
+        exchanges=[
+            ex("foreign-sink", 0, "production", "scrap", 1.0, "kilogram"),
+            ex("foreign-sink", 1, "elementary", "Carbon dioxide, fossil", 1.0, "kilogram", co2),
+        ],
+    )
+    main = Process(
+        id=uid("act", "foreign-main"),
+        code="assembly",
+        name="assembly",
+        unit="unit",
+        location="GLO",
+        reference_product="assembly",
+        exchanges=[
+            ex("foreign-main", 0, "production", "assembly", 1.0, "unit"),
+            ex(
+                "foreign-main",
+                1,
+                "waste",
+                "scrap sent",
+                0.0,
+                "kilogram",
+                ForegroundRef(code="sink"),
+                formula="2 * 3",
+            ),
+        ],
+    )
+    system = ProductSystem(
+        id=uid("product_system", "foreign-waste"),
+        name="foreign waste",
+        database=FIXTURE_DATABASE,
+        processes=[main, sink],
+        reference_process="assembly",
+    )
+    back, score = _foreign_score(system, tmp_path / "package", "assembly", tmp_path)
+    main_read = next(p for p in back.processes if p.name == "assembly")
+    sent = next(e for e in main_read.exchanges if e.type == "waste")
+    assert (sent.avoided, sent.amount) == (False, 6.0)
+    # the treatment emits 1 kg CO2 per kilogram of scrap and 6 kg are sent
+    assert score == pytest.approx(6.0)

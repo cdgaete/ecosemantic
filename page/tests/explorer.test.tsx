@@ -9,6 +9,8 @@ import databases from './fixtures/databases.json'
 import elementaryFlow from './fixtures/elementary_flow.json'
 import elementaryFlows from './fixtures/elementary_flows.json'
 import backgroundProcess from './fixtures/background_process.json'
+import backgroundBoard from './fixtures/background_board.json'
+import backgroundLandfill from './fixtures/background_landfill.json'
 import explorerSummary from './fixtures/explorer_summary.json'
 import explorerSchemes from './fixtures/explorer_schemes.json'
 import explorerTree from './fixtures/explorer_tree.json'
@@ -42,6 +44,8 @@ const listed = explorerProcesses as Answer<Page<ProcessHit>>
 const compartments = explorerCompartments as Answer<Compartment[]>
 const compartmentFlows = explorerFlows as Answer<Page<ElementaryFlowHit>>
 const process = backgroundProcess as Answer<BackgroundProcess>
+const board = backgroundBoard as Answer<BackgroundProcess>
+const landfill = backgroundLandfill as Answer<BackgroundProcess>
 const hits = searchProcesses as unknown as Listing<ProcessHit>
 const flows = elementaryFlows as Answer<ElementaryFlow[]>
 const CARBON = (process.value.exchanges ?? []).find((exchange) => exchange.flow === 'Carbon dioxide, fossil')!.input!.id
@@ -286,6 +290,38 @@ it('says a database carries no classification and offers the whole-database sear
   fireEvent.change(rows.getByLabelText('Filter the processes'), { target: { value: 'steel' } })
   await waitFor(() => expect(readSearch.mock.calls.at(-1)?.[1].query).toBe('steel'))
   expect(await rows.findByText('steel production')).toBeInTheDocument()
+})
+
+it('keeps no top padding on a column that scrolls a pinned table', async () => {
+  const first = renderAt('/databases/fixture/units', <Screens />)
+  const units = await screen.findByRole('region', { name: 'Units' })
+  expect([...units.classList].filter((name) => /^(p|py|pt)-/.test(name))).toEqual([])
+  first.unmount()
+  readSchemes.mockResolvedValue({ hint: null, value: [], view_url: null })
+  renderAt('/databases/looped/datasets', <Screens />)
+  const empty = await screen.findByText(/carries no classification/)
+  const column = empty.closest('div')
+  expect(column).not.toBeNull()
+  expect([...column!.classList].filter((name) => /^(p|py|pt)-/.test(name))).toEqual([])
+})
+
+it('keeps no top padding on the explorer column wrappers', async () => {
+  renderAt(`/databases/fixture/processes/${process.value.ref.id}`, <Screens />)
+  const drawn = [
+    await screen.findByRole('navigation', { name: 'Classification' }),
+    await screen.findByRole('region', { name: 'Processes' }),
+    await screen.findByRole('region', { name: 'steel production' }),
+  ]
+  const columnOf = (element: HTMLElement) => {
+    let node = element.parentElement
+    while (node !== null && !node.classList.contains('@3xl:overflow-y-auto')) node = node.parentElement
+    return node
+  }
+  const wrappers = drawn.map(columnOf)
+  expect(wrappers.every((wrapper) => wrapper !== null)).toBe(true)
+  for (const wrapper of wrappers) {
+    expect([...wrapper!.classList].filter((name) => /^(p|py|pt)-/.test(name))).toEqual([])
+  }
 })
 
 it('opens /databases/fixture/processes/:ref on the datasets section with that process', async () => {
@@ -622,4 +658,41 @@ it("a listing is asked for its cursor's page once the person pages", async () =>
   fireEvent.click(await rows.findByRole('button', { name: 'Next page' }))
   await waitFor(() => expect(readUnderNode.mock.calls.at(-1)?.[2].cursor).toBe('cursor-1'))
   expect(readUnderNode.mock.calls.at(-1)?.[2].item).toBeUndefined()
+})
+
+it('tags a waste row on a dataset and keeps a negative amount with its credit title', async () => {
+  vi.mocked(api.backgroundProcess).mockResolvedValue(board)
+  renderAt(`/databases/fixture/processes/${board.value.ref.id}`, <Screens />)
+  const shown = await detail('fibreboard, from wood')
+  const outputs = shown.getByText('Outputs').closest('section')!
+  const wasteRow = within(outputs).getByText('scrap metal').closest('tr')!
+  expect(wasteRow.textContent).toContain('Waste')
+  const inputs = shown.getByText('Inputs').closest('section')!
+  const negative = within(inputs).getByText('-0.3')
+  expect(negative).toHaveAttribute('title', "This amount runs against its supplier: the publisher's credit or correction.")
+})
+
+it('tags a treatment dataset page and puts its reference first among its inputs in bold', async () => {
+  vi.mocked(api.backgroundProcess).mockResolvedValue(landfill)
+  renderAt(`/databases/fixture/processes/${landfill.value.ref.id}`, <Screens />)
+  const shown = await detail('scrap metal, to landfill')
+  expect(shown.getByText('Treats waste')).toBeInTheDocument()
+  const inputs = shown.getByText('Inputs').closest('section')!
+  const rows = within(inputs).getAllByRole('row').slice(1)
+  expect(rows[0].textContent).toContain('scrap metal')
+  expect(rows[0].className).toContain('font-semibold')
+})
+
+it('tags a treatment row after its name in the process listing without a column of its own', async () => {
+  const hit: ProcessHit = { ...listed.value.items[0], name: 'scrap metal, to landfill', reference_product: 'scrap metal', treats_waste: true }
+  readUnderNode.mockResolvedValue({ ...listed, value: { ...listed.value, items: [hit] } })
+  renderAt('/databases/fixture/datasets?node=24', <Screens />)
+  const rows = await listing()
+  const link = await rows.findByRole('link', { name: 'scrap metal, to landfill' })
+  const row = link.closest('tr')!
+  const tag = within(row).getByText('Treats waste')
+  expect(link.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(tag.parentElement).toBe(link.parentElement)
+  expect(tag.parentElement?.className).not.toContain('flex')
+  expect(rows.queryByRole('columnheader', { name: 'Treats waste' })).toBeNull()
 })

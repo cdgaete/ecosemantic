@@ -4,49 +4,78 @@
 <meta charset="utf-8">
 <title>Inventory</title>
 <style>
-  :root { color-scheme: light dark; font: 13px var(--font-sans, system-ui, sans-serif); background: var(--color-background-primary, Canvas); color: var(--color-text-primary, CanvasText); }
-  body { margin: 0; padding: 12px; }
-  h1 { font-size: 14px; margin: 0 0 8px; }
-  #status { font-size: 12px; margin: 0 0 8px; color: var(--color-text-secondary, #6b7280); }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--color-border-primary, rgba(128,128,128,.3)); }
-  th { cursor: pointer; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  a { color: inherit; }
-  footer { margin-top: 10px; font-size: 12px; color: var(--color-text-secondary, #6b7280); }
+  /* common style */
 </style>
 </head>
 <body>
 <h1 id="title">Inventory</h1>
 <p id="status" hidden></p>
-<div id="view"></div>
+<div id="view" class="parts"></div>
+<div id="actions"></div>
 <footer id="footer"></footer>
 <script>
 /* common */
-  let rows = [], sortKey = "name", ascending = true;
-  function table() {
-    const sorted = rows.slice().sort((a, b) => {
-      const x = a[sortKey], y = b[sortKey];
-      const order = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
-      return ascending ? order : -order;
-    });
-    const body = sorted.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.compartment)}</td><td class="num">${fmt(r.amount)}</td><td>${esc(r.unit)}</td><td>${r.source ? esc(r.source.code) : ""}</td></tr>`).join("");
-    document.getElementById("view").innerHTML = `<table><tr>` +
-      `<th data-key="name">Flow</th><th data-key="compartment">Compartment</th><th class="num" data-key="amount">Amount</th><th data-key="unit">Unit</th><th>Dominant process</th></tr>${body}</table>`;
-    document.querySelectorAll("th[data-key]").forEach((th) => th.onclick = () => {
-      const key = th.dataset.key;
-      ascending = key === sortKey ? !ascending : true;
-      sortKey = key;
-      table();
-    });
+  let shown = null, landFocus = false;
+  function partsOf(body, all) {
+    return [
+      factsOf(body),
+      warningsOf(body),
+      rowsOf(body, all ? body.rows.length : 20),
+      notesOf(body),
+    ].join("");
   }
-  function render(content) {
-    rows = content.items || [];
-    document.getElementById("title").innerHTML = esc(`Inventory: ${rows.length} rows${content.has_more ? ", more on the next page" : ""}`);
-    table();
-    const footer = document.getElementById("footer");
-    footer.innerHTML = content.view_url ? `<a href="#" id="open">Open the product system in the browser</a>` : "";
-    if (content.view_url) document.getElementById("open").onclick = (e) => { e.preventDefault(); openLink(content.view_url); };
+  function focusRow() {
+    if (shown.focus === null) return;
+    const row = document.querySelectorAll("#view table.rows th[scope='row']")[shown.focus];
+    if (row !== undefined) row.focus();
+    shown.focus = null;
+  }
+  function draw() {
+    const content = shown.content;
+    const panel = shown.panel;
+    const body = panel.body;
+    document.getElementById("view").innerHTML = partsOf(body, shown.all);
+    const showAll = !shown.all && body.rows.length > 20 ? {
+      words: "Show all",
+      press: () => {
+        shown.all = true;
+        shown.focus = 20;
+        draw();
+      },
+    } : null;
+    const next = panel.again === null || panel.again === undefined ? null : {
+      words: "Next page",
+      disabled: shown.nextOut,
+      press: (event) => {
+        if (shown.nextOut) return;
+        shown.nextOut = true;
+        const button = event.currentTarget;
+        button.disabled = true;
+        say("Working…");
+        call(panel.again.name, panel.again.arguments).then((result) => {
+          shown.nextOut = false;
+          landFocus = true;
+          received(result);
+        }).catch((error) => {
+          shown.nextOut = false;
+          say(error.message);
+          const current = Array.from(document.querySelectorAll("#actions button")).find((one) => one.textContent === "Next page");
+          if (current !== undefined) current.disabled = false;
+        });
+      },
+    };
+    actionsOf([openInBrowser(content.view_url), showAll, next], "");
+    focusRow();
+  }
+  function render(content, panel) {
+    const focusAt = landFocus ? 0 : null;
+    landFocus = false;
+    const drew = drawnOf(panel, content, (body) => {
+      shown = { content, panel, all: false, nextOut: false, focus: focusAt };
+      return partsOf(body, false);
+    });
+    if (!drew) return;
+    draw();
   }
 </script>
 </body>

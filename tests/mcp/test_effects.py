@@ -39,3 +39,8 @@ async def test_the_computes_are_the_calculations_the_run_and_the_report_reads(
     assert effects["delete_process"] == "delete"
     assert effects["export_product_system"] == "write"
     assert effects["export_tables"] == "write"
+    assert effects["list_report_templates"] == "read"
+    assert effects["get_report_template"] == "read"
+    assert effects["create_report_template"] == "write"
+    assert effects["update_report_template"] == "write"
+    assert effects["add_template_sections"] == "write"

@@ -3,7 +3,7 @@ import { menus, type MenuContext, type MenuItem } from '@/window/menus'
 const nothing = (): void => undefined
 
 function context(patch: Partial<MenuContext>): MenuContext {
-  return { systemId: null, resultOpen: false, openRequests: 0, theme: 'dark', inspector: 'open', inspectorShown: true, openInspector: nothing, closeInspector: nothing, toggleWidened: nothing, openNavigation: nothing, importFile: nothing, downloadResult: nothing, pinResult: nothing, setTheme: nothing, newRequest: nothing, reorganise: nothing, resetLayout: nothing, ...patch }
+  return { systemId: null, resultOpen: false, resultWidened: false, toggleResultWidened: nothing, openRequests: 0, theme: 'dark', inspector: 'open', inspectorShown: true, openInspector: nothing, closeInspector: nothing, toggleWidened: nothing, openNavigation: nothing, importFile: nothing, downloadResult: nothing, pinResult: nothing, setTheme: nothing, newRequest: nothing, reorganise: nothing, resetLayout: nothing, openAccount: null, ...patch }
 }
 
 function seek(items: MenuItem[], key: string): MenuItem | null {
@@ -63,9 +63,24 @@ describe('menus', () => {
     expect(ran).toHaveBeenCalled()
   })
 
+  it('offer widening the result only while one is open', () => {
+    expect(find(all({ systemId: 's1' }), 'result-widen').disabled).toBe(true)
+    expect(find(all({ systemId: 's1', resultOpen: true }), 'result-widen').disabled).toBe(false)
+    expect(find(all({ systemId: 's1', resultOpen: true, resultWidened: true }), 'result-widen').label).toBe('Return the result to width')
+  })
+
   it('open the list of product systems from File', () => {
     expect(find(all({}), 'all-systems').to).toBe('/')
     expect(find(all({}), 'all-systems').disabled).toBeFalsy()
+  })
+
+  it('open the report templates from File right after Brand…', () => {
+    const file = menus(context({})).find((menu) => menu.label === 'File')
+    const labels = (file?.items ?? []).map((item) => item.label)
+    expect(labels.indexOf('Report templates…')).toBe(labels.indexOf('Brand…') + 1)
+    expect(find(all({}), 'templates').label).toBe('Report templates…')
+    expect(find(all({}), 'templates').to).toBe('/templates')
+    expect(find(all({}), 'templates').disabled).toBeFalsy()
   })
 
   it('open the calculation on the type the item names', () => {
@@ -95,5 +110,15 @@ describe('menus', () => {
 
   it('count the open requests', () => {
     expect(find(all({ systemId: 's1', openRequests: 2 }), 'open-requests').label).toBe('Open requests (2)')
+  })
+
+  it('offers the six account destinations only where the server names an account', () => {
+    const openAccount = vi.fn()
+    const offered = find(all({ openAccount }), 'account')
+    expect(offered.label).toBe('Account')
+    expect(offered.items?.map((item) => item.label)).toEqual(['Profile', 'Organisations', 'Engines', 'Connected apps', 'Security', 'Setup guide'])
+    offered.items?.find((item) => item.label === 'Engines')?.run?.()
+    expect(openAccount).toHaveBeenCalledWith('engines')
+    expect(seek(all({ openAccount: null }), 'account')).toBeNull()
   })
 })

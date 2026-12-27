@@ -167,7 +167,7 @@ def test_a_distribution_centred_on_zero_cannot_follow_an_amount() -> None:
 
 
 def test_production_exchange_carries_no_input_and_a_nonzero_amount() -> None:
-    Exchange(id=uuid.uuid4(), type="production", name="p", amount=-1.0, unit="kilogram")
+    Exchange(id=uuid.uuid4(), type="production", name="p", amount=1.0, unit="kilogram")
     with pytest.raises(ValidationError):
         Exchange(id=uuid.uuid4(), type="production", name="p", amount=0.0, unit="kilogram")
     with pytest.raises(ValidationError):
@@ -409,3 +409,50 @@ def test_a_link_is_a_pinned_product_input(
             ProductSystem.model_validate(_with_link(product_system, code, bad))
     with pytest.raises(ValidationError, match="scenario cannot"):
         ExchangeOverride(exchange_id=uuid.uuid4(), input=link)
+
+
+def test_an_avoided_mark_is_refused_on_a_production_and_on_an_elementary_exchange() -> None:
+    with pytest.raises(ValidationError, match="this exchange is production"):
+        Exchange(
+            id=uuid.uuid4(), type="production", name="p", amount=1.0, unit="kilogram", avoided=True
+        )
+    with pytest.raises(ValidationError, match="this exchange is elementary"):
+        Exchange(
+            id=uuid.uuid4(),
+            type="elementary",
+            name="co2",
+            amount=1.0,
+            unit="kilogram",
+            input=ElementaryFlowRef(database="b", id="f"),
+            avoided=True,
+        )
+
+
+def test_a_waste_is_refused_without_a_supplier() -> None:
+    with pytest.raises(ValidationError, match="a technosphere exchange needs a process reference"):
+        Exchange(id=uuid.uuid4(), type="waste", name="scrap", amount=8.0, unit="kilogram")
+
+
+def test_supplied_is_what_names_a_supplier() -> None:
+    ref = BackgroundRef(database="d", id="x")
+    supplier = Exchange(
+        id=uuid.uuid4(), type="product", name="heat", amount=1.0, unit="kilogram", input=ref
+    )
+    waste = Exchange(
+        id=uuid.uuid4(), type="waste", name="scrap", amount=1.0, unit="kilogram", input=ref
+    )
+    production = Exchange(id=uuid.uuid4(), type="production", name="p", amount=1.0, unit="kilogram")
+    elementary = Exchange(
+        id=uuid.uuid4(),
+        type="elementary",
+        name="co2",
+        amount=1.0,
+        unit="kilogram",
+        input=ElementaryFlowRef(database="b", id="f"),
+    )
+    assert [e.supplied() for e in (supplier, waste, production, elementary)] == [
+        True,
+        True,
+        False,
+        False,
+    ]

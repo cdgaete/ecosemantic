@@ -4,18 +4,17 @@ answers."""
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Protocol, runtime_checkable
+from typing import Annotated, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from ecosemantic.errors import Invalid, NotFound
+from ecosemantic.ports.images import ImageKind, image_kind
 
-LogoKind = Literal["png", "jpeg"]
+LogoKind = ImageKind
 LOGO_BYTES = 2_000_000
 LOGO_MEDIA: dict[LogoKind, str] = {"png": "image/png", "jpeg": "image/jpeg"}
 LOGO_FILES: dict[LogoKind, str] = {"png": "logo.png", "jpeg": "logo.jpg"}
-PNG_HEAD = b"\x89PNG\r\n\x1a\n"
-JPEG_HEAD = b"\xff\xd8\xff"
 Colour = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
 
 
@@ -46,11 +45,7 @@ def logo_kind(content: bytes) -> LogoKind:
         raise Invalid(
             f"a logo of {len(content)} bytes is longer than the {LOGO_BYTES} bytes a logo holds"
         )
-    if content.startswith(PNG_HEAD):
-        return "png"
-    if content.startswith(JPEG_HEAD):
-        return "jpeg"
-    raise Invalid(f"a logo of {content[:8]!r} is neither a PNG nor a JPEG")
+    return image_kind(content, "a logo")
 
 
 def no_logo() -> NotFound:

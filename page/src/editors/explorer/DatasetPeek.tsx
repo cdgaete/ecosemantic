@@ -1,5 +1,6 @@
 import { useLocation, useParams } from 'react-router-dom'
 import { useBackgroundProcess } from '@/api/queries'
+import { TreatsWaste } from '@/editors/TreatsWaste'
 import { paths } from '@/lib/paths'
 import { AppLink } from '@/lib/router'
 import { EditorHeader } from '@/window/EditorHeader'
@@ -19,11 +20,12 @@ export function DatasetPeek() {
   const database = params.database ?? ''
   const ref = params['*'] ?? ''
   const location = useLocation()
-  const name = useBackgroundProcess(database, ref).data?.value.name ?? ''
+  const read = useBackgroundProcess(database, ref).data?.value
+  const name = read?.name ?? ''
   useEditorTab({ id: `dataset:${database}:${ref}`, kind: 'explorer', title: `Dataset: ${name}`, path: location.pathname })
   return (
     <>
-      <EditorHeader icon="product" page="Dataset" entity={name} />
+      <EditorHeader icon="product" page="Dataset" entity={name} tag={read?.treats_waste === true ? <TreatsWaste /> : null} />
       <div className="flex min-w-0 flex-col px-4 pb-3">
         <SupplierReturn className="pt-2" />
         <AppLink to={paths.background(database, ref)} className="self-start text-xs text-accent hover:underline">

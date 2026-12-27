@@ -1,0 +1,438 @@
+{
+  "_meta": {
+    "ecosemantic/panel": {
+      "again": null,
+      "body": {
+        "charts": [],
+        "facts": [
+          "per 1 unit widget",
+          "Base case",
+          "gwp: Climate change",
+          "fixture"
+        ],
+        "headline": {
+          "printed": "4.158",
+          "unit": "kg CO2-Eq"
+        },
+        "notes": [
+          "The tree goes deeper than the levels shown."
+        ],
+        "rows": [
+          {
+            "key": "n1",
+            "label": "widget assembly [GLO]",
+            "level": 0,
+            "printed": "4.158",
+            "separate": false,
+            "share": "100.00 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n2",
+            "label": "frame production [GLO]",
+            "level": 1,
+            "printed": "1.668",
+            "separate": false,
+            "share": "40.12 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n3",
+            "label": "steel production [GLO]",
+            "level": 2,
+            "printed": "1.668",
+            "separate": false,
+            "share": "40.12 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n4",
+            "label": "electricity production [GLO]",
+            "level": 3,
+            "printed": "1.200",
+            "separate": false,
+            "share": "28.86 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n5",
+            "label": "Carbon dioxide, fossil [air]",
+            "level": 3,
+            "printed": "0.3000",
+            "separate": false,
+            "share": "7.22 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n6",
+            "label": "Methane, fossil [air]",
+            "level": 3,
+            "printed": "0.1680",
+            "separate": false,
+            "share": "4.04 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n7",
+            "label": "steel production [GLO]",
+            "level": 1,
+            "printed": "1.390",
+            "separate": false,
+            "share": "33.43 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n8",
+            "label": "electricity production [GLO]",
+            "level": 2,
+            "printed": "1.000",
+            "separate": false,
+            "share": "24.05 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n9",
+            "label": "Carbon dioxide, fossil [air]",
+            "level": 3,
+            "printed": "1.000",
+            "separate": false,
+            "share": "24.05 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n10",
+            "label": "Carbon dioxide, fossil [air]",
+            "level": 2,
+            "printed": "0.2500",
+            "separate": false,
+            "share": "6.01 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n11",
+            "label": "Methane, fossil [air]",
+            "level": 2,
+            "printed": "0.1400",
+            "separate": false,
+            "share": "3.37 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n12",
+            "label": "electricity production [GLO]",
+            "level": 1,
+            "printed": "1.000",
+            "separate": false,
+            "share": "24.05 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n13",
+            "label": "Carbon dioxide, fossil [air]",
+            "level": 2,
+            "printed": "1.000",
+            "separate": false,
+            "share": "24.05 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n14",
+            "label": "Carbon dioxide, fossil [air]",
+            "level": 1,
+            "printed": "0.1000",
+            "separate": false,
+            "share": "2.41 %",
+            "under": "",
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "rows_heading": "Along the supply chain",
+        "title": "widget",
+        "warnings": [],
+        "words": {
+          "amount": "Amount",
+          "appendix": "Appendix",
+          "base": "Base",
+          "case": "Case",
+          "central": "central 95 %",
+          "change": "Change",
+          "contents": "Contents",
+          "continued": "continued",
+          "draft_version": "Draft \u00b7 version",
+          "figure": "Figure",
+          "median": "Median",
+          "reported": "Reported",
+          "running": "Running total",
+          "share": "Share",
+          "sources": "Sources",
+          "stage": "Stage",
+          "supplies": "Supplies",
+          "table": "Table",
+          "total": "Total",
+          "variation": "Change",
+          "version": "version"
+        }
+      },
+      "place": "This computer",
+      "reports": "some",
+      "result": "the contribution by path to the impact of widget (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9) by gwp > climate change > GWP100, case Base case"
+    }
+  },
+  "structuredContent": {
+    "hint": null,
+    "value": {
+      "at_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+      "by": "path",
+      "credit_inside": [],
+      "credit_loops": [],
+      "database": {
+        "elementary_flows": "fixture-biosphere",
+        "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+        "name": "fixture",
+        "revision": null,
+        "scheme": "olca",
+        "system_model": "unit process",
+        "version": "1"
+      },
+      "linked_credit_loops": [],
+      "method": {
+        "caveat": null,
+        "direction": null,
+        "id": "m_bff077f3bd",
+        "impact_category": "climate change",
+        "impact_method": "gwp",
+        "indicator": "GWP100",
+        "spec": "fixture > gwp > climate change > GWP100",
+        "tuple": [
+          "fixture",
+          "gwp",
+          "climate change",
+          "GWP100"
+        ],
+        "unit": "kg CO2-Eq"
+      },
+      "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "fraction": 0.2886002886002886,
+                    "kind": "process",
+                    "level": 3,
+                    "location": "GLO",
+                    "name": "electricity production",
+                    "ref": {
+                      "database": "fixture",
+                      "id": "4a018168-2ca8-56de-a7f7-c7ce8f6a5040_81c36885-6d13-58e3-ba9a-869123a0f84c",
+                      "kind": "background"
+                    },
+                    "score": 1.2
+                  },
+                  {
+                    "children": [],
+                    "fraction": 0.07215007215007214,
+                    "kind": "elementary_flow",
+                    "level": 3,
+                    "location": "air",
+                    "name": "Carbon dioxide, fossil",
+                    "ref": {
+                      "database": "fixture-biosphere",
+                      "id": "7033761e-a295-5042-bedc-164a1623396b",
+                      "kind": "elementary_flow"
+                    },
+                    "score": 0.3
+                  },
+                  {
+                    "children": [],
+                    "fraction": 0.0404040404040404,
+                    "kind": "elementary_flow",
+                    "level": 3,
+                    "location": "air",
+                    "name": "Methane, fossil",
+                    "ref": {
+                      "database": "fixture-biosphere",
+                      "id": "0c722450-3926-581f-8be4-c0360f458cde",
+                      "kind": "elementary_flow"
+                    },
+                    "score": 0.168
+                  }
+                ],
+                "fraction": 0.40115440115440115,
+                "kind": "process",
+                "level": 2,
+                "location": "GLO",
+                "name": "steel production",
+                "ref": {
+                  "database": "fixture",
+                  "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+                  "kind": "background"
+                },
+                "score": 1.6680000000000001
+              }
+            ],
+            "fraction": 0.40115440115440115,
+            "kind": "process",
+            "level": 1,
+            "location": "GLO",
+            "name": "frame production",
+            "ref": {
+              "code": "frame",
+              "kind": "foreground"
+            },
+            "score": 1.6680000000000001
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "fraction": 0.2405002405002405,
+                    "kind": "elementary_flow",
+                    "level": 3,
+                    "location": "air",
+                    "name": "Carbon dioxide, fossil",
+                    "ref": {
+                      "database": "fixture-biosphere",
+                      "id": "7033761e-a295-5042-bedc-164a1623396b",
+                      "kind": "elementary_flow"
+                    },
+                    "score": 1.0
+                  }
+                ],
+                "fraction": 0.2405002405002405,
+                "kind": "process",
+                "level": 2,
+                "location": "GLO",
+                "name": "electricity production",
+                "ref": {
+                  "database": "fixture",
+                  "id": "4a018168-2ca8-56de-a7f7-c7ce8f6a5040_81c36885-6d13-58e3-ba9a-869123a0f84c",
+                  "kind": "background"
+                },
+                "score": 1.0
+              },
+              {
+                "children": [],
+                "fraction": 0.06012506012506012,
+                "kind": "elementary_flow",
+                "level": 2,
+                "location": "air",
+                "name": "Carbon dioxide, fossil",
+                "ref": {
+                  "database": "fixture-biosphere",
+                  "id": "7033761e-a295-5042-bedc-164a1623396b",
+                  "kind": "elementary_flow"
+                },
+                "score": 0.25
+              },
+              {
+                "children": [],
+                "fraction": 0.03367003367003367,
+                "kind": "elementary_flow",
+                "level": 2,
+                "location": "air",
+                "name": "Methane, fossil",
+                "ref": {
+                  "database": "fixture-biosphere",
+                  "id": "0c722450-3926-581f-8be4-c0360f458cde",
+                  "kind": "elementary_flow"
+                },
+                "score": 0.14
+              }
+            ],
+            "fraction": 0.3342953342953343,
+            "kind": "process",
+            "level": 1,
+            "location": "GLO",
+            "name": "steel production",
+            "ref": {
+              "database": "fixture",
+              "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+              "kind": "background"
+            },
+            "score": 1.3900000000000001
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "fraction": 0.2405002405002405,
+                "kind": "elementary_flow",
+                "level": 2,
+                "location": "air",
+                "name": "Carbon dioxide, fossil",
+                "ref": {
+                  "database": "fixture-biosphere",
+                  "id": "7033761e-a295-5042-bedc-164a1623396b",
+                  "kind": "elementary_flow"
+                },
+                "score": 1.0
+              }
+            ],
+            "fraction": 0.2405002405002405,
+            "kind": "process",
+            "level": 1,
+            "location": "GLO",
+            "name": "electricity production",
+            "ref": {
+              "database": "fixture",
+              "id": "4a018168-2ca8-56de-a7f7-c7ce8f6a5040_81c36885-6d13-58e3-ba9a-869123a0f84c",
+              "kind": "background"
+            },
+            "score": 1.0
+          },
+          {
+            "children": [],
+            "fraction": 0.02405002405002405,
+            "kind": "elementary_flow",
+            "level": 1,
+            "location": "air",
+            "name": "Carbon dioxide, fossil",
+            "ref": {
+              "database": "fixture-biosphere",
+              "id": "7033761e-a295-5042-bedc-164a1623396b",
+              "kind": "elementary_flow"
+            },
+            "score": 0.1
+          }
+        ],
+        "fraction": 1.0,
+        "kind": "process",
+        "level": 0,
+        "location": "GLO",
+        "name": "widget assembly",
+        "ref": {
+          "code": "widget",
+          "kind": "foreground"
+        },
+        "score": 4.158
+      },
+      "total": {
+        "method_id": "m_bff077f3bd",
+        "unit": "kg CO2-Eq",
+        "value": 4.158
+      },
+      "truncated": true,
+      "variant": null
+    },
+    "view_url": null
+  }
+}

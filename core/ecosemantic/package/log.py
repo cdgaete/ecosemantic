@@ -21,10 +21,21 @@ _ACTIVITY_FIELDS = (
     "unit",
     "location",
     "reference_product",
+    "treats_waste",
     "comment",
     "metadata",
 )
-_EXCHANGE_FIELDS = ("type", "name", "amount", "unit", "input", "formula", "comment", "uncertainty")
+_EXCHANGE_FIELDS = (
+    "type",
+    "name",
+    "amount",
+    "unit",
+    "input",
+    "formula",
+    "comment",
+    "uncertainty",
+    "avoided",
+)
 _PARAMETER_FIELDS = ("value", "formula", "unit", "description", "uncertainty")
 _PROJECT_FIELDS = ("name", "description", "notes", "database", "reference_process", "protected")
 

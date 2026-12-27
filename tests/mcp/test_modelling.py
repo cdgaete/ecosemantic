@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 
 import pytest
 from fastmcp import Client, FastMCP
@@ -404,3 +405,359 @@ async def test_a_distribution_on_an_exchange_reading_an_uncertain_parameter_is_r
         message = str(refused["message"])
         assert "reads the uncertain parameters ['cap_mass']" in message
         assert "an amount takes one spread: remove one of them" in message
+
+
+async def test_the_words_survive_a_read_and_its_log_entry(
+    full_server: FastMCP, bottle: str
+) -> None:
+    async with Client(full_server) as client:
+        made = (
+            await client.call_tool(
+                "create_process",
+                {
+                    "product_system_id": bottle,
+                    "code": "sink",
+                    "name": "scrap treatment",
+                    "unit": "kilogram",
+                    "reference_product": "scrap",
+                    "treats_waste": True,
+                },
+            )
+        ).structured_content
+        assert made["value"]["treats_waste"] is True
+        logged = (
+            await client.call_tool("get_product_system_log", {"product_system_id": bottle})
+        ).structured_content["items"]
+        added_process = next(
+            c
+            for entry in logged
+            for c in entry["changes"]
+            if c["entity"] == "process" and c["op"] == "add"
+        )
+        assert added_process["after"]["treats_waste"] is True
+        changed = (
+            await client.call_tool(
+                "update_process",
+                {"product_system_id": bottle, "code": "sink", "treats_waste": False},
+            )
+        ).structured_content
+        assert changed["value"]["treats_waste"] is False
+        field = next(c for c in changed["entry"]["changes"] if c["field"] == "treats_waste")
+        assert (field["before"], field["after"]) == (True, False)
+        await _process(client, bottle, "maker", "kilogram")
+        waste = (
+            await client.call_tool(
+                "create_exchange",
+                {
+                    "product_system_id": bottle,
+                    "code": "maker",
+                    "type": "waste",
+                    "amount": 8.0,
+                    "avoided": True,
+                    "input": {
+                        "kind": "background",
+                        "database": FIXTURE_DB,
+                        "id": CODES["landfill"],
+                    },
+                },
+            )
+        ).structured_content
+        assert waste["value"]["type"] == "waste" and waste["value"]["avoided"] is True
+        logged = (
+            await client.call_tool("get_product_system_log", {"product_system_id": bottle})
+        ).structured_content["items"]
+        added_exchange = next(
+            c
+            for entry in logged
+            for c in entry["changes"]
+            if c["entity"] == "exchange" and c["op"] == "add" and c["id"] == waste["value"]["id"]
+        )
+        assert added_exchange["after"]["type"] == "waste"
+        assert added_exchange["after"]["avoided"] is True
+        patched = (
+            await client.call_tool(
+                "update_exchange",
+                {
+                    "product_system_id": bottle,
+                    "exchange_id": waste["value"]["id"],
+                    "avoided": False,
+                },
+            )
+        ).structured_content
+        assert patched["value"]["avoided"] is False
+        avoided_change = next(c for c in patched["entry"]["changes"] if c["field"] == "avoided")
+        assert (avoided_change["before"], avoided_change["after"]) == (True, False)
+        whole = (
+            await client.call_tool(
+                "get_product_system", {"product_system_id": bottle, "detail": "full"}
+            )
+        ).structured_content["value"]
+        assert next(p for p in whole["processes"] if p["code"] == "sink")["treats_waste"] is False
+        exchange = next(
+            e for p in whole["processes"] for e in p["exchanges"] if e["id"] == waste["value"]["id"]
+        )
+        assert exchange["type"] == "waste" and exchange["avoided"] is False
+
+
+async def test_exchange_types_must_agree_through_the_tools(
+    full_server: FastMCP, bottle: str
+) -> None:
+    async with Client(full_server) as client:
+        await _process(client, bottle, "maker", "kilogram")
+        product = await _error(
+            client,
+            "create_exchange",
+            {
+                "product_system_id": bottle,
+                "code": "maker",
+                "type": "product",
+                "amount": 1.0,
+                "input": {"kind": "background", "database": FIXTURE_DB, "id": CODES["landfill"]},
+            },
+        )
+        assert product["error"] == "invalid"
+        assert "'scrap metal, to landfill' treats waste" in str(product["message"])
+        assert "type waste" in str(product["message"])
+        waste = await _error(
+            client,
+            "create_exchange",
+            {
+                "product_system_id": bottle,
+                "code": "maker",
+                "type": "waste",
+                "amount": 1.0,
+                "input": {"kind": "background", "database": FIXTURE_DB, "id": CODES["steel"]},
+            },
+        )
+        assert waste["error"] == "invalid"
+        assert "'steel production' makes a product" in str(waste["message"])
+        assert "type product" in str(waste["message"])
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": bottle,
+                "code": "burn",
+                "name": "Combustion of magazines",
+                "unit": "kilogram",
+                "reference_product": "magazines",
+                "treats_waste": True,
+            },
+        )
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": bottle,
+                "code": "mine",
+                "name": "aluminium scrap, new",
+                "unit": "kilogram",
+                "reference_product": "aluminium",
+            },
+        )
+        foreground = await _error(
+            client,
+            "create_exchange",
+            {
+                "product_system_id": bottle,
+                "code": "maker",
+                "type": "product",
+                "amount": 1.0,
+                "input": {"kind": "foreground", "code": "burn"},
+            },
+        )
+        assert "'Combustion of magazines' treats waste" in str(foreground["message"])
+        assert "type waste" in str(foreground["message"])
+        product = await _error(
+            client,
+            "create_exchange",
+            {
+                "product_system_id": bottle,
+                "code": "maker",
+                "type": "waste",
+                "amount": 1.0,
+                "input": {"kind": "foreground", "code": "mine"},
+            },
+        )
+        assert "'aluminium scrap, new' makes a product" in str(product["message"])
+        assert "type product" in str(product["message"])
+        part = (
+            await client.call_tool(
+                "create_product_system", {"name": "part", "database": FIXTURE_DB}
+            )
+        ).structured_content["value"]["id"]
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": part,
+                "code": "part",
+                "name": "part process",
+                "unit": "kilogram",
+                "reference_product": "part product",
+                "treats_waste": True,
+            },
+        )
+        await client.call_tool(
+            "update_product_system", {"product_system_id": part, "reference_process": "part"}
+        )
+        whole = (
+            await client.call_tool(
+                "create_product_system", {"name": "whole", "database": FIXTURE_DB}
+            )
+        ).structured_content["value"]["id"]
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": whole,
+                "code": "whole",
+                "name": "whole",
+                "unit": "kilogram",
+                "reference_product": "whole",
+            },
+        )
+        await client.call_tool(
+            "update_product_system", {"product_system_id": whole, "reference_process": "whole"}
+        )
+        linked = await _error(
+            client,
+            "create_exchange",
+            {
+                "product_system_id": whole,
+                "code": "whole",
+                "type": "product",
+                "amount": 1.0,
+                "input": {"kind": "system", "product_system_id": part},
+            },
+        )
+        assert "'part' treats waste" in str(linked["message"])
+        assert "part process" not in str(linked["message"])
+
+
+async def test_update_exchange_refuses_a_sign_and_an_avoided_word_on_production(
+    full_server: FastMCP, bottle: str
+) -> None:
+    async with Client(full_server) as client:
+        made = (
+            await client.call_tool(
+                "create_process",
+                {
+                    "product_system_id": bottle,
+                    "code": "maker",
+                    "name": "maker",
+                    "unit": "kilogram",
+                    "reference_product": "maker",
+                },
+            )
+        ).structured_content["value"]
+        production = made["exchanges"][0]["id"]
+        avoided = await _error(
+            client,
+            "update_exchange",
+            {"product_system_id": bottle, "exchange_id": production, "avoided": True},
+        )
+        assert avoided["error"] == "invalid"
+        assert "avoided marks a product or a waste" in str(avoided["message"])
+        negative = await _error(
+            client,
+            "update_exchange",
+            {"product_system_id": bottle, "exchange_id": production, "amount": -5.0},
+        )
+        assert negative["error"] == "invalid"
+        assert "a production amount is positive" in str(negative["message"])
+        assert "treats_waste" in str(negative["message"])
+        assert "maker (maker)" in str(negative["message"])
+
+
+async def test_a_refused_new_exchange_names_its_name_and_process_without_an_id(
+    full_server: FastMCP, bottle: str
+) -> None:
+    async with Client(full_server) as client:
+        await _process(client, bottle, "maker", "kilogram")
+        exchange = await _error(
+            client,
+            "create_exchange",
+            {
+                "product_system_id": bottle,
+                "code": "maker",
+                "type": "product",
+                "amount": -1.0,
+                "input": {"kind": "background", "database": FIXTURE_DB, "id": CODES["steel"]},
+            },
+        )
+        process = await _error(
+            client,
+            "create_process",
+            {
+                "product_system_id": bottle,
+                "code": "dye",
+                "name": "dyeing",
+                "unit": "kilogram",
+                "reference_product": "dye",
+                "production_amount": -1.0,
+            },
+        )
+    for message, named, remedy in (
+        (str(exchange["message"]), "steel (maker)", "an amount is positive"),
+        (str(process["message"]), "dye (dyeing)", "a production amount is positive"),
+    ):
+        assert named in message and remedy in message
+        assert not re.search(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", message
+        )
+
+
+async def test_rebase_links_refuses_a_supplier_that_became_a_treatment(
+    full_server: FastMCP,
+) -> None:
+    async with Client(full_server) as client:
+        part = (
+            await client.call_tool(
+                "create_product_system", {"name": "part", "database": FIXTURE_DB}
+            )
+        ).structured_content["value"]["id"]
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": part,
+                "code": "part",
+                "name": "part",
+                "unit": "unit",
+                "reference_product": "part",
+            },
+        )
+        await client.call_tool(
+            "update_product_system", {"product_system_id": part, "reference_process": "part"}
+        )
+        whole = (
+            await client.call_tool(
+                "create_product_system", {"name": "whole", "database": FIXTURE_DB}
+            )
+        ).structured_content["value"]["id"]
+        await client.call_tool(
+            "create_process",
+            {
+                "product_system_id": whole,
+                "code": "whole",
+                "name": "whole",
+                "unit": "unit",
+                "reference_product": "whole",
+            },
+        )
+        await client.call_tool(
+            "update_product_system", {"product_system_id": whole, "reference_process": "whole"}
+        )
+        await client.call_tool(
+            "create_exchange",
+            {
+                "product_system_id": whole,
+                "code": "whole",
+                "type": "product",
+                "amount": 1.0,
+                "input": {"kind": "system", "product_system_id": part},
+            },
+        )
+        await client.call_tool(
+            "update_process",
+            {"product_system_id": part, "code": "part", "treats_waste": True},
+        )
+        refused = await _error(client, "rebase_links", {"product_system_id": whole})
+        assert refused["error"] == "invalid"
+        assert "part" in str(refused["message"]) and "type waste" in str(refused["message"])

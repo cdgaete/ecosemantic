@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from ecosemantic.backends.native.install import install
-from ecosemantic.backends.native.inventory import NativeInventory
+from ecosemantic.backends.native.inventory import NativeInventory, _word, _worded
+from ecosemantic.backends.native.search import NativeSearch
 from ecosemantic.backends.native.store import NativeStore
 from ecosemantic.conformance.background import fixture_bundle, served_build
 from ecosemantic.conformance.data import CODES, FIXTURE_BIO, FIXTURE_DB, FLOW_IDS, LOOP_DB
@@ -186,6 +187,15 @@ async def test_a_category_is_carried_as_a_classification(tmp_path: Path) -> None
     assert read.classifications == ["Category: Manufacturing/assembly"]
 
 
+async def test_a_search_hit_names_the_category_its_publisher_files_it_under(
+    tmp_path: Path,
+) -> None:
+    _, store = olca_installed(tmp_path)
+    page = await NativeSearch(store).processes(OLCA, "widget")
+    store.close()
+    assert {hit.ref.id: hit.category for hit in page.items}[WIDGET_CODE] == "Manufacturing/assembly"
+
+
 async def test_an_exchange_names_its_flow_and_its_supplier_apart(tmp_path: Path) -> None:
     _, store = olca_installed(tmp_path)
     read = await NativeInventory(store).get_process(
@@ -224,10 +234,89 @@ async def test_a_treated_waste_is_the_reference_row_of_its_dataset(tmp_path: Pat
         BackgroundRef(database=OLCA, id=TREATMENT_CODE), exchanges=True
     )
     store.close()
+    assert read.treats_waste is True
     assert read.exchanges is not None
     reference = read.exchanges[0]
-    assert (reference.flow, reference.side, reference.reference) == ("steel scrap", "input", True)
+    assert (
+        reference.type,
+        reference.flow,
+        reference.side,
+        reference.reference,
+    ) == ("production", "steel scrap", "input", True)
     assert reference.amount == pytest.approx(1.0)
+
+
+async def test_a_treatment_reads_the_same_words_from_an_input_or_a_negative_output(
+    tmp_path: Path, inventory: NativeInventory
+) -> None:
+    _, store = olca_installed(tmp_path)
+    olca = await NativeInventory(store).get_process(
+        BackgroundRef(database=OLCA, id=TREATMENT_CODE), exchanges=True
+    )
+    store.close()
+    fixture = await inventory.get_process(
+        BackgroundRef(database=FIXTURE_DB, id=CODES["landfill"]), exchanges=True
+    )
+    assert olca.treats_waste is True and fixture.treats_waste is True
+    assert olca.exchanges is not None and fixture.exchanges is not None
+    assert [
+        (read.exchanges[0].type, read.exchanges[0].side, read.exchanges[0].amount)
+        for read in (olca, fixture)
+    ] == [("production", "input", 1.0), ("production", "input", 1.0)]
+
+
+async def test_a_process_sending_waste_reads_it_positive(tmp_path: Path) -> None:
+    _, store = olca_installed(tmp_path)
+    read = await NativeInventory(store).get_process(
+        BackgroundRef(database=OLCA, id=WIDGET_CODE), exchanges=True
+    )
+    store.close()
+    assert read.treats_waste is False
+    assert read.exchanges is not None
+    scrap = next(e for e in read.exchanges if e.flow == "steel scrap")
+    assert (scrap.type, scrap.side, scrap.amount) == ("waste", "output", pytest.approx(0.1))
+
+
+async def test_a_search_page_over_openlca_names_both_kinds(tmp_path: Path) -> None:
+    _, store = olca_installed(tmp_path)
+    page = await NativeSearch(store).processes(OLCA, "production", limit=20)
+    store.close()
+    found = {hit.ref.id: hit.treats_waste for hit in page.items}
+    assert found[TREATMENT_CODE] is True
+    assert found[WIDGET_CODE] is False
+
+
+def test_a_catalog_row_word_comes_from_its_reference_cut_off_and_supplier() -> None:
+    assert _word("product", "output", True, None, True) == "production"
+    assert _word("elementary", "input", False, None, False) == "elementary"
+    assert _word("product", "output", False, "no provider", False) == "waste"
+    assert _word("product", "input", False, "no provider", False) == "product"
+    assert _word("product", "input", False, None, True) == "waste"
+    assert _word("product", "input", False, None, False) == "product"
+
+
+def test_a_waste_the_catalog_holds_at_zero_answers_positive_zero() -> None:
+    row = (
+        "product",
+        "output",
+        False,
+        "landfill",
+        "scrap metal",
+        "scrap metal, to landfill",
+        "GLO",
+        0.0,
+        "kilogram",
+        None,
+    )
+    exchange = _worded(
+        "fixture",
+        "fixture-biosphere",
+        row,
+        treating=frozenset({"landfill"}),
+        treats_waste=False,
+    )
+    assert (exchange.type, exchange.side) == ("waste", "output")
+    assert exchange.amount == 0.0 and str(exchange.amount) == "0.0"
 
 
 async def test_a_family_answers_its_weighting_sets_as_the_bundle_states_them(
@@ -300,9 +389,23 @@ async def test_a_cut_off_reaches_the_port_without_an_input(tmp_path: Path) -> No
         ("Water, river", "input", None),
     ]
     cut_off = next(e for e in read.exchanges if e.cut_off is not None)
+    assert (cut_off.type, cut_off.side) == ("product", "input")
     assert (cut_off.amount, cut_off.unit) == (1.0, "kilogram")
     assert cut_off.input is None and cut_off.supplier is None and cut_off.reference is False
     assert cut_off.supplier_location is None
+
+
+async def test_a_cut_off_waste_keeps_the_amount_as_published(tmp_path: Path) -> None:
+    _, store = olca_installed(tmp_path, cut_off_waste=True)
+    read = await NativeInventory(store).get_process(
+        BackgroundRef(database=OLCA, id=WIDGET_CODE), exchanges=True
+    )
+    store.close()
+    assert read.exchanges is not None
+    cut_off = next(e for e in read.exchanges if e.cut_off is not None and e.flow == "steel scrap")
+    assert (cut_off.type, cut_off.side) == ("waste", "output")
+    assert (cut_off.amount, cut_off.unit) == (0.4, "kilogram")
+    assert cut_off.input is None and cut_off.supplier is None and cut_off.reference is False
 
 
 def score(directory: Path, key: tuple[str, ...]) -> float:

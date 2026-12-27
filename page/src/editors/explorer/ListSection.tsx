@@ -31,8 +31,8 @@ export function ListSection({ name, kind }: { name: string; kind: 'units' | 'loc
   const term = filter.trim().toLocaleLowerCase()
   const terms = (read.data?.value ?? []).filter((entry) => `${entry.value} ${entry.detail ?? ''}`.toLocaleLowerCase().includes(term))
   return (
-    <section aria-label={title} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-3 py-2">
-      <h2 className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+    <section aria-label={title} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-3 pb-2">
+      <h2 className="flex min-w-0 flex-wrap items-baseline gap-x-2 pt-2">
         <span className="font-semibold">{title}</span>
         <span className="text-xs tabular-nums text-muted-foreground">{count === undefined ? '' : formatAmount(count)}</span>
       </h2>

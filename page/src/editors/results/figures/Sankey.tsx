@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatAmount, formatShare } from '@/lib/format'
+import { UPSTREAM_SHARE } from '@/lib/shares'
 import { stageColour } from '@/lib/stageColours'
 import { useUi } from '@/store/ui'
 import { Icon } from '@/window/Icon'
@@ -25,7 +26,7 @@ function Card({ data }: NodeProps<SankeyCard>) {
         {datum.name}
       </div>
       <div className="text-center">
-        <b>Upstream total ({formatShare(datum.fraction)})</b>
+        <b>{`${UPSTREAM_SHARE} ${formatShare(datum.fraction)}`}</b>
         <br />
         {formatAmount(datum.score)} {unit}
       </div>

@@ -45,7 +45,6 @@ function answer(body: ImpactArguments): Answer<ImpactResult> {
     total_deltas: [],
     credit_loops: [],
     linked_credit_loops: [],
-    treatments_run_backwards: [],
     uncertainty: null,
     paired_deltas: null,
   }))

@@ -1,0 +1,110 @@
+{
+  "_meta": {
+    "ecosemantic/panel": {
+      "again": null,
+      "body": {
+        "charts": [],
+        "facts": [
+          "per 1 unit widget",
+          "Base case",
+          "gwp: Climate change",
+          "fixture"
+        ],
+        "headline": {
+          "printed": "4.158",
+          "unit": "kg CO2-Eq"
+        },
+        "notes": [],
+        "rows": [],
+        "rows_heading": "",
+        "title": "widget",
+        "warnings": [],
+        "words": {
+          "amount": "Amount",
+          "appendix": "Appendix",
+          "base": "Base",
+          "case": "Case",
+          "central": "central 95 %",
+          "change": "Change",
+          "contents": "Contents",
+          "continued": "continued",
+          "draft_version": "Draft \u00b7 version",
+          "figure": "Figure",
+          "median": "Median",
+          "reported": "Reported",
+          "running": "Running total",
+          "share": "Share",
+          "sources": "Sources",
+          "stage": "Stage",
+          "supplies": "Supplies",
+          "table": "Table",
+          "total": "Total",
+          "variation": "Change",
+          "version": "version"
+        }
+      },
+      "place": "This computer",
+      "reports": "some",
+      "result": "the impact of widget (product system bb309f67-e625-53b4-8e7c-3062610d2de0, hash 20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9) by gwp > climate change > GWP100, case Base case"
+    }
+  },
+  "structuredContent": {
+    "hint": null,
+    "value": {
+      "at_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+      "credit_inside": [],
+      "credit_loops": [],
+      "database": {
+        "elementary_flows": "fixture-biosphere",
+        "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+        "name": "fixture",
+        "revision": null,
+        "scheme": "olca",
+        "system_model": "unit process",
+        "version": "1"
+      },
+      "demand": [
+        {
+          "amount": 1.0,
+          "ref": {
+            "code": "widget",
+            "kind": "foreground"
+          }
+        }
+      ],
+      "linked_credit_loops": [],
+      "links_behind": [],
+      "methods": [
+        {
+          "caveat": null,
+          "direction": null,
+          "id": "m_bff077f3bd",
+          "impact_category": "climate change",
+          "impact_method": "gwp",
+          "indicator": "GWP100",
+          "spec": "fixture > gwp > climate change > GWP100",
+          "tuple": [
+            "fixture",
+            "gwp",
+            "climate change",
+            "GWP100"
+          ],
+          "unit": "kg CO2-Eq"
+        }
+      ],
+      "product_system": "widget",
+      "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+      "scores": [
+        {
+          "method_id": "m_bff077f3bd",
+          "unit": "kg CO2-Eq",
+          "value": 4.158
+        }
+      ],
+      "totals": [],
+      "uncertainty": null,
+      "variants": []
+    },
+    "view_url": null
+  }
+}

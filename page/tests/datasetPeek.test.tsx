@@ -1,14 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import type { Answer, BackgroundProcess } from '@/api/types'
+import { api } from '@/api/client'
 import { DatasetPeek } from '@/editors/explorer/DatasetPeek'
 import { useUi } from '@/store/ui'
 import backgroundProcess from './fixtures/background_process.json'
+import backgroundLandfill from './fixtures/background_landfill.json'
 import elementaryFlow from './fixtures/elementary_flow.json'
 import system from './fixtures/system.json'
 import { renderAt } from './render'
 
 const process = backgroundProcess as Answer<BackgroundProcess>
+const landfill = backgroundLandfill as Answer<BackgroundProcess>
 
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -70,4 +73,16 @@ it('is what Details holds, under the name of the dataset', async () => {
   renderPeek()
   await screen.findByRole('region', { name: process.value.name })
   await waitFor(() => expect(useUi.getState().details).toEqual({ id: `dataset:fixture:${ref}`, kind: 'explorer', title: `Dataset: ${process.value.name}`, path: address }))
+})
+
+it('tags a treatment dataset in its peek after its name', async () => {
+  vi.mocked(api.backgroundProcess).mockResolvedValue(landfill)
+  renderAt(
+    `/systems/${id}/datasets/fixture/${landfill.value.ref.id}`,
+    <Routes>
+      <Route path="/systems/:id/datasets/:database/*" element={<DatasetPeek />} />
+    </Routes>,
+  )
+  const heading = await screen.findByRole('heading', { name: new RegExp(`Dataset – ${landfill.value.name}`) })
+  expect(within(heading).getByText('Treats waste')).toBeInTheDocument()
 })

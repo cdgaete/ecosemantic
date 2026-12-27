@@ -34,6 +34,7 @@ class ProjectRecord(BaseModel):
     notes: str
     database: Database
     hash: str
+    treats_waste: bool = False
     protected: bool = False
     copied_from: CopiedFrom | None = None
     format: int = 1

@@ -10,6 +10,7 @@ import { useUi } from '@/store/ui'
 import { Canvas } from './Canvas'
 import { useIslandClearance } from './clearance'
 import { Dock } from './Dock'
+import { Guard } from './Guard'
 import { IconButton } from './IconButton'
 import { openInspector, opensInspector, useInspectorShown } from './inspector'
 import { Inspector } from './Inspector'
@@ -34,6 +35,7 @@ export function Window() {
   useProcessStream()
   useShortcuts()
   const location = useLocation()
+  const path = location.pathname
   const named = useMatch('/systems/:id/*')?.params.id ?? null
   const versioned = useMatch('/systems/:id/versions/:hash/*') !== null
   const setCanvasSystem = useUi((s) => s.setCanvasSystem)
@@ -98,7 +100,9 @@ export function Window() {
       <div className="relative h-screen overflow-hidden">
         {drawn === null ? null : (
           <div className="absolute inset-0">
-            <Canvas systemId={drawn} />
+            <Guard part="The graph" path={path} centred>
+              <Canvas systemId={drawn} />
+            </Guard>
           </div>
         )}
         {overlay ? <div aria-hidden data-scrim title={sheet.label} className="absolute inset-0 bg-scrim/30" onClick={leaveSheet} /> : null}
@@ -109,9 +113,13 @@ export function Window() {
             narrow ? 'grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto]',
           )}
         >
-          <Dock menus={wide ? null : <MenuButton menus={menus} go={go} />} view={narrow || paged ? null : <Slot name="view" />} />
+          <Guard part="The dock" path={path}>
+            <Dock menus={wide ? null : <MenuButton menus={menus} go={go} />} view={narrow || paged ? null : <Slot name="view" />} />
+          </Guard>
           {narrow ? (
-            <NameIsland menus={null} systemId={named} />
+            <Guard part="The name panel" path={path}>
+              <NameIsland menus={null} systemId={named} />
+            </Guard>
           ) : (
             <div
               className={cn(
@@ -119,8 +127,14 @@ export function Window() {
                 paged ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(260px,1fr)_auto_minmax(0,1fr)]',
               )}
             >
-              <NameIsland menus={wide ? <MenuStrip menus={menus} go={go} /> : null} systemId={named} />
-              {paged ? null : <ToolsIsland />}
+              <Guard part="The name panel" path={path}>
+                <NameIsland menus={wide ? <MenuStrip menus={menus} go={go} /> : null} systemId={named} />
+              </Guard>
+              {paged ? null : (
+                <Guard part="The canvas tools" path={path}>
+                  <ToolsIsland />
+                </Guard>
+              )}
               {sheet === null ? null : (
                 <div className="col-start-2 row-start-1 justify-self-end rounded-xl border bg-chrome/95 p-1 shadow-lg">
                   <IconButton label={CLOSE[sheet.kind]} shortcut="dismiss" side="left" onClick={leaveSheet}>
@@ -140,7 +154,9 @@ export function Window() {
               )}
             >
               <div className="@container min-h-0 flex-1 overflow-auto">
-                <Outlet />
+                <Guard part="This page" path={path}>
+                  <Outlet />
+                </Guard>
               </div>
             </section>
           ) : docked && named !== null ? (
@@ -154,7 +170,11 @@ export function Window() {
                 </div>
               ) : null}
               <Inspector />
-              {narrow || inspectorMode === 'widened' ? null : <Timeline systemId={named} />}
+              {narrow || inspectorMode === 'widened' ? null : (
+                <Guard part="The build timeline" path={path}>
+                  <Timeline systemId={named} />
+                </Guard>
+              )}
             </>
           )}
           {narrow || paged ? null : (
@@ -167,11 +187,21 @@ export function Window() {
               <Slot name="notice" />
             </div>
           )}
-          {narrow && named !== null && !docked ? <BuildLine systemId={named} live={canvas.live} toolsOpen={toolsOpen} onTools={() => setToolsOpen(!toolsOpen)} /> : null}
-          <NavigationSheet />
+          {narrow && named !== null && !docked ? (
+            <Guard part="The build timeline" path={path}>
+              <BuildLine systemId={named} live={canvas.live} toolsOpen={toolsOpen} onTools={() => setToolsOpen(!toolsOpen)} />
+            </Guard>
+          ) : null}
+          <Guard part="Navigation" path={path}>
+            <NavigationSheet />
+          </Guard>
         </div>
-        {dialog}
-        <Palette menus={menus} go={go} />
+        <Guard part="The dialog" path={path}>
+          {dialog}
+        </Guard>
+        <Guard part="Go to anything" path={path}>
+          <Palette menus={menus} go={go} />
+        </Guard>
       </div>
     </SlotsProvider>
   )

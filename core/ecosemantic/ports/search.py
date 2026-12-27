@@ -54,9 +54,14 @@ def _terms(query: str) -> list[str]:
     return [term for term in terms if term.strip("*")]
 
 
+def has_term(query: str) -> bool:
+    """Whether a query has a term to search by."""
+    return bool(_terms(query))
+
+
 def require_term(query: str) -> None:
     """Invalid when the query has no term."""
-    if not _terms(query):
+    if not has_term(query):
         raise Invalid(NO_TERM)
 
 

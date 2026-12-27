@@ -28,7 +28,6 @@ const withVariant = {
         scores: impact.value.scores.map((s) => ({ ...s, value: s.value / 2 })),
         deltas: impact.value.scores.map((s) => -(s.value / 2)),
         credit_loops: [],
-        treatments_run_backwards: [],
       },
     ],
   },

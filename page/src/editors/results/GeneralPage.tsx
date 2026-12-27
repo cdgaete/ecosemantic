@@ -1,6 +1,7 @@
 import { useContributions } from '@/api/queries'
 import type { Hotspot } from '@/api/types'
 import { categoryLabel, cutNotice, formatAgo, formatAmount, formatShare, methodById } from '@/lib/format'
+import { DIRECT_SHARE, DIRECT_TOP_LINE } from '@/lib/shares'
 import { RequestAction } from '@/requests/RequestAction'
 import { DataTable, type Column } from '@/window/DataTable'
 import { EditorHeader } from '@/window/EditorHeader'
@@ -19,14 +20,14 @@ export function GeneralPage({ result }: { result: Result }) {
   const methods = impact.data?.value.methods
   const firstMethod = first === undefined || methods === undefined ? undefined : methodById(methods, first.method_id)
   const top = useContributions(id, hash, { by: 'process', method_id: first?.method_id, top_n: 5, demand: demandOf(params!, root), ...(variant !== null ? { variant } : {}) }, first !== undefined && !stale)
-  const cut = cutNotice(top.data?.value.cut)
+  const cut = top.data === undefined ? null : cutNotice(top.data.value.cut, top.data.value.total.value, 'process', 5)
   const rootProcess = system?.processes.find((p) => p.code === root)
   const action = <RequestAction systemId={id} entity="product_system" entityId={id} />
   const columns: Column<Hotspot>[] = [
     { key: 'process', header: 'Process', render: (h) => (h.location ? `${h.name} · ${h.location}` : h.name) },
     { key: 'result', header: 'Result', align: 'right', render: (h) => formatAmount(h.score) },
     { key: 'unit', header: 'Unit', render: () => first?.unit ?? '' },
-    { key: 'share', header: 'Contribution', align: 'right', render: (h) => formatShare(h.fraction) },
+    { key: 'share', header: DIRECT_SHARE, align: 'right', render: (h) => formatShare(h.fraction) },
   ]
   return (
     <>
@@ -67,6 +68,7 @@ export function GeneralPage({ result }: { result: Result }) {
             <BarChart rows={(top.data.value.processes ?? []).map((h) => ({ label: h.location ? `${h.name} · ${h.location}` : h.name, value: h.score, share: h.fraction }))} unit={first.unit} />
             <div className="pt-3">
               <DataTable columns={columns} rows={top.data.value.processes ?? []} rowKey={(h) => `${h.rank}`} />
+              <p className="pt-1 text-xs text-muted-foreground">{DIRECT_TOP_LINE}</p>
               {cut ? <p className="pt-1 text-xs text-muted-foreground">{cut}</p> : null}
               <Hint of={top.data} />
             </div>

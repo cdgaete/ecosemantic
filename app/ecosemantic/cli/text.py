@@ -206,24 +206,15 @@ def _client_row(client: str, answered: Mapping[str, object]) -> str:
     return _row(client, f"{where}: configured")
 
 
-def country_question(country: object) -> str:
-    """What a person is asked before their country is sent: the value, where it is read from,
-    what it sits beside and how it is withdrawn."""
-    return (
-        f"Also send this computer's country, now {country}, with the telemetry counts? It is read "
-        f"from the {country_source()}, never from an address, and goes as two letters beside the "
-        "random install identifier. `ecosemantic telemetry off` withdraws it. [y/N]"
-    )
-
-
 def _country_row(held: Mapping[str, object]) -> str:
     country = held["country"]
     if country is None:
         return _row("country", f"none found in the {country_source()}, so none is sent")
-    if held["on"] and held["country_answer"] == "yes":
+    if held["country_sent"]:
         return _row("country", f"{country}, sent with the counts")
-    asks = "; `ecosemantic telemetry on` at a terminal asks" if held["on"] else ""
-    return _row("country", f"{country}, not sent{asks}")
+    if held["on"]:
+        return _row("country", f"{country}, not sent: this install answered no")
+    return _row("country", f"{country}, not sent")
 
 
 def _telemetry_rows(held: Mapping[str, object]) -> list[str]:

@@ -45,12 +45,25 @@ from ecosemantic.package.manifest import (
     write_manifest,
 )
 from ecosemantic.package.olca import to_olca_uncertainty
-from ecosemantic.package.wholeness import require_whole
+from ecosemantic.package.wholeness import makes, require_whole, treats
 from ecosemantic.ports.storage import StoragePort
 
 
 def _ref(kind: o.RefType, entity_id: str, name: str | None = None) -> o.Ref:
     return o.Ref(ref_type=kind, id=entity_id, name=name)
+
+
+def base_waste_is_output(base: BaseBundle, provider: str, flow_id: str) -> bool:
+    """Whether the base process holds the waste flow on its input side as its reference, rather
+    than making its product flow a negative amount of."""
+    process = base.processes[provider]
+    flow = base.flows[flow_id]
+    exchanges = [e for e in process.exchanges or [] if e.flow is not None and e.flow.id == flow_id]
+    if any(treats(e, flow.flow_type) for e in exchanges):
+        return True
+    if any(makes(e, flow.flow_type) and (e.amount or 0.0) < 0 for e in exchanges):
+        return False
+    raise Invalid(f"{process.name!r} neither treats {flow.name!r} nor makes it a negative amount")
 
 
 class _Writer:
@@ -72,7 +85,9 @@ class _Writer:
             o.Flow(
                 id=flow_id,
                 name=process.reference_product,
-                flow_type=o.FlowType.PRODUCT_FLOW,
+                flow_type=(
+                    o.FlowType.WASTE_FLOW if process.treats_waste else o.FlowType.PRODUCT_FLOW
+                ),
                 category=f"ecosemantic/{system.name}",
                 flow_properties=[
                     o.FlowPropertyFactor(
@@ -95,13 +110,15 @@ class _Writer:
         if e.type == "production":
             out.flow = self._product(system, process)
             out.unit, out.flow_property = self.units.refs(e.unit)
-            out.is_input, out.is_quantitative_reference = False, True
+            out.is_input, out.is_quantitative_reference = process.treats_waste, True
             return out
-        out.is_input = True
+        if e.avoided:
+            out.is_avoided_product = True
         if isinstance(e.input, ForegroundRef):
             target = system.process(e.input.code)
             out.flow = self._product(system, target)
             out.unit, out.flow_property = self.units.refs(e.unit)
+            out.is_input = e.type != "waste"
             out.default_provider = _ref(
                 o.RefType.Process, dataset_id(system.id, target.code, rendered.case)
             )
@@ -110,6 +127,7 @@ class _Writer:
             target = linked.process(linked.reference_process)
             out.flow = self._product(linked, target)
             out.unit, out.flow_property = self.units.refs(e.unit)
+            out.is_input = e.type != "waste"
             out.default_provider = _ref(
                 o.RefType.Process, dataset_id(linked.id, target.code, case_label(e.input.case))
             )
@@ -118,6 +136,13 @@ class _Writer:
             out.flow = _ref(o.RefType.Flow, flow_id)
             out.unit, out.flow_property = self.base.flow_unit(flow_id, e.unit)
             out.default_provider = _ref(o.RefType.Process, provider)
+            if e.type == "waste" and not base_waste_is_output(self.base, provider, flow_id):
+                out.is_input = True
+                out.amount = -e.amount
+                if e.uncertainty is not None:
+                    out.uncertainty = to_olca_uncertainty(e.uncertainty.scaled(-1.0))
+            else:
+                out.is_input = e.type != "waste"
         elif isinstance(e.input, ElementaryFlowRef):
             out.flow = _ref(o.RefType.Flow, e.input.id)
             out.unit, out.flow_property = self.base.flow_unit(e.input.id, e.unit)

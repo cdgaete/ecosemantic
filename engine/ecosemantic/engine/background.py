@@ -160,6 +160,8 @@ class Background:
         self.characterization = characterization
         self.exchanges = exchanges
         self._category = {method.id: at for at, method in enumerate(self.methods)}
+        self._treating: np.ndarray | None = None
+        self._treating_set: frozenset[str] | None = None
 
     @classmethod
     def compile(
@@ -228,14 +230,28 @@ class Background:
     def treating(self) -> frozenset[str]:
         """The datasets whose production, net of their use of their own product, enters the
         matrix negative: the treatments, each taking in the waste its reference names, so a
-        consumer sends it a negative amount. ecoinvent states such a reference as a negative
-        output and openLCA as an input; both compile to a negative production."""
-        rows = self.exchanges["technosphere"]
-        own = np.asarray(rows.row) == np.asarray(rows.column)
-        signed = np.where(np.asarray(rows.flip)[own], -1.0, 1.0) * np.asarray(rows.amount)[own]
-        labels = self.coords["activity"].labels
-        net = np.bincount(np.asarray(rows.column)[own], weights=signed, minlength=labels.size)
-        return frozenset(str(label) for label in labels[net < 0])
+        consumer's demand on one is negative in the matrix. ecoinvent states such a reference as
+        a negative output and openLCA as an input; both compile to a negative production."""
+        if self._treating_set is None:
+            self._treating_set = frozenset(
+                str(label) for label in self.coords["activity"].labels[self.treating_mask()]
+            )
+        return self._treating_set
+
+    def treating_mask(self) -> np.ndarray:
+        """Whether each activity is a treatment, in the order of the activity coordinate, worked
+        out once."""
+        if self._treating is None:
+            rows = self.exchanges["technosphere"]
+            own = np.asarray(rows.row) == np.asarray(rows.column)
+            signed = np.where(np.asarray(rows.flip)[own], -1.0, 1.0) * np.asarray(rows.amount)[own]
+            net = np.bincount(
+                np.asarray(rows.column)[own],
+                weights=signed,
+                minlength=self.coords["activity"].labels.size,
+            )
+            self._treating = net < 0
+        return self._treating
 
     def position(self, dim: Axis, label: str) -> int | None:
         """The position of a label along an axis whose labels are sorted, or None."""

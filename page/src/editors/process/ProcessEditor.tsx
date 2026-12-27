@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSystem, useSystemAs } from '@/api/queries'
 import { useSystemStream } from '@/api/stream'
+import { TreatsWaste } from '@/editors/TreatsWaste'
 import { paths, useGo } from '@/lib/paths'
 import { EditorHeader } from '@/window/EditorHeader'
 import { PageTabs } from '@/window/PageTabs'
@@ -50,7 +51,13 @@ export function ProcessEditor() {
   const active = location.pathname.endsWith('/io') ? 'io' : 'general'
   return (
     <div className="flex h-full flex-col">
-      <EditorHeader icon="process" page={active === 'io' ? 'Inputs/Outputs' : 'General information'} entity={process.name} state={state} />
+      <EditorHeader
+        icon="process"
+        page={active === 'io' ? 'Inputs/Outputs' : 'General information'}
+        entity={process.name}
+        state={state}
+        tag={process.treats_waste ? <TreatsWaste /> : null}
+      />
       <PageTabs
         at="top"
         pages={[

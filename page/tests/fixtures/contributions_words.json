@@ -1,0 +1,151 @@
+{
+  "hint": null,
+  "value": {
+    "at_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+    "avoided_products": [
+      {
+        "counted": false,
+        "exchange_id": "254cb079-b145-54bd-974b-c69afe3c8258",
+        "location": "GLO",
+        "name": "steel production",
+        "ref": {
+          "database": "fixture",
+          "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+          "kind": "background"
+        },
+        "score": -0.278,
+        "stage": null,
+        "taken_by": {
+          "code": "widget",
+          "kind": "foreground"
+        },
+        "taken_by_name": "widget assembly, in words",
+        "type": "product"
+      },
+      {
+        "counted": false,
+        "exchange_id": "2a17b211-04b5-59b9-b23a-5f317d2d4097",
+        "location": "GLO",
+        "name": "scrap metal, to landfill",
+        "ref": {
+          "database": "fixture",
+          "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+          "kind": "background"
+        },
+        "score": -0.028000000000000004,
+        "stage": null,
+        "taken_by": {
+          "code": "widget",
+          "kind": "foreground"
+        },
+        "taken_by_name": "widget assembly, in words",
+        "type": "waste"
+      }
+    ],
+    "avoided_total": {
+      "method_id": "m_bff077f3bd",
+      "unit": "kg CO2-Eq",
+      "value": -0.30600000000000005
+    },
+    "by": "stage",
+    "credit_inside": [],
+    "credit_loops": [],
+    "database": {
+      "elementary_flows": "fixture-biosphere",
+      "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+      "name": "fixture",
+      "revision": null,
+      "scheme": "olca",
+      "system_model": "unit process",
+      "version": "1"
+    },
+    "linked_credit_loops": [],
+    "method": {
+      "caveat": null,
+      "direction": null,
+      "id": "m_bff077f3bd",
+      "impact_category": "climate change",
+      "impact_method": "gwp",
+      "indicator": "GWP100",
+      "spec": "fixture > gwp > climate change > GWP100",
+      "tuple": [
+        "fixture",
+        "gwp",
+        "climate change",
+        "GWP100"
+      ],
+      "unit": "kg CO2-Eq"
+    },
+    "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+    "stages": [
+      {
+        "fraction": 1.0000000000000002,
+        "processes": [
+          {
+            "direct": 0.1,
+            "fraction": 0.8608017817371939,
+            "inputs": [
+              {
+                "fraction": 0.7739420935412027,
+                "kind": "process",
+                "location": "GLO",
+                "name": "steel production",
+                "ref": {
+                  "database": "fixture",
+                  "id": "4f4cd935-e76c-526e-ab03-7655288e357a_492f207c-0a66-5f26-acf9-c12ac5accb4c",
+                  "kind": "background"
+                },
+                "score": 1.3900000000000001
+              },
+              {
+                "fraction": 0.0311804008908686,
+                "kind": "process",
+                "location": "GLO",
+                "name": "scrap metal, to landfill",
+                "ref": {
+                  "database": "fixture",
+                  "id": "a516fac1-98f6-5024-bd10-f991f3a6f415_559d6186-c327-593d-8b09-542b90ac53eb",
+                  "kind": "background"
+                },
+                "score": 0.05600000000000001
+              }
+            ],
+            "location": "GLO",
+            "name": "widget assembly, in words",
+            "ref": {
+              "code": "widget",
+              "kind": "foreground"
+            },
+            "score": 1.5460000000000003
+          },
+          {
+            "direct": 0.25,
+            "fraction": 0.13919821826280623,
+            "inputs": [],
+            "location": "GLO",
+            "name": "scrap treatment",
+            "ref": {
+              "code": "sink",
+              "kind": "foreground"
+            },
+            "score": 0.25
+          }
+        ],
+        "score": 1.7960000000000003,
+        "stage": null
+      }
+    ],
+    "total": {
+      "method_id": "m_bff077f3bd",
+      "unit": "kg CO2-Eq",
+      "value": 1.4900000000000002
+    },
+    "variant": null,
+    "without_avoided": {
+      "method_id": "m_bff077f3bd",
+      "unit": "kg CO2-Eq",
+      "value": 1.796
+    }
+  },
+  "view_url": null
+}

@@ -7,6 +7,10 @@ class ResizeObserverStub implements ResizeObserver {
 }
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? ResizeObserverStub
 
+if (document.fonts === undefined) {
+  Object.defineProperty(document, 'fonts', { value: { ready: Promise.resolve() }, configurable: true })
+}
+
 const LIVE_QUERIES = new Set<MediaQueryListStub>()
 
 class MediaQueryListStub extends EventTarget implements MediaQueryList {

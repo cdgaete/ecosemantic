@@ -7,11 +7,13 @@ from pydantic import BaseModel
 
 from ecosemantic.compute import edits
 from ecosemantic.compute.edits import (
+    Supplier,
     add_scenario,
     remove_scenario,
     set_parameter_space,
 )
 from ecosemantic.compute.parameters import CaseMatrix, case_matrix, evaluate
+from ecosemantic.errors import Invalid
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.effects import DELETE, READ, WRITE
 from ecosemantic.mcp.envelopes import Answer, Written, as_uuid, bound, boundary, serialised
@@ -87,18 +89,23 @@ async def set_parameters(
 
 async def _resolved_swaps(
     context: ServerContext, system: ProductSystem, overrides: list[Override]
-) -> list[Override]:
+) -> tuple[list[Override], dict[BackgroundRef, Supplier]]:
     """The overrides with each background swap resolved against the exchange it changes: the
     supplier's unit must be the exchange's, and the exchange takes the name given or the
-    supplier's reference product."""
+    supplier's reference product; and each background supplier from the same read."""
     resolved: list[Override] = []
+    suppliers: dict[BackgroundRef, Supplier] = {}
     for override in overrides:
         if isinstance(override, ExchangeOverride) and isinstance(override.input, BackgroundRef):
+            ref = override.input
             _, exchange = system.exchange(override.exchange_id)
-            _, name = await resolved_input(context, override.input, exchange.unit, override.name)
+            _, name, supplier = await resolved_input(context, ref, exchange.unit, override.name)
             override = override.model_copy(update={"name": name})
+            if supplier is None:
+                raise Invalid(f"a swap to {ref.id!r} needs its supplier resolved")
+            suppliers[ref] = supplier
         resolved.append(override)
-    return resolved
+    return resolved, suppliers
 
 
 async def create_scenario(
@@ -109,11 +116,13 @@ async def create_scenario(
     description: str = "",
 ) -> Written[Scenario]:
     stored = await context.storage.get_product_system(as_uuid(product_system_id))
+    overrides, suppliers = await _resolved_swaps(context, stored, overrides)
     changed, scenario = add_scenario(
         stored,
         name=name,
         description=description,
-        overrides=await _resolved_swaps(context, stored, overrides),
+        overrides=overrides,
+        suppliers=suppliers,
     )
     entry = await context.storage.put_product_system(
         changed, context.acting(), f"created scenario {name}"
@@ -170,7 +179,8 @@ def register(server: FastMCP) -> None:
             "a relative 1e-9; a formula parameter takes none, its spread following from what "
             "it reads. Refused: a distribution on an exchange whose formula reads an "
             "uncertain parameter, a distribution on a parameter an uncertain exchange reads, "
-            "and a case value the parameter's distribution cannot follow. A parameter a "
+            "a case value the parameter's distribution cannot follow, and a write that turns "
+            "a base amount negative; a case may. A parameter a "
             "formula or a case uses cannot be deleted, nor can a case another system's link "
             "names. Exchange formulas are re-evaluated after the write."
         ),
@@ -180,15 +190,17 @@ def register(server: FastMCP) -> None:
         annotations=WRITE,
         description=(
             "A named what-if over the product system: exchange overrides (exchange_id with "
-            "one of amount, multiplier or input) and parameter overrides (name, value). It is "
+            "one of amount, multiplier or input) and parameter overrides (name, value). An "
+            "amount is the exchange's own, positive, whichever way its words send it. It is "
             "applied once to prove it and pinned to the base hash, the content hash without "
             "the cases and the database build: a case written or deleted moves no scenario, "
             "and base_hash is never the system's hash. Any later edit leaves the scenario "
-            "behind until rebase_scenario moves it. An input swap applies to a product "
-            "exchange and names a background dataset or a foreground process, never a linked "
+            "behind until rebase_scenario moves it. An input swap applies to a product or "
+            "waste exchange and names a background dataset or a foreground process, never a linked "
             "system, and the exchange takes the supplier's name: the one the override gives, "
-            "or the supplier's reference product. A background supplier in another unit than "
-            "the exchange is refused. A scenario is immutable; delete and create to change "
+            "or the supplier's reference product. A supplier whose word disagrees with the "
+            "exchange's type, or whose unit is another than the exchange's, is refused. A "
+            "scenario is immutable; delete and create to change "
             "it. calculate_impact takes it as a variant. Example: "
             '{"product_system_id": "…", '
             '"name": "half power", "overrides": [{"kind": "exchange", "exchange_id": "…", '

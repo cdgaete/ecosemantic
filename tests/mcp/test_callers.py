@@ -380,6 +380,70 @@ async def test_a_report_one_caller_creates_is_invisible_to_the_other(
     assert (held.document.title, held.seq) == ("Ana's portfolio", 1)
 
 
+async def test_each_caller_reads_whether_their_own_store_holds_a_report(
+    context: ServerContext,
+) -> None:
+    ana, ben = stores(context)
+    system = fixture_system().product_system
+    assert system is not None
+    hers = system.model_copy(deep=True, update={"id": uuid.uuid4(), "name": "hers"})
+    his = system.model_copy(deep=True, update={"id": uuid.uuid4(), "name": "his"})
+    await ana.storage.put_product_system(hers, ana.actor, "created")
+    await ben.storage.put_product_system(his, ben.actor, "created")
+    host = Host({"ana": (ana, ANA), "ben": (ben, BEN)})
+    async with served(host) as app:
+        async with chat(app, "ana") as her_chat, chat(app, "ben") as his_chat:
+            await her_chat.call_tool("create_report", {"title": "Ana's portfolio"})
+            reads = await her_chat.call_tool(
+                "calculate_inventory", {"product_system_id": str(hers.id)}
+            )
+            other = await his_chat.call_tool(
+                "calculate_inventory", {"product_system_id": str(his.id)}
+            )
+    assert (reads.meta or {})["ecosemantic/panel"]["reports"] is True
+    assert (other.meta or {})["ecosemantic/panel"]["reports"] is True
+
+
+async def test_a_template_one_caller_keeps_is_invisible_to_the_other(
+    context: ServerContext,
+) -> None:
+    ana, ben = stores(context)
+    host = Host({"ana": (ana, ANA), "ben": (ben, BEN)})
+    async with served(host) as app:
+        async with chat(app, "ana") as hers, chat(app, "ben") as his:
+            made = await hers.call_tool("create_report_template", {"name": "Ana's template"})
+            template_id = made.structured_content["value"]["id"]
+            by_ana = (await hers.call_tool("list_report_templates", {})).structured_content["value"]
+            by_ben = (await his.call_tool("list_report_templates", {})).structured_content["value"]
+            assert [one["id"] for one in by_ana] == [template_id]
+            assert by_ben == []
+            with pytest.raises(ToolError) as caught:
+                await his.call_tool("get_report_template", {"template_id": template_id})
+            assert kind_of(caught) == "not_found"
+            with pytest.raises(ToolError) as caught:
+                await his.call_tool(
+                    "update_report_template",
+                    {"template_id": template_id, "name": "Mine now"},
+                )
+            assert kind_of(caught) == "not_found"
+            their_report = await his.call_tool("create_report", {"title": "Ben's report"})
+            report_id = their_report.structured_content["value"]["id"]
+            with pytest.raises(ToolError) as caught:
+                await his.call_tool(
+                    "update_report",
+                    {"report_id": report_id, "template": template_id},
+                )
+            assert kind_of(caught) == "not_found"
+            with pytest.raises(ToolError) as caught:
+                await his.call_tool(
+                    "create_report",
+                    {"title": "Ben's second", "template": template_id},
+                )
+            assert kind_of(caught) == "not_found"
+    held = await ana.templates.get(uuid.UUID(template_id))
+    assert held.document.name == "Ana's template"
+
+
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
 async def test_a_write_names_the_person_and_the_agent(context: ServerContext, mode: str) -> None:
     host = one(context)

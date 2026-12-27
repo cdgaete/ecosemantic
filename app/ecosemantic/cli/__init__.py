@@ -57,7 +57,6 @@ from ecosemantic.cli.text import (
     bridge_status_text,
     compute_text,
     connect_text,
-    country_question,
     database_text,
     doctor_text,
     init_text,
@@ -82,11 +81,10 @@ from ecosemantic.errors import (
 from ecosemantic.installs.sources import install_source
 from ecosemantic.local import build_context, default_directories, defaulted
 from ecosemantic.mcp.context import ServerContext
-from ecosemantic.mcp.treatments import treatments_in
 from ecosemantic.model.entities import Actor
+from ecosemantic.model.separate import Separate
 from ecosemantic.package.background import Import, read_background
 from ecosemantic.package.manifest import BaseDatabase, Manifest, read_manifest
-from ecosemantic.package.model_package import import_model_package
 from ecosemantic.package.release import build_release
 from ecosemantic.package.resolver import InventoryResolver
 from ecosemantic.package.systems import StoredSystems
@@ -121,7 +119,7 @@ from ecosemantic.tables.results import (
     write_impact,
     write_inventory,
 )
-from ecosemantic.telemetry import CHOICES, begin, record, record_country, serving, status
+from ecosemantic.telemetry import CHOICES, begin, record, serving, status
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -453,6 +451,7 @@ async def _compute(args: argparse.Namespace, progress: Reporter) -> dict[str, ob
         one_method,
     )
     from ecosemantic.mcp.tables import result_key
+    from ecosemantic.mcp.treatments import credits_inside
 
     if not args.folder.is_dir():
         raise Invalid(f"{str(args.folder)!r} is not a directory")
@@ -472,9 +471,9 @@ async def _compute(args: argparse.Namespace, progress: Reporter) -> dict[str, ob
                 inventory, system.database.name, args.method, args.impact_method
             )
         names = list(args.variants)
-        treatments = await treatments_in(inventory, [system])
+        credits = await credits_inside(calculation, inventory, system, {}, methods)
         result = await impact_of(
-            calculation, system, methods, variants=names, treatments=treatments
+            calculation, system, methods, variants=names, credit_inside=credits
         )
         key = result_key(system, args.method, args.impact_method, None, names)
         items = key.demand
@@ -483,11 +482,17 @@ async def _compute(args: argparse.Namespace, progress: Reporter) -> dict[str, ob
         written = [str(write_impact(args.folder, key, result, at))]
         if args.contributions:
             decomposed = await contributions_of(
-                calculation, treatments, system, {}, methods[0], items
+                calculation,
+                system,
+                {},
+                methods[0],
+                items,
+                Separate(),
+                credit_inside=credits,
             )
             written.append(str(write_contribution(args.folder, key, decomposed, at)))
         if args.inventory:
-            counted, rows = await inventory_of(calculation, treatments, system, {}, items)
+            counted, rows = await inventory_of(calculation, system, {}, items)
             page = Page[InventoryRow](items=rows, has_more=False)
             written.append(str(write_inventory(args.folder, key, counted, page, at)))
     finally:
@@ -599,7 +604,9 @@ def _export(context: ServerContext, product_system_id: str, target: Path) -> Non
 
 
 def _import(context: ServerContext, source: Path) -> None:
-    asyncio.run(import_model_package(source, context.storage, context.actor))
+    from ecosemantic.package.model_package import import_worded_package
+
+    asyncio.run(import_worded_package(source, context.storage, context.inventory, context.acting()))
 
 
 REMEDIES: Remedies = {
@@ -649,7 +656,6 @@ INSTALL_CHATBOT = (
     "install Claude Desktop from https://claude.ai/download, then run: ecosemantic init"
 )
 NEXT = "Restart your chatbot; the EcoSemantic page opens in your browser."
-YES = frozenset({"y", "yes"})
 
 
 def _choice(answer: str, clients: list[str]) -> list[str] | None:
@@ -681,30 +687,10 @@ def _asked(clients: list[str]) -> list[str]:
     return chosen
 
 
-def _at_terminal() -> bool:
-    """Whether a person can read a question on standard error and type its answer."""
-    return all(stream is not None and stream.isatty() for stream in (sys.stdin, sys.stderr))
-
-
-def _country_asked(data: Path, held: dict[str, object]) -> dict[str, object]:
-    """The install's telemetry once the person at a terminal has answered whether its country is
-    sent: asked only where counts are on and a country is found to show them. A typed y or yes is
-    a yes, any other line a no, and input that ends unanswered records nothing."""
-    if not held["on"] or held["country"] is None or not _at_terminal():
-        return held
-    print(country_question(held["country"]), file=sys.stderr, flush=True)
-    typed = sys.stdin.readline()
-    if not typed:
-        return held
-    record_country(data, typed.strip().lower() in YES)
-    return status(os.environ, data)
-
-
 def _init(args: argparse.Namespace) -> dict[str, object]:
     """Connect every chatbot the person names, or every one this platform holds, asking which of
     them at a terminal when it holds several; answer with the ones connected, the install as it
-    now stands and the step that comes next. An install that has not answered for its country is
-    asked for it there, unless the answer is wanted as JSON."""
+    now stands and the step that comes next."""
     clients = list(args.clients) if args.clients else found()
     if not clients:
         raise Unavailable(NO_CHATBOT, INSTALL_CHATBOT)
@@ -713,9 +699,6 @@ def _init(args: argparse.Namespace) -> dict[str, object]:
     data, systems = directories(None, None)
     connected = [connect(client, None, None) for client in clients]
     made = report(data, systems, _databases(data))
-    held = cast("dict[str, object]", made["telemetry"])
-    if "error" not in held and held["country_answer"] is None and not args.as_json:
-        made["telemetry"] = _country_asked(data, held)
     return {"connected": connected, "doctor": made, "next": NEXT}
 
 
@@ -904,10 +887,7 @@ def main(argv: list[str] | None = None) -> int:
                 data = directories(args.data, None)[0]
                 if args.choice is not None:
                     record(os.environ, data, args.choice == "on")
-                held = status(os.environ, data)
-                if args.choice == "on" and not as_json:
-                    held = _country_asked(data, held)
-                _answered(held, as_json, telemetry_text)
+                _answered(status(os.environ, data), as_json, telemetry_text)
             else:
                 data, systems = directories(args.data, args.systems)
                 answered = report(data, systems, _databases(data))

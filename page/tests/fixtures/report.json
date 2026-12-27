@@ -3,19 +3,314 @@
   "history_url": null,
   "pdf_url": null,
   "value": {
-    "about": "fixture \u00b7 gwp \u00b7 1 source",
+    "about": "fixture \u00b7 gwp \u00b7 4 sources",
     "blocks": {
+      "cases": {
+        "causes": [],
+        "columns": [
+          {
+            "key": "m_bff077f3bd",
+            "label": "gwp > climate change > GWP100",
+            "separate": false,
+            "short_label": "Climate change",
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "drawn": [
+          {
+            "form": "points",
+            "panels": [
+              {
+                "bands": [
+                  {
+                    "mark": "dot",
+                    "note": "",
+                    "points": [
+                      {
+                        "at": 0.9545454545454541,
+                        "base": true,
+                        "change": "",
+                        "key": "widget",
+                        "label": "widget",
+                        "printed": "4.16"
+                      }
+                    ],
+                    "title": ""
+                  },
+                  {
+                    "mark": "diamond",
+                    "note": "A lighter frame and half the electricity",
+                    "points": [
+                      {
+                        "at": 0.045454545454545366,
+                        "base": false,
+                        "change": "\u221220.0\u202f%",
+                        "key": "lighter",
+                        "label": "lighter",
+                        "printed": "3.32"
+                      }
+                    ],
+                    "title": "Lighter frame"
+                  }
+                ],
+                "base_at": 0.9545454545454541,
+                "heading": "",
+                "scale": {
+                  "high": 4.199680000000001,
+                  "low": 3.2827200000000003,
+                  "ticks": [
+                    {
+                      "at": 0.12790088989705065,
+                      "printed": "3.4"
+                    },
+                    {
+                      "at": 0.3460129122317218,
+                      "printed": "3.6"
+                    },
+                    {
+                      "at": 0.5641249345663925,
+                      "printed": "3.8"
+                    },
+                    {
+                      "at": 0.7822369569010637,
+                      "printed": "4.0"
+                    }
+                  ],
+                  "zero": null
+                },
+                "unit": "kg CO2-Eq"
+              }
+            ]
+          }
+        ],
+        "form": "table",
+        "id": "cases",
+        "kind": "comparison_matrix",
+        "lead": [],
+        "listed": [],
+        "method_id": null,
+        "missing": [],
+        "notes": [],
+        "reason": null,
+        "rows": [
+          {
+            "cells": [
+              4.158
+            ],
+            "family": null,
+            "key": "widget",
+            "label": "widget",
+            "method_id": null,
+            "printed": [
+              "4.16"
+            ],
+            "separate": false,
+            "terms": [
+              "score:widget:m_bff077f3bd"
+            ],
+            "unit": null
+          },
+          {
+            "cells": [
+              3.3244000000000002
+            ],
+            "family": null,
+            "key": "lighter",
+            "label": "lighter",
+            "method_id": null,
+            "printed": [
+              "3.32"
+            ],
+            "separate": false,
+            "terms": [
+              "score:lighter:m_bff077f3bd"
+            ],
+            "unit": null
+          }
+        ],
+        "separate": [],
+        "state": "ok",
+        "title": "The cases against the widget base",
+        "total": null,
+        "unprinted": []
+      },
+      "difference": {
+        "causes": [],
+        "columns": [
+          {
+            "key": "change",
+            "label": "Change",
+            "separate": false,
+            "short_label": "Change",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "share",
+            "label": "Part of the change",
+            "separate": false,
+            "short_label": "Part of the change",
+            "unit": "%"
+          },
+          {
+            "key": "running",
+            "label": "Running total",
+            "separate": false,
+            "short_label": "Running total",
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "drawn": [
+          {
+            "base": {
+              "at": 0.9545454545454541,
+              "printed": "4.16"
+            },
+            "base_label": "widget",
+            "form": "waterfall",
+            "lines": {
+              "Assembly": [
+                "Assembly"
+              ],
+              "Frame production": [
+                "Frame production"
+              ],
+              "lighter": [
+                "lighter"
+              ],
+              "widget": [
+                "widget"
+              ]
+            },
+            "other": {
+              "at": 0.045454545454545366,
+              "printed": "3.32"
+            },
+            "other_label": "lighter",
+            "scale": {
+              "high": 4.199680000000001,
+              "low": 3.2827200000000003,
+              "ticks": [
+                {
+                  "at": 0.12790088989705065,
+                  "printed": "3.4"
+                },
+                {
+                  "at": 0.3460129122317218,
+                  "printed": "3.6"
+                },
+                {
+                  "at": 0.5641249345663925,
+                  "printed": "3.8"
+                },
+                {
+                  "at": 0.7822369569010637,
+                  "printed": "4.0"
+                }
+              ],
+              "zero": null
+            },
+            "steps": [
+              {
+                "end": 0.5907346012912228,
+                "key": "frame_production",
+                "label": "Frame production",
+                "printed": "\u22120.334",
+                "rises": false,
+                "running": "3.82",
+                "start": 0.9545454545454541
+              },
+              {
+                "end": 0.045454545454545366,
+                "key": "assembly",
+                "label": "Assembly",
+                "printed": "\u22120.500",
+                "rises": false,
+                "running": "3.32",
+                "start": 0.5907346012912228
+              }
+            ]
+          }
+        ],
+        "form": "table",
+        "id": "difference",
+        "kind": "difference_attribution",
+        "lead": [],
+        "listed": [],
+        "method_id": "m_bff077f3bd",
+        "missing": [],
+        "notes": [],
+        "reason": null,
+        "rows": [
+          {
+            "cells": [
+              -0.5,
+              59.98080614203454,
+              3.6580000000000004
+            ],
+            "family": null,
+            "key": "assembly",
+            "label": "Assembly",
+            "method_id": null,
+            "printed": [
+              "\u22120.500",
+              "60.0\u202f%",
+              "3.66"
+            ],
+            "separate": false,
+            "terms": [
+              "part:difference:assembly",
+              "share:difference:assembly",
+              null
+            ],
+            "unit": null
+          },
+          {
+            "cells": [
+              -0.3336000000000001,
+              40.01919385796546,
+              3.3244000000000002
+            ],
+            "family": null,
+            "key": "frame_production",
+            "label": "Frame production",
+            "method_id": null,
+            "printed": [
+              "\u22120.334",
+              "40.0\u202f%",
+              "3.32"
+            ],
+            "separate": false,
+            "terms": [
+              "part:difference:frame_production",
+              "share:difference:frame_production",
+              null
+            ],
+            "unit": null
+          }
+        ],
+        "separate": [],
+        "state": "ok",
+        "title": "What the lighter case changes",
+        "total": -0.8336000000000001,
+        "unprinted": [
+          "share"
+        ]
+      },
       "gate": {
         "findings": [
           {
             "check": "hash_currency",
+            "check_label": "Hash currency",
             "detail": "every source is at its current hash",
-            "outcome": "pass"
+            "outcome": "pass",
+            "outcome_label": "passes"
           },
           {
             "check": "source_states",
+            "check_label": "Source states",
             "detail": "every source was read",
-            "outcome": "pass"
+            "outcome": "pass",
+            "outcome_label": "passes"
           }
         ],
         "form": "gate",
@@ -25,26 +320,448 @@
         "passed": true,
         "title": ""
       },
+      "matrix": {
+        "causes": [],
+        "columns": [
+          {
+            "key": "unit",
+            "label": "Unit",
+            "separate": false,
+            "short_label": "Unit",
+            "unit": null
+          },
+          {
+            "key": "frame_production",
+            "label": "Frame production",
+            "separate": false,
+            "short_label": "Frame production",
+            "unit": null
+          },
+          {
+            "key": "assembly",
+            "label": "Assembly",
+            "separate": false,
+            "short_label": "Assembly",
+            "unit": null
+          },
+          {
+            "key": "total",
+            "label": "Total",
+            "separate": false,
+            "short_label": "Total",
+            "unit": null
+          }
+        ],
+        "drawn": [],
+        "form": "table",
+        "id": "matrix",
+        "kind": "stage_matrix",
+        "lead": [],
+        "listed": [],
+        "method_id": null,
+        "missing": [],
+        "notes": [],
+        "reason": null,
+        "rows": [
+          {
+            "cells": [
+              "kg CO2-Eq",
+              1.6680000000000001,
+              2.49,
+              4.158
+            ],
+            "family": "fixture, gwp",
+            "key": "m_bff077f3bd",
+            "label": "Climate change",
+            "method_id": "m_bff077f3bd",
+            "printed": [
+              "kg CO2-Eq",
+              "1.67",
+              "2.49",
+              "4.16"
+            ],
+            "separate": false,
+            "terms": [
+              null,
+              "part:matrix:m_bff077f3bd:frame_production",
+              "part:matrix:m_bff077f3bd:assembly",
+              "total:matrix:m_bff077f3bd"
+            ],
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "separate": [],
+        "state": "ok",
+        "title": "Results by stage",
+        "total": null,
+        "unprinted": []
+      },
+      "model": {
+        "causes": [],
+        "counts": "2 processes \u00b7 2 stages \u00b7 1 link",
+        "form": "graph",
+        "graph": {
+          "arrows": [
+            {
+              "consumer": "assembly",
+              "provider": "frame_production"
+            }
+          ],
+          "avoided": null,
+          "linked": 0,
+          "nodes": [
+            {
+              "key": "frame_production",
+              "label": "Frame production",
+              "listed": "40.12 %",
+              "named": true,
+              "printed": "40.12 %",
+              "score": 1.6680000000000001,
+              "separate": false,
+              "share": 0.40115440115440115
+            },
+            {
+              "key": "assembly",
+              "label": "Assembly",
+              "listed": "59.88 %",
+              "named": true,
+              "printed": "59.88 %",
+              "score": 2.49,
+              "separate": false,
+              "share": 0.5988455988455988
+            }
+          ],
+          "processes": 2,
+          "product": "assembly",
+          "shares": true,
+          "total": 4.158,
+          "unit": "kg CO2-Eq"
+        },
+        "id": "model",
+        "kind": "model_graph",
+        "layout": {
+          "close": {
+            "arrows": [
+              {
+                "consumer": "assembly",
+                "points": [
+                  [
+                    0.4863013698630137,
+                    24.0
+                  ],
+                  [
+                    0.5136986301369864,
+                    24.0
+                  ]
+                ],
+                "provider": "frame_production"
+              }
+            ],
+            "height": 48.0,
+            "stages": [
+              {
+                "band": false,
+                "height": 48.0,
+                "key": "frame_production",
+                "lines": [
+                  "Frame production"
+                ],
+                "width": 0.4863013698630137,
+                "x": 0.0,
+                "y": 0.0
+              },
+              {
+                "band": false,
+                "height": 48.0,
+                "key": "assembly",
+                "lines": [
+                  "Assembly"
+                ],
+                "width": 0.4863013698630137,
+                "x": 0.5136986301369864,
+                "y": 0.0
+              }
+            ]
+          },
+          "form": "drawn",
+          "roomy": {
+            "arrows": [
+              {
+                "consumer": "assembly",
+                "points": [
+                  [
+                    0.4863013698630137,
+                    27.0
+                  ],
+                  [
+                    0.5136986301369864,
+                    27.0
+                  ]
+                ],
+                "provider": "frame_production"
+              }
+            ],
+            "height": 54.0,
+            "stages": [
+              {
+                "band": false,
+                "height": 54.0,
+                "key": "frame_production",
+                "lines": [
+                  "Frame production"
+                ],
+                "width": 0.4863013698630137,
+                "x": 0.0,
+                "y": 0.0
+              },
+              {
+                "band": false,
+                "height": 54.0,
+                "key": "assembly",
+                "lines": [
+                  "Assembly"
+                ],
+                "width": 0.4863013698630137,
+                "x": 0.5136986301369864,
+                "y": 0.0
+              }
+            ]
+          },
+          "why": null
+        },
+        "method_id": "m_bff077f3bd",
+        "note": "Each percentage is the stage's part of the total. The arrows show who supplies whom, not how much.",
+        "reason": null,
+        "state": "ok",
+        "supplies": {
+          "assembly": "",
+          "frame_production": "Assembly"
+        },
+        "title": "Widget stages"
+      },
+      "parameters": {
+        "causes": [],
+        "columns": [
+          {
+            "key": "what",
+            "label": "What it is",
+            "separate": false,
+            "short_label": "What it is",
+            "unit": null
+          },
+          {
+            "key": "value",
+            "label": "Value",
+            "separate": false,
+            "short_label": "Value",
+            "unit": null
+          },
+          {
+            "key": "unit",
+            "label": "Unit",
+            "separate": false,
+            "short_label": "Unit",
+            "unit": null
+          },
+          {
+            "key": "spread",
+            "label": "Spread",
+            "separate": false,
+            "short_label": "Spread",
+            "unit": null
+          },
+          {
+            "key": "cases",
+            "label": "Cases",
+            "separate": false,
+            "short_label": "Cases",
+            "unit": null
+          }
+        ],
+        "drawn": [],
+        "form": "table",
+        "id": "parameters",
+        "kind": "parameter_table",
+        "lead": [],
+        "listed": [],
+        "method_id": null,
+        "missing": [],
+        "notes": [],
+        "reason": null,
+        "rows": [
+          {
+            "cells": [
+              "frame per widget",
+              0.25,
+              "kilogram",
+              "fixed",
+              "heavy"
+            ],
+            "family": null,
+            "key": "frame_mass",
+            "label": "frame_mass",
+            "method_id": null,
+            "printed": [
+              "frame per widget",
+              "0.250",
+              "kilogram",
+              "fixed",
+              "heavy"
+            ],
+            "separate": false,
+            "terms": [
+              null,
+              "param:widget:frame_mass",
+              null,
+              null,
+              null
+            ],
+            "unit": "kilogram"
+          },
+          {
+            "cells": [
+              "",
+              0.6,
+              "kilogram",
+              "calculated",
+              ""
+            ],
+            "family": null,
+            "key": "frame_steel",
+            "label": "frame_steel",
+            "method_id": null,
+            "printed": [
+              "",
+              "0.600",
+              "kilogram",
+              "calculated",
+              ""
+            ],
+            "separate": false,
+            "terms": [
+              null,
+              "param:widget:frame_steel",
+              null,
+              null,
+              null
+            ],
+            "unit": "kilogram"
+          }
+        ],
+        "separate": [],
+        "state": "ok",
+        "title": "Parameters",
+        "total": null,
+        "unprinted": []
+      },
+      "photo": {
+        "alt": "A red widget",
+        "awaiting": false,
+        "credit": "Fixture studio",
+        "form": "image",
+        "id": "photo",
+        "image": {
+          "height": 120,
+          "kind": "png",
+          "sha256": "06384e6f97c9f92b4d5265d18920dfba30652dce873589d4e5001eb97ef6d9f2",
+          "width": 160
+        },
+        "kind": "product_image",
+        "title": "Finished widget"
+      },
       "processes": {
+        "causes": [],
         "columns": [
           {
             "key": "score",
             "label": "gwp > climate change > GWP100",
+            "separate": false,
             "short_label": "Climate change",
             "unit": "kg CO2-Eq"
           },
           {
             "key": "share",
-            "label": "share",
-            "short_label": "share",
+            "label": "Direct share",
+            "separate": false,
+            "short_label": "Direct share",
             "unit": "%"
+          }
+        ],
+        "drawn": [
+          {
+            "form": "bars",
+            "panels": [
+              {
+                "bars": [
+                  {
+                    "credit": false,
+                    "end": 1.0,
+                    "key": "4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
+                    "label": "electricity production [GLO]",
+                    "printed": "3.20",
+                    "share": "77.0\u202f%",
+                    "start": 0.0
+                  },
+                  {
+                    "credit": false,
+                    "end": 0.268125,
+                    "key": "4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
+                    "label": "steel production [GLO]",
+                    "printed": "0.858",
+                    "share": "20.6\u202f%",
+                    "start": 0.0
+                  },
+                  {
+                    "credit": false,
+                    "end": 0.03125,
+                    "key": "widget",
+                    "label": "widget assembly [GLO]",
+                    "printed": "0.100",
+                    "share": "2.41\u202f%",
+                    "start": 0.0
+                  }
+                ],
+                "heading": "",
+                "scale": {
+                  "high": 3.2,
+                  "low": 0.0,
+                  "ticks": [
+                    {
+                      "at": 0.0,
+                      "printed": "0"
+                    },
+                    {
+                      "at": 0.3125,
+                      "printed": "1"
+                    },
+                    {
+                      "at": 0.625,
+                      "printed": "2"
+                    },
+                    {
+                      "at": 0.9375,
+                      "printed": "3"
+                    }
+                  ],
+                  "zero": 0.0
+                },
+                "separate": []
+              }
+            ],
+            "ring": null,
+            "total": "4.16"
           }
         ],
         "form": "table",
         "id": "processes",
         "kind": "contribution",
+        "lead": [],
+        "listed": [],
         "method_id": "m_bff077f3bd",
         "missing": [],
+        "notes": [
+          "Each process counts only what it emits itself; the rows add up to the total."
+        ],
         "reason": null,
         "rows": [
           {
@@ -52,68 +769,98 @@
               3.2,
               76.96007696007696
             ],
+            "family": null,
             "key": "4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
             "label": "electricity production [GLO]",
+            "method_id": null,
             "printed": [
               "3.20",
-              "77.0%"
+              "77.0\u202f%"
             ],
+            "separate": false,
             "terms": [
               "part:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
               "share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c"
-            ]
+            ],
+            "unit": null
           },
           {
             "cells": [
               0.8580000000000001,
               20.634920634920636
             ],
+            "family": null,
             "key": "4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
             "label": "steel production [GLO]",
+            "method_id": null,
             "printed": [
               "0.858",
-              "20.6%"
+              "20.6\u202f%"
             ],
+            "separate": false,
             "terms": [
               "part:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
               "share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c"
-            ]
+            ],
+            "unit": null
           },
           {
             "cells": [
               0.1,
               2.405002405002405
             ],
+            "family": null,
             "key": "widget",
             "label": "widget assembly [GLO]",
+            "method_id": null,
             "printed": [
               "0.100",
-              "2.41%"
+              "2.41\u202f%"
             ],
+            "separate": false,
             "terms": [
               "part:processes:widget",
               "share:processes:widget"
-            ]
+            ],
+            "unit": null
           }
         ],
+        "separate": [],
         "state": "ok",
         "title": "",
-        "total": 4.158
+        "total": 4.158,
+        "unprinted": []
       },
       "read": {
         "check": {
           "bare_numbers": [],
+          "causes": [],
           "claim_errors": [],
           "missing": [],
           "moved": [],
           "moved_sources": [],
           "open_points": [],
-          "rendered": "Electricity and steel make 97.6% of the footprint.",
+          "rendered": "Electricity and steel make 97.6\u202f% of the footprint.",
           "staleness": "none",
           "terms": {
             "sum(share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c,share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c)": {
+              "count": false,
+              "counted_against": null,
+              "family": "fixture, gwp",
               "key": "sum(share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c,share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c)",
               "method_id": "m_bff077f3bd",
+              "sides": [
+                {
+                  "counted": [
+                    "Frame production",
+                    "Assembly"
+                  ],
+                  "counts_avoided": false,
+                  "separates_avoided": false,
+                  "source": "widget",
+                  "stages_out": []
+                }
+              ],
               "unit": "%",
               "value": 97.5949975949976
             }
@@ -130,7 +877,7 @@
           },
           {
             "kind": "placeholder",
-            "printed": "97.6%",
+            "printed": "97.6\u202f%",
             "source": "{{sum(share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c,share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c)}}",
             "term": "sum(share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c,share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c)"
           },
@@ -139,6 +886,7 @@
             "text": " of the footprint."
           }
         ],
+        "prompt": "",
         "runs": [
           {
             "kind": "text",
@@ -149,28 +897,28 @@
               {
                 "alias": "widget",
                 "block_id": "processes",
-                "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+                "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
                 "key": "share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
                 "label": "share of electricity production [GLO]",
                 "placeholder": "{{share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c}}",
-                "printed": "77.0%",
-                "short_hash": "5e7cbc\u20267630"
+                "printed": "77.0\u202f%",
+                "short_hash": "209323\u202690d9"
               },
               {
                 "alias": "widget",
                 "block_id": "processes",
-                "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+                "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
                 "key": "share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
                 "label": "share of steel production [GLO]",
                 "placeholder": "{{share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c}}",
-                "printed": "20.6%",
-                "short_hash": "5e7cbc\u20267630"
+                "printed": "20.6\u202f%",
+                "short_hash": "209323\u202690d9"
               }
             ],
-            "derivation": "sum of share of electricity production [GLO] 77.0% and share of steel production [GLO] 20.6%",
+            "derivation": "sum of share of electricity production [GLO] 77.0\u202f% and share of steel production [GLO] 20.6\u202f%",
             "kind": "figure",
             "term": "sum(share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c,share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c)",
-            "text": "97.6%"
+            "text": "97.6\u202f%"
           },
           {
             "kind": "text",
@@ -179,121 +927,190 @@
         ],
         "title": "What the footprint is made of"
       },
+      "result": {
+        "case": "widget",
+        "causes": [],
+        "facts": [
+          {
+            "label": "Boundary",
+            "value": "Cradle to gate"
+          }
+        ],
+        "form": "headline",
+        "id": "result",
+        "kind": "key_result",
+        "method": "gwp: Climate change",
+        "method_id": "m_bff077f3bd",
+        "per": "per one finished widget",
+        "printed": "4.158",
+        "reason": null,
+        "separate": "",
+        "state": "ok",
+        "taken": "",
+        "title": "Carbon footprint",
+        "unit": "kg CO2-Eq",
+        "value": 4.158
+      },
       "scores": {
+        "causes": [],
         "columns": [
           {
             "key": "m_bff077f3bd",
             "label": "gwp > climate change > GWP100",
+            "separate": false,
             "short_label": "Climate change",
             "unit": "kg CO2-Eq"
           }
         ],
+        "drawn": [],
         "form": "table",
         "id": "scores",
         "kind": "comparison_matrix",
+        "lead": [],
+        "listed": [],
         "method_id": null,
         "missing": [],
+        "notes": [],
         "reason": null,
         "rows": [
           {
             "cells": [
               4.158
             ],
+            "family": null,
             "key": "widget",
             "label": "widget",
+            "method_id": null,
             "printed": [
               "4.16"
             ],
+            "separate": false,
             "terms": [
               "score:widget:m_bff077f3bd"
-            ]
+            ],
+            "unit": null
           }
         ],
+        "separate": [],
         "state": "ok",
         "title": "",
-        "total": null
+        "total": null,
+        "unprinted": []
       },
       "sources": {
+        "causes": [],
         "columns": [
           {
-            "key": "system",
-            "label": "product system",
-            "short_label": "product system",
+            "key": "number",
+            "label": "",
+            "separate": false,
+            "short_label": "",
             "unit": null
           },
           {
-            "key": "content_hash",
-            "label": "hash",
-            "short_label": "hash",
-            "unit": null
-          },
-          {
-            "key": "current",
-            "label": "current",
-            "short_label": "current",
-            "unit": null
-          },
-          {
-            "key": "quantity",
-            "label": "quantity",
-            "short_label": "quantity",
-            "unit": null
-          },
-          {
-            "key": "unit",
-            "label": "unit",
-            "short_label": "unit",
-            "unit": null
-          },
-          {
-            "key": "role",
-            "label": "role",
-            "short_label": "role",
+            "key": "label",
+            "label": "Source",
+            "separate": false,
+            "short_label": "Source",
             "unit": null
           },
           {
             "key": "variant",
-            "label": "case",
-            "short_label": "case",
+            "label": "Case",
+            "separate": false,
+            "short_label": "Case",
             "unit": null
           },
           {
-            "key": "state",
-            "label": "state",
-            "short_label": "state",
+            "key": "role",
+            "label": "Role",
+            "separate": false,
+            "short_label": "Role",
+            "unit": null
+          },
+          {
+            "key": "system",
+            "label": "Product system",
+            "separate": false,
+            "short_label": "Product system",
+            "unit": null
+          },
+          {
+            "key": "content_hash",
+            "label": "Hash",
+            "separate": false,
+            "short_label": "Hash",
+            "unit": null
+          },
+          {
+            "key": "boundary",
+            "label": "boundary",
+            "separate": false,
+            "short_label": "boundary",
+            "unit": null
+          },
+          {
+            "key": "declared_unit",
+            "label": "declared unit",
+            "separate": false,
+            "short_label": "declared unit",
             "unit": null
           }
         ],
+        "drawn": [],
         "form": "table",
         "id": "sources",
         "kind": "source_table",
+        "lead": [
+          {
+            "style": "plain",
+            "text": "The 4 sources read "
+          },
+          {
+            "style": "plain",
+            "text": "on fixture"
+          },
+          {
+            "style": "plain",
+            "text": ", for 1 unit"
+          },
+          {
+            "style": "plain",
+            "text": ". All are read and current."
+          }
+        ],
+        "listed": [],
         "method_id": null,
         "missing": [],
+        "notes": [],
         "reason": null,
         "rows": [
           {
             "cells": [
-              "widget",
-              "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
-              "yes",
               1.0,
-              "unit",
-              "baseline",
+              "widget",
               null,
-              "ok"
+              "reference",
+              "widget",
+              "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+              "Cradle to gate",
+              "one finished widget"
             ],
+            "family": null,
             "key": "widget",
             "label": "widget",
+            "method_id": null,
             "printed": [
+              "1",
               "widget",
-              "5e7cbc\u20267630",
-              "yes",
-              "1.00",
-              "unit",
-              "baseline",
               "",
-              "ok"
+              "reference",
+              "widget",
+              "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+              "Cradle to gate",
+              "one finished widget"
             ],
+            "separate": false,
             "terms": [
               null,
               null,
@@ -303,27 +1120,639 @@
               null,
               null,
               null
+            ],
+            "unit": null
+          },
+          {
+            "cells": [
+              2.0,
+              "lighter",
+              "lighter",
+              "case",
+              "widget",
+              "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+              null,
+              null
+            ],
+            "family": null,
+            "key": "lighter",
+            "label": "lighter",
+            "method_id": null,
+            "printed": [
+              "2",
+              "lighter",
+              "lighter",
+              "case",
+              "widget",
+              "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+              "",
+              ""
+            ],
+            "separate": false,
+            "terms": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "unit": null
+          },
+          {
+            "cells": [
+              3.0,
+              "Words reported separately",
+              null,
+              null,
+              "words",
+              "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+              null,
+              null
+            ],
+            "family": null,
+            "key": "avoided",
+            "label": "Words reported separately",
+            "method_id": null,
+            "printed": [
+              "3",
+              "Words reported separately",
+              "",
+              "",
+              "words",
+              "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+              "",
+              ""
+            ],
+            "separate": false,
+            "terms": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "unit": null
+          },
+          {
+            "cells": [
+              4.0,
+              "Words counted",
+              null,
+              null,
+              "words",
+              "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+              null,
+              null
+            ],
+            "family": null,
+            "key": "counted",
+            "label": "Words counted",
+            "method_id": null,
+            "printed": [
+              "4",
+              "Words counted",
+              "",
+              "",
+              "words",
+              "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+              "",
+              ""
+            ],
+            "separate": false,
+            "terms": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "unit": null
+          }
+        ],
+        "separate": [],
+        "state": "ok",
+        "title": "Sources",
+        "total": null,
+        "unprinted": []
+      },
+      "spread": {
+        "causes": [],
+        "columns": [
+          {
+            "key": "median",
+            "label": "median",
+            "separate": false,
+            "short_label": "median",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "p2_5",
+            "label": "2.5th percentile",
+            "separate": false,
+            "short_label": "2.5th percentile",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "p97_5",
+            "label": "97.5th percentile",
+            "separate": false,
+            "short_label": "97.5th percentile",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "n",
+            "label": "draws",
+            "separate": false,
+            "short_label": "draws",
+            "unit": null
+          }
+        ],
+        "drawn": [
+          {
+            "form": "distribution",
+            "panels": [
+              {
+                "bins": [
+                  [
+                    0.045454545454544866,
+                    0.0779220779220767,
+                    1.0
+                  ],
+                  [
+                    0.0779220779220767,
+                    0.11038961038960854,
+                    0.0
+                  ],
+                  [
+                    0.11038961038960854,
+                    0.14285714285714038,
+                    0.0
+                  ],
+                  [
+                    0.14285714285714038,
+                    0.1753246753246751,
+                    0.5
+                  ],
+                  [
+                    0.1753246753246751,
+                    0.20779220779220695,
+                    0.0
+                  ],
+                  [
+                    0.20779220779220695,
+                    0.24025974025973879,
+                    0.0
+                  ],
+                  [
+                    0.24025974025973879,
+                    0.27272727272727065,
+                    0.0
+                  ],
+                  [
+                    0.27272727272727065,
+                    0.30519480519480535,
+                    0.0
+                  ],
+                  [
+                    0.30519480519480535,
+                    0.3376623376623372,
+                    0.0
+                  ],
+                  [
+                    0.3376623376623372,
+                    0.37012987012986903,
+                    0.0
+                  ],
+                  [
+                    0.37012987012986903,
+                    0.4025974025974009,
+                    0.5
+                  ],
+                  [
+                    0.4025974025974009,
+                    0.4350649350649356,
+                    0.0
+                  ],
+                  [
+                    0.4350649350649356,
+                    0.46753246753246747,
+                    0.0
+                  ],
+                  [
+                    0.46753246753246747,
+                    0.4999999999999993,
+                    0.5
+                  ],
+                  [
+                    0.4999999999999993,
+                    0.5324675324675311,
+                    0.0
+                  ],
+                  [
+                    0.5324675324675311,
+                    0.5649350649350658,
+                    1.0
+                  ],
+                  [
+                    0.5649350649350658,
+                    0.5974025974025977,
+                    0.5
+                  ],
+                  [
+                    0.5974025974025977,
+                    0.6298701298701295,
+                    0.0
+                  ],
+                  [
+                    0.6298701298701295,
+                    0.6623376623376613,
+                    0.0
+                  ],
+                  [
+                    0.6623376623376613,
+                    0.6948051948051961,
+                    0.0
+                  ],
+                  [
+                    0.6948051948051961,
+                    0.727272727272728,
+                    0.0
+                  ],
+                  [
+                    0.727272727272728,
+                    0.7597402597402597,
+                    0.0
+                  ],
+                  [
+                    0.7597402597402597,
+                    0.7922077922077916,
+                    0.5
+                  ],
+                  [
+                    0.7922077922077916,
+                    0.8246753246753263,
+                    0.5
+                  ],
+                  [
+                    0.8246753246753263,
+                    0.8571428571428582,
+                    0.0
+                  ],
+                  [
+                    0.8571428571428582,
+                    0.88961038961039,
+                    0.0
+                  ],
+                  [
+                    0.88961038961039,
+                    0.9220779220779218,
+                    0.0
+                  ],
+                  [
+                    0.9220779220779218,
+                    0.9545454545454537,
+                    1.0
+                  ]
+                ],
+                "counts": [
+                  {
+                    "at": 0.0,
+                    "printed": "0"
+                  },
+                  {
+                    "at": 0.5,
+                    "printed": "1"
+                  },
+                  {
+                    "at": 1.0,
+                    "printed": "2"
+                  }
+                ],
+                "heading": "",
+                "high": {
+                  "at": 0.9321208848241763,
+                  "printed": "4.26"
+                },
+                "low": {
+                  "at": 0.06755737842692577,
+                  "printed": "4.00"
+                },
+                "median": {
+                  "at": 0.5462863472945987,
+                  "printed": "4.14"
+                },
+                "note": "Frequency per interval of 0.01 kg CO2-Eq. 58.3\u202f% of the results lie below the reported value.",
+                "reported": {
+                  "at": 0.5909090909090919,
+                  "printed": "4.16"
+                },
+                "scale": {
+                  "high": 4.284,
+                  "low": 3.9760000000000004,
+                  "ticks": [
+                    {
+                      "at": 0.0779220779220767,
+                      "printed": "4.00"
+                    },
+                    {
+                      "at": 0.24025974025973879,
+                      "printed": "4.05"
+                    },
+                    {
+                      "at": 0.4025974025974009,
+                      "printed": "4.10"
+                    },
+                    {
+                      "at": 0.5649350649350658,
+                      "printed": "4.15"
+                    },
+                    {
+                      "at": 0.727272727272728,
+                      "printed": "4.20"
+                    },
+                    {
+                      "at": 0.88961038961039,
+                      "printed": "4.25"
+                    }
+                  ],
+                  "zero": null
+                }
+              }
             ]
           }
         ],
+        "form": "table",
+        "id": "spread",
+        "kind": "sensitivity",
+        "lead": [],
+        "listed": [],
+        "method_id": null,
+        "missing": [],
+        "notes": [],
+        "reason": null,
+        "rows": [
+          {
+            "cells": [
+              4.1442561949667365,
+              3.9968076725554935,
+              4.263093232525846,
+              12.0
+            ],
+            "family": "fixture, gwp",
+            "key": "m_bff077f3bd",
+            "label": "Climate change",
+            "method_id": "m_bff077f3bd",
+            "printed": [
+              "4.14",
+              "4.00",
+              "4.26",
+              "12"
+            ],
+            "separate": false,
+            "terms": [
+              "run:spread:m_bff077f3bd:median",
+              "run:spread:m_bff077f3bd:p2_5",
+              "run:spread:m_bff077f3bd:p97_5",
+              "run:spread:m_bff077f3bd:n"
+            ],
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "separate": [],
         "state": "ok",
-        "title": "Sources",
-        "total": null
+        "title": "The spread of the widget run",
+        "total": null,
+        "unprinted": []
+      },
+      "stages": {
+        "causes": [],
+        "columns": [
+          {
+            "key": "change",
+            "label": "Change",
+            "separate": false,
+            "short_label": "Change",
+            "unit": "kg CO2-Eq"
+          },
+          {
+            "key": "share",
+            "label": "Part of the change",
+            "separate": false,
+            "short_label": "Part of the change",
+            "unit": "%"
+          },
+          {
+            "key": "running",
+            "label": "Running total",
+            "separate": false,
+            "short_label": "Running total",
+            "unit": "kg CO2-Eq"
+          }
+        ],
+        "drawn": [
+          {
+            "base": {
+              "at": 0.9545454545454541,
+              "printed": "4.16"
+            },
+            "base_label": "widget",
+            "form": "steps",
+            "other": {
+              "at": 0.045454545454545366,
+              "printed": "3.32"
+            },
+            "other_label": "lighter",
+            "scale": {
+              "high": 4.199680000000001,
+              "low": 3.2827200000000003,
+              "ticks": [
+                {
+                  "at": 0.12790088989705065,
+                  "printed": "3.4"
+                },
+                {
+                  "at": 0.3460129122317218,
+                  "printed": "3.6"
+                },
+                {
+                  "at": 0.5641249345663925,
+                  "printed": "3.8"
+                },
+                {
+                  "at": 0.7822369569010637,
+                  "printed": "4.0"
+                }
+              ],
+              "zero": null
+            },
+            "steps": [
+              {
+                "end": 0.4092653987087767,
+                "key": "assembly",
+                "label": "Assembly",
+                "printed": "\u22120.500",
+                "rises": false,
+                "running": "3.66",
+                "start": 0.9545454545454541
+              },
+              {
+                "end": 0.045454545454545366,
+                "key": "frame_production",
+                "label": "Frame production",
+                "printed": "\u22120.334",
+                "rises": false,
+                "running": "3.32",
+                "start": 0.4092653987087767
+              }
+            ]
+          }
+        ],
+        "form": "table",
+        "id": "stages",
+        "kind": "difference_attribution",
+        "lead": [],
+        "listed": [],
+        "method_id": "m_bff077f3bd",
+        "missing": [],
+        "notes": [],
+        "reason": null,
+        "rows": [
+          {
+            "cells": [
+              -0.5,
+              59.98080614203454,
+              3.6580000000000004
+            ],
+            "family": null,
+            "key": "assembly",
+            "label": "Assembly",
+            "method_id": null,
+            "printed": [
+              "\u22120.500",
+              "60.0\u202f%",
+              "3.66"
+            ],
+            "separate": false,
+            "terms": [
+              "part:stages:assembly",
+              "share:stages:assembly",
+              null
+            ],
+            "unit": null
+          },
+          {
+            "cells": [
+              -0.3336000000000001,
+              40.01919385796546,
+              3.3244000000000002
+            ],
+            "family": null,
+            "key": "frame_production",
+            "label": "Frame production",
+            "method_id": null,
+            "printed": [
+              "\u22120.334",
+              "40.0\u202f%",
+              "3.32"
+            ],
+            "separate": false,
+            "terms": [
+              "part:stages:frame_production",
+              "share:stages:frame_production",
+              null
+            ],
+            "unit": null
+          }
+        ],
+        "separate": [],
+        "state": "ok",
+        "title": "What the lighter case changes, step by step",
+        "total": -0.8336000000000001,
+        "unprinted": [
+          "share"
+        ]
       }
     },
     "check": {
+      "boundaries": [
+        {
+          "alias": "widget",
+          "counted": [
+            "Frame production",
+            "Assembly"
+          ],
+          "counted_avoided": [],
+          "counts_avoided": false,
+          "decided": true,
+          "separates_avoided": false,
+          "stages_out": [],
+          "taken": {
+            "m_bff077f3bd": []
+          },
+          "unmarked": []
+        },
+        {
+          "alias": "lighter",
+          "counted": [
+            "Frame production",
+            "Assembly"
+          ],
+          "counted_avoided": [],
+          "counts_avoided": false,
+          "decided": true,
+          "separates_avoided": false,
+          "stages_out": [],
+          "taken": {},
+          "unmarked": []
+        },
+        {
+          "alias": "avoided",
+          "counted": [],
+          "counted_avoided": [],
+          "counts_avoided": false,
+          "decided": true,
+          "separates_avoided": true,
+          "stages_out": [],
+          "taken": {},
+          "unmarked": []
+        },
+        {
+          "alias": "counted",
+          "counted": [],
+          "counted_avoided": [],
+          "counts_avoided": true,
+          "decided": true,
+          "separates_avoided": false,
+          "stages_out": [],
+          "taken": {},
+          "unmarked": []
+        }
+      ],
       "gates": [
         {
           "findings": [
             {
               "check": "hash_currency",
+              "check_label": "Hash currency",
               "detail": "every source is at its current hash",
-              "outcome": "pass"
+              "outcome": "pass",
+              "outcome_label": "passes"
             },
             {
               "check": "source_states",
+              "check_label": "Source states",
               "detail": "every source was read",
-              "outcome": "pass"
+              "outcome": "pass",
+              "outcome_label": "passes"
             }
           ],
           "form": "gate",
@@ -334,7 +1763,8 @@
           "title": ""
         }
       ],
-      "id": "d7920d96-a1cf-43b3-8b82-071346c6a3e6",
+      "id": "5f224a75-ed47-493d-831d-d96186313c3d",
+      "incomplete": [],
       "narratives": [
         {
           "block_id": "read",
@@ -344,38 +1774,183 @@
           "staleness": "none"
         }
       ],
+      "open": [],
       "passed": true,
-      "seq": 1,
+      "seq": 3,
       "sources": [
         {
           "alias": "widget",
-          "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+          "avoided": [],
+          "avoided_label": null,
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "counted": [
+            "Frame production",
+            "Assembly"
+          ],
+          "counts_avoided": false,
           "current": true,
-          "current_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+          "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
           "database": {
             "elementary_flows": "fixture-biosphere",
-            "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
             "name": "fixture",
             "revision": null,
             "scheme": "olca",
             "system_model": "unit process",
             "version": "1"
           },
+          "decided": true,
           "label": "widget",
+          "metadata": {
+            "boundary": "Cradle to gate",
+            "declared_unit": "one finished widget"
+          },
+          "name": "widget",
+          "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": {
+            "avoided_products": null,
+            "label": "",
+            "stages": []
+          },
+          "role": "reference",
+          "separates_avoided": false,
+          "short_hash": "209323\u202690d9",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": null
+        },
+        {
+          "alias": "lighter",
+          "avoided": [],
+          "avoided_label": null,
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "counted": [
+            "Frame production",
+            "Assembly"
+          ],
+          "counts_avoided": false,
+          "current": true,
+          "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": true,
+          "label": "lighter",
           "metadata": {},
           "name": "widget",
           "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
           "quantity": 1.0,
           "reason": null,
           "reference_product": "widget",
-          "role": "baseline",
-          "short_hash": "5e7cbc\u20267630",
+          "reported_separately": {
+            "avoided_products": null,
+            "label": "",
+            "stages": []
+          },
+          "role": "case",
+          "separates_avoided": false,
+          "short_hash": "209323\u202690d9",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": "lighter"
+        },
+        {
+          "alias": "avoided",
+          "avoided": [
+            "steel, avoided",
+            "scrap, avoided"
+          ],
+          "avoided_label": "Avoided products",
+          "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "counted": [],
+          "counts_avoided": false,
+          "current": true,
+          "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": true,
+          "label": "Words reported separately",
+          "metadata": {},
+          "name": "words",
+          "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": {
+            "avoided_products": true,
+            "label": "",
+            "stages": []
+          },
+          "role": null,
+          "separates_avoided": true,
+          "short_hash": "5edba0\u20268bdb",
+          "stages_out": [],
+          "state": "ok",
+          "unit": "unit",
+          "variant": null
+        },
+        {
+          "alias": "counted",
+          "avoided": [
+            "steel, avoided",
+            "scrap, avoided"
+          ],
+          "avoided_label": null,
+          "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "counted": [],
+          "counts_avoided": true,
+          "current": true,
+          "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "database": {
+            "elementary_flows": "fixture-biosphere",
+            "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+            "name": "fixture",
+            "revision": null,
+            "scheme": "olca",
+            "system_model": "unit process",
+            "version": "1"
+          },
+          "decided": true,
+          "label": "Words counted",
+          "metadata": {},
+          "name": "words",
+          "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+          "quantity": 1.0,
+          "reason": null,
+          "reference_product": "widget",
+          "reported_separately": {
+            "avoided_products": false,
+            "label": "",
+            "stages": []
+          },
+          "role": null,
+          "separates_avoided": false,
+          "short_hash": "5edba0\u20268bdb",
+          "stages_out": [],
           "state": "ok",
           "unit": "unit",
           "variant": null
         }
       ],
-      "sources_current": 1
+      "sources_current": 4
     },
     "document": {
       "cover": {
@@ -389,6 +1964,46 @@
         {
           "blocks": [
             {
+              "alias": "widget",
+              "digits": 4,
+              "facts": [
+                {
+                  "key": "boundary",
+                  "label": "Boundary"
+                }
+              ],
+              "id": "result",
+              "kind": "key_result",
+              "method_id": "m_bff077f3bd",
+              "per": "declared_unit",
+              "title": "Carbon footprint",
+              "width": "full"
+            },
+            {
+              "alias": "widget",
+              "id": "model",
+              "kind": "model_graph",
+              "method_id": "m_bff077f3bd",
+              "title": "Widget stages",
+              "width": "full"
+            },
+            {
+              "alt": "A red widget",
+              "credit": "Fixture studio",
+              "id": "photo",
+              "kind": "product_image",
+              "title": "Finished widget",
+              "width": "full"
+            }
+          ],
+          "description": "",
+          "id": "opening",
+          "place": "opening",
+          "title": "Overview"
+        },
+        {
+          "blocks": [
+            {
               "body": "Electricity and steel make {{sum(share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c,share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c)}} of the footprint.",
               "declared_ranks": [],
               "declared_signs": [],
@@ -396,6 +2011,8 @@
               "kind": "narrative",
               "pinned": {},
               "pinned_hashes": {},
+              "pinned_sources": {},
+              "prompt": "",
               "title": "What the footprint is made of",
               "width": "full"
             },
@@ -409,27 +2026,121 @@
               "aliases": [
                 "widget"
               ],
+              "bands": [],
+              "base": null,
+              "digits": 3,
               "id": "scores",
               "kind": "comparison_matrix",
               "method_ids": [
                 "m_bff077f3bd"
               ],
+              "order": "given",
               "show_as": "chart",
               "title": "",
               "width": "full"
             },
             {
               "alias": "widget",
+              "digits": 3,
+              "id": "matrix",
+              "kind": "stage_matrix",
+              "labels": {},
+              "method_ids": [
+                "m_bff077f3bd"
+              ],
+              "stages": null,
+              "title": "Results by stage",
+              "total": true,
+              "width": "full"
+            },
+            {
+              "alias": "widget",
+              "digits": 3,
+              "id": "parameters",
+              "kind": "parameter_table",
+              "labels": {},
+              "names": null,
+              "only": null,
+              "title": "Parameters",
+              "width": "full"
+            },
+            {
+              "alias": "widget",
               "by": "process",
               "cutoff": 0.001,
+              "digits": 3,
               "id": "processes",
               "kind": "contribution",
               "max_level": 3,
               "max_nodes": 50,
               "method_id": "m_bff077f3bd",
+              "order": "chain",
               "show_as": "chart",
+              "stage": null,
               "title": "",
               "top_n": 10,
+              "width": "full"
+            },
+            {
+              "base_alias": "widget",
+              "by": "stage",
+              "digits": 3,
+              "id": "difference",
+              "kind": "difference_attribution",
+              "method_id": "m_bff077f3bd",
+              "other_alias": "lighter",
+              "show_as": "chart",
+              "title": "What the lighter case changes",
+              "width": "full"
+            },
+            {
+              "base_alias": "widget",
+              "by": "stage",
+              "digits": 3,
+              "id": "stages",
+              "kind": "difference_attribution",
+              "method_id": "m_bff077f3bd",
+              "other_alias": "lighter",
+              "show_as": "table",
+              "title": "What the lighter case changes, step by step",
+              "width": "full"
+            },
+            {
+              "aliases": [
+                "widget",
+                "lighter"
+              ],
+              "bands": [
+                {
+                  "aliases": [
+                    "lighter"
+                  ],
+                  "note": "A lighter frame and half the electricity",
+                  "title": "Lighter frame"
+                }
+              ],
+              "base": "widget",
+              "digits": 3,
+              "id": "cases",
+              "kind": "comparison_matrix",
+              "method_ids": [
+                "m_bff077f3bd"
+              ],
+              "order": "given",
+              "show_as": "chart",
+              "title": "The cases against the widget base",
+              "width": "full"
+            },
+            {
+              "alias": "widget",
+              "digits": 3,
+              "draw": "distribution",
+              "id": "spread",
+              "kind": "sensitivity",
+              "mode": "monte_carlo",
+              "run_id": "e703c252-cfb8-49db-9055-95d2180ea689",
+              "show_as": "chart",
+              "title": "The spread of the widget run",
               "width": "full"
             },
             {
@@ -447,104 +2158,398 @@
           ],
           "description": "What the sources say",
           "id": "findings",
+          "place": "section",
           "title": "Findings"
         }
       ],
-      "id": "d7920d96-a1cf-43b3-8b82-071346c6a3e6",
-      "look": "plain",
+      "id": "5f224a75-ed47-493d-831d-d96186313c3d",
+      "images": {
+        "photo": {
+          "height": 120,
+          "kind": "png",
+          "sha256": "06384e6f97c9f92b4d5265d18920dfba30652dce873589d4e5001eb97ef6d9f2",
+          "width": 160
+        }
+      },
+      "language": "en",
+      "look": null,
+      "settings": {
+        "accent": null,
+        "appendix": null,
+        "contents": null,
+        "margins": null,
+        "paper": null,
+        "primary": null,
+        "section_page": null,
+        "spacing": null,
+        "text_size": null
+      },
       "sources": [
         {
           "alias": "widget",
-          "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "label": "",
+          "metadata": {
+            "boundary": "Cradle to gate",
+            "declared_unit": "one finished widget"
+          },
+          "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+          "quantity": 1.0,
+          "reported_separately": {
+            "avoided_products": null,
+            "label": "",
+            "stages": []
+          },
+          "role": "reference",
+          "variant": null
+        },
+        {
+          "alias": "lighter",
+          "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+          "label": "",
           "metadata": {},
           "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
           "quantity": 1.0,
-          "role": "baseline",
+          "reported_separately": {
+            "avoided_products": null,
+            "label": "",
+            "stages": []
+          },
+          "role": "case",
+          "variant": "lighter"
+        },
+        {
+          "alias": "avoided",
+          "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "label": "Words reported separately",
+          "metadata": {},
+          "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+          "quantity": 1.0,
+          "reported_separately": {
+            "avoided_products": true,
+            "label": "",
+            "stages": []
+          },
+          "role": null,
+          "variant": null
+        },
+        {
+          "alias": "counted",
+          "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+          "label": "Words counted",
+          "metadata": {},
+          "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+          "quantity": 1.0,
+          "reported_separately": {
+            "avoided_products": false,
+            "label": "",
+            "stages": []
+          },
+          "role": null,
           "variant": null
         }
       ],
-      "title": "Widget study"
+      "template": {
+        "id": "bf97dcdc-7031-42a9-be61-d46d43baa8c5",
+        "look": "plain",
+        "name": "Firm report",
+        "revision": 1,
+        "settings": {
+          "accent": null,
+          "appendix": null,
+          "contents": null,
+          "margins": null,
+          "paper": null,
+          "primary": null,
+          "section_page": null,
+          "spacing": null,
+          "text_size": null
+        }
+      },
+      "title": "Widget study",
+      "title_pins": {}
     },
+    "draft": null,
     "figures": [
       {
         "alias": "widget",
         "block_id": null,
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "key": "score:widget:m_bff077f3bd",
         "label": "widget, Climate change",
         "placeholder": "{{score:widget:m_bff077f3bd}}",
         "printed": "4.16 kg CO2-Eq",
-        "short_hash": "5e7cbc\u20267630"
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": "matrix",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "part:matrix:m_bff077f3bd:frame_production",
+        "label": "Climate change of widget, Frame production",
+        "placeholder": "{{part:matrix:m_bff077f3bd:frame_production}}",
+        "printed": "1.67 kg CO2-Eq",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": "matrix",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "part:matrix:m_bff077f3bd:assembly",
+        "label": "Climate change of widget, Assembly",
+        "placeholder": "{{part:matrix:m_bff077f3bd:assembly}}",
+        "printed": "2.49 kg CO2-Eq",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": "matrix",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "total:matrix:m_bff077f3bd",
+        "label": "Climate change of widget, Total",
+        "placeholder": "{{total:matrix:m_bff077f3bd}}",
+        "printed": "4.16 kg CO2-Eq",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": null,
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "param:widget:frame_mass",
+        "label": "parameter frame_mass of widget",
+        "placeholder": "{{param:widget:frame_mass}}",
+        "printed": "0.250 kilogram",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": null,
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "param:widget:frame_steel",
+        "label": "parameter frame_steel of widget",
+        "placeholder": "{{param:widget:frame_steel}}",
+        "printed": "0.600 kilogram",
+        "short_hash": "209323\u202690d9"
       },
       {
         "alias": "widget",
         "block_id": "processes",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "key": "total:processes",
         "label": "total of Climate change of widget, by process",
         "placeholder": "{{total:processes}}",
         "printed": "4.16 kg CO2-Eq",
-        "short_hash": "5e7cbc\u20267630"
+        "short_hash": "209323\u202690d9"
       },
       {
         "alias": "widget",
         "block_id": "processes",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "key": "part:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
         "label": "electricity production [GLO]",
         "placeholder": "{{part:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c}}",
         "printed": "3.20 kg CO2-Eq",
-        "short_hash": "5e7cbc\u20267630"
+        "short_hash": "209323\u202690d9"
       },
       {
         "alias": "widget",
         "block_id": "processes",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "key": "share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
         "label": "share of electricity production [GLO]",
         "placeholder": "{{share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c}}",
-        "printed": "77.0%",
-        "short_hash": "5e7cbc\u20267630"
+        "printed": "77.0\u202f%",
+        "short_hash": "209323\u202690d9"
       },
       {
         "alias": "widget",
         "block_id": "processes",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "key": "part:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
         "label": "steel production [GLO]",
         "placeholder": "{{part:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c}}",
         "printed": "0.858 kg CO2-Eq",
-        "short_hash": "5e7cbc\u20267630"
+        "short_hash": "209323\u202690d9"
       },
       {
         "alias": "widget",
         "block_id": "processes",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "key": "share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
         "label": "share of steel production [GLO]",
         "placeholder": "{{share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c}}",
-        "printed": "20.6%",
-        "short_hash": "5e7cbc\u20267630"
+        "printed": "20.6\u202f%",
+        "short_hash": "209323\u202690d9"
       },
       {
         "alias": "widget",
         "block_id": "processes",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "key": "part:processes:widget",
         "label": "widget assembly [GLO]",
         "placeholder": "{{part:processes:widget}}",
         "printed": "0.100 kg CO2-Eq",
-        "short_hash": "5e7cbc\u20267630"
+        "short_hash": "209323\u202690d9"
       },
       {
         "alias": "widget",
         "block_id": "processes",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "key": "share:processes:widget",
         "label": "share of widget assembly [GLO]",
         "placeholder": "{{share:processes:widget}}",
-        "printed": "2.41%",
-        "short_hash": "5e7cbc\u20267630"
+        "printed": "2.41\u202f%",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": null,
+        "block_id": "difference",
+        "content_hash": null,
+        "key": "total:difference",
+        "label": "total of What the lighter case changes",
+        "placeholder": "{{total:difference}}",
+        "printed": "\u22120.834 kg CO2-Eq",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "difference",
+        "content_hash": null,
+        "key": "part:difference:assembly",
+        "label": "Assembly",
+        "placeholder": "{{part:difference:assembly}}",
+        "printed": "\u22120.500 kg CO2-Eq",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "difference",
+        "content_hash": null,
+        "key": "share:difference:assembly",
+        "label": "share of Assembly",
+        "placeholder": "{{share:difference:assembly}}",
+        "printed": "60.0\u202f%",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "difference",
+        "content_hash": null,
+        "key": "part:difference:frame_production",
+        "label": "Frame production",
+        "placeholder": "{{part:difference:frame_production}}",
+        "printed": "\u22120.334 kg CO2-Eq",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "difference",
+        "content_hash": null,
+        "key": "share:difference:frame_production",
+        "label": "share of Frame production",
+        "placeholder": "{{share:difference:frame_production}}",
+        "printed": "40.0\u202f%",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "stages",
+        "content_hash": null,
+        "key": "total:stages",
+        "label": "total of What the lighter case changes, step by step",
+        "placeholder": "{{total:stages}}",
+        "printed": "\u22120.834 kg CO2-Eq",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "stages",
+        "content_hash": null,
+        "key": "part:stages:assembly",
+        "label": "Assembly",
+        "placeholder": "{{part:stages:assembly}}",
+        "printed": "\u22120.500 kg CO2-Eq",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "stages",
+        "content_hash": null,
+        "key": "share:stages:assembly",
+        "label": "share of Assembly",
+        "placeholder": "{{share:stages:assembly}}",
+        "printed": "60.0\u202f%",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "stages",
+        "content_hash": null,
+        "key": "part:stages:frame_production",
+        "label": "Frame production",
+        "placeholder": "{{part:stages:frame_production}}",
+        "printed": "\u22120.334 kg CO2-Eq",
+        "short_hash": null
+      },
+      {
+        "alias": null,
+        "block_id": "stages",
+        "content_hash": null,
+        "key": "share:stages:frame_production",
+        "label": "share of Frame production",
+        "placeholder": "{{share:stages:frame_production}}",
+        "printed": "40.0\u202f%",
+        "short_hash": null
+      },
+      {
+        "alias": "lighter",
+        "block_id": null,
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "score:lighter:m_bff077f3bd",
+        "label": "lighter, Climate change",
+        "placeholder": "{{score:lighter:m_bff077f3bd}}",
+        "printed": "3.32 kg CO2-Eq",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": "spread",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "run:spread:m_bff077f3bd:median",
+        "label": "median of Climate change, widget",
+        "placeholder": "{{run:spread:m_bff077f3bd:median}}",
+        "printed": "4.14 kg CO2-Eq",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": "spread",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "run:spread:m_bff077f3bd:p2_5",
+        "label": "2.5th percentile of Climate change, widget",
+        "placeholder": "{{run:spread:m_bff077f3bd:p2_5}}",
+        "printed": "4.00 kg CO2-Eq",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": "spread",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "run:spread:m_bff077f3bd:p97_5",
+        "label": "97.5th percentile of Climate change, widget",
+        "placeholder": "{{run:spread:m_bff077f3bd:p97_5}}",
+        "printed": "4.26 kg CO2-Eq",
+        "short_hash": "209323\u202690d9"
+      },
+      {
+        "alias": "widget",
+        "block_id": "spread",
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "key": "run:spread:m_bff077f3bd:n",
+        "label": "draws of Climate change, widget",
+        "placeholder": "{{run:spread:m_bff077f3bd:n}}",
+        "printed": "12",
+        "short_hash": "209323\u202690d9"
       }
     ],
     "log": [
@@ -556,17 +2561,52 @@
         },
         "message": "created the report",
         "seq": 1,
-        "timestamp": "2026-12-14T15:39:56.998375Z"
+        "timestamp": "2026-12-22T19:56:18.694872Z"
+      },
+      {
+        "actor": {
+          "id": null,
+          "kind": "person",
+          "name": "Carlos"
+        },
+        "message": "added the opening",
+        "seq": 2,
+        "timestamp": "2026-12-22T19:56:20.660174Z"
+      },
+      {
+        "actor": {
+          "id": null,
+          "kind": "person",
+          "name": "Carlos"
+        },
+        "message": "pinned the distribution run",
+        "seq": 3,
+        "timestamp": "2026-12-22T19:56:21.278832Z"
       }
     ],
     "look": {
       "held": true,
       "looks": [
+        "briefing",
         "declaration",
+        "editorial",
         "plain",
+        "sheet",
         "technical"
       ],
-      "name": "plain"
+      "name": "plain",
+      "settings": {
+        "accent": null,
+        "appendix": null,
+        "contents": null,
+        "margins": null,
+        "paper": null,
+        "primary": null,
+        "section_page": null,
+        "spacing": null,
+        "text_size": null
+      },
+      "under": "plain"
     },
     "methods": [
       {
@@ -577,8 +2617,54 @@
         "unit": "kg CO2-Eq"
       }
     ],
+    "opening": {
+      "appendix": false,
+      "description": "",
+      "id": "opening",
+      "items": [
+        {
+          "caption": "Carbon footprint",
+          "chart": null,
+          "footnote": "gwp: Climate change \u00b7 fixture",
+          "gap": null,
+          "id": "result",
+          "label": null,
+          "layout": null,
+          "number": null,
+          "table": false,
+          "width": "full"
+        },
+        {
+          "caption": "Widget stages",
+          "chart": null,
+          "footnote": "gwp: Climate change \u00b7 fixture",
+          "gap": null,
+          "id": "model",
+          "label": "figure",
+          "layout": null,
+          "number": null,
+          "table": false,
+          "width": "full"
+        },
+        {
+          "caption": "Finished widget",
+          "chart": null,
+          "footnote": null,
+          "gap": null,
+          "id": "photo",
+          "label": null,
+          "layout": null,
+          "number": null,
+          "table": false,
+          "width": "full"
+        }
+      ],
+      "number": null,
+      "title": "Overview"
+    },
     "sections": [
       {
+        "appendix": false,
         "description": "What the sources say",
         "id": "findings",
         "items": [
@@ -586,8 +2672,10 @@
             "caption": "What the footprint is made of",
             "chart": null,
             "footnote": null,
+            "gap": null,
             "id": "read",
             "label": null,
+            "layout": null,
             "number": null,
             "table": false,
             "width": "full"
@@ -596,8 +2684,25 @@
             "caption": "Sources",
             "chart": null,
             "footnote": "fixture",
+            "gap": null,
             "id": "sources",
             "label": "table",
+            "layout": {
+              "parts": [
+                [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7
+                ]
+              ],
+              "transposed": false,
+              "wide": true
+            },
             "number": "1.1",
             "table": true,
             "width": "full"
@@ -605,20 +2710,172 @@
           {
             "caption": "Scores of each source",
             "chart": null,
-            "footnote": "gwp > climate change > GWP100 \u00b7 fixture",
+            "footnote": "gwp \u00b7 fixture",
+            "gap": null,
             "id": "scores",
             "label": "table",
+            "layout": {
+              "parts": [
+                [
+                  0
+                ]
+              ],
+              "transposed": false,
+              "wide": false
+            },
             "number": "1.2",
+            "table": true,
+            "width": "full"
+          },
+          {
+            "caption": "Results by stage",
+            "chart": null,
+            "footnote": "gwp: Climate change \u00b7 fixture",
+            "gap": null,
+            "id": "matrix",
+            "label": "table",
+            "layout": {
+              "parts": [
+                [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              ],
+              "transposed": false,
+              "wide": false
+            },
+            "number": "1.3",
+            "table": true,
+            "width": "full"
+          },
+          {
+            "caption": "Parameters",
+            "chart": null,
+            "footnote": "fixture",
+            "gap": null,
+            "id": "parameters",
+            "label": "table",
+            "layout": {
+              "parts": [
+                [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              ],
+              "transposed": false,
+              "wide": false
+            },
+            "number": "1.4",
             "table": true,
             "width": "full"
           },
           {
             "caption": "Climate change of widget, by process",
             "chart": "bars",
-            "footnote": "Total 4.16 kg CO2-Eq \u00b7 gwp > climate change > GWP100 \u00b7 fixture",
+            "footnote": "Total 4.16 kg CO2-Eq \u00b7 gwp: Climate change \u00b7 fixture",
+            "gap": null,
             "id": "processes",
             "label": "figure",
-            "number": "1.3",
+            "layout": {
+              "parts": [
+                [
+                  0
+                ]
+              ],
+              "transposed": false,
+              "wide": false
+            },
+            "number": "1.5",
+            "table": false,
+            "width": "full"
+          },
+          {
+            "caption": "What the lighter case changes",
+            "chart": "waterfall",
+            "footnote": "Total \u22120.834 kg CO2-Eq \u00b7 gwp: Climate change \u00b7 fixture",
+            "gap": null,
+            "id": "difference",
+            "label": "figure",
+            "layout": {
+              "parts": [
+                [
+                  0,
+                  2
+                ]
+              ],
+              "transposed": false,
+              "wide": false
+            },
+            "number": "1.6",
+            "table": false,
+            "width": "full"
+          },
+          {
+            "caption": "What the lighter case changes, step by step",
+            "chart": "steps",
+            "footnote": "Total \u22120.834 kg CO2-Eq \u00b7 gwp: Climate change \u00b7 fixture",
+            "gap": null,
+            "id": "stages",
+            "label": "figure",
+            "layout": {
+              "parts": [
+                [
+                  0,
+                  2
+                ]
+              ],
+              "transposed": false,
+              "wide": false
+            },
+            "number": "1.7",
+            "table": false,
+            "width": "full"
+          },
+          {
+            "caption": "The cases against the widget base",
+            "chart": "points",
+            "footnote": "gwp \u00b7 fixture",
+            "gap": null,
+            "id": "cases",
+            "label": "figure",
+            "layout": {
+              "parts": [
+                [
+                  0
+                ]
+              ],
+              "transposed": false,
+              "wide": false
+            },
+            "number": "1.8",
+            "table": false,
+            "width": "full"
+          },
+          {
+            "caption": "The spread of the widget run",
+            "chart": "distribution",
+            "footnote": "fixture",
+            "gap": null,
+            "id": "spread",
+            "label": "figure",
+            "layout": {
+              "parts": [
+                [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              ],
+              "transposed": false,
+              "wide": false
+            },
+            "number": "1.9",
             "table": false,
             "width": "full"
           },
@@ -626,8 +2883,10 @@
             "caption": "Consistency check",
             "chart": null,
             "footnote": null,
+            "gap": null,
             "id": "gate",
             "label": null,
+            "layout": null,
             "number": null,
             "table": false,
             "width": "full"
@@ -637,85 +2896,870 @@
         "title": "Findings"
       }
     ],
-    "seq": 1,
+    "seq": 3,
     "sources": [
       {
         "alias": "widget",
-        "content_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "avoided": [],
+        "avoided_label": null,
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "counted": [
+          "Frame production",
+          "Assembly"
+        ],
+        "counts_avoided": false,
         "current": true,
-        "current_hash": "5e7cbc6616a342f77bae99b02dae520bc6d6861274530f8845675868ac9e7630",
+        "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
         "database": {
           "elementary_flows": "fixture-biosphere",
-          "fingerprint": "ab4a4851ae4bc8a41d356d0da3b12a8727e59dcd7f46776f7016caa670b616d9",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
           "name": "fixture",
           "revision": null,
           "scheme": "olca",
           "system_model": "unit process",
           "version": "1"
         },
+        "decided": true,
         "label": "widget",
+        "metadata": {
+          "boundary": "Cradle to gate",
+          "declared_unit": "one finished widget"
+        },
+        "name": "widget",
+        "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
+        "quantity": 1.0,
+        "reason": null,
+        "reference_product": "widget",
+        "reported_separately": {
+          "avoided_products": null,
+          "label": "",
+          "stages": []
+        },
+        "role": "reference",
+        "separates_avoided": false,
+        "short_hash": "209323\u202690d9",
+        "stages_out": [],
+        "state": "ok",
+        "unit": "unit",
+        "variant": null
+      },
+      {
+        "alias": "lighter",
+        "avoided": [],
+        "avoided_label": null,
+        "content_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "counted": [
+          "Frame production",
+          "Assembly"
+        ],
+        "counts_avoided": false,
+        "current": true,
+        "current_hash": "20932371f505abb567337dfdb3c5315bf2bbfeb17356636fd6ec8407e8ae90d9",
+        "database": {
+          "elementary_flows": "fixture-biosphere",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+          "name": "fixture",
+          "revision": null,
+          "scheme": "olca",
+          "system_model": "unit process",
+          "version": "1"
+        },
+        "decided": true,
+        "label": "lighter",
         "metadata": {},
         "name": "widget",
         "product_system_id": "bb309f67-e625-53b4-8e7c-3062610d2de0",
         "quantity": 1.0,
         "reason": null,
         "reference_product": "widget",
-        "role": "baseline",
-        "short_hash": "5e7cbc\u20267630",
+        "reported_separately": {
+          "avoided_products": null,
+          "label": "",
+          "stages": []
+        },
+        "role": "case",
+        "separates_avoided": false,
+        "short_hash": "209323\u202690d9",
+        "stages_out": [],
+        "state": "ok",
+        "unit": "unit",
+        "variant": "lighter"
+      },
+      {
+        "alias": "avoided",
+        "avoided": [
+          "steel, avoided",
+          "scrap, avoided"
+        ],
+        "avoided_label": "Avoided products",
+        "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+        "counted": [],
+        "counts_avoided": false,
+        "current": true,
+        "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+        "database": {
+          "elementary_flows": "fixture-biosphere",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+          "name": "fixture",
+          "revision": null,
+          "scheme": "olca",
+          "system_model": "unit process",
+          "version": "1"
+        },
+        "decided": true,
+        "label": "Words reported separately",
+        "metadata": {},
+        "name": "words",
+        "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+        "quantity": 1.0,
+        "reason": null,
+        "reference_product": "widget",
+        "reported_separately": {
+          "avoided_products": true,
+          "label": "",
+          "stages": []
+        },
+        "role": null,
+        "separates_avoided": true,
+        "short_hash": "5edba0\u20268bdb",
+        "stages_out": [],
+        "state": "ok",
+        "unit": "unit",
+        "variant": null
+      },
+      {
+        "alias": "counted",
+        "avoided": [
+          "steel, avoided",
+          "scrap, avoided"
+        ],
+        "avoided_label": null,
+        "content_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+        "counted": [],
+        "counts_avoided": true,
+        "current": true,
+        "current_hash": "5edba098176be9f2f27c440ec12c482da2eb8c48747708ca5075038a248e8bdb",
+        "database": {
+          "elementary_flows": "fixture-biosphere",
+          "fingerprint": "6566bbedcbeb40e095dd61817e65baf09a90210e0b1a2d217fba04f99cf18cb7",
+          "name": "fixture",
+          "revision": null,
+          "scheme": "olca",
+          "system_model": "unit process",
+          "version": "1"
+        },
+        "decided": true,
+        "label": "Words counted",
+        "metadata": {},
+        "name": "words",
+        "product_system_id": "b14f8f6e-33c7-51de-ba68-cce27692fa75",
+        "quantity": 1.0,
+        "reason": null,
+        "reference_product": "widget",
+        "reported_separately": {
+          "avoided_products": false,
+          "label": "",
+          "stages": []
+        },
+        "role": null,
+        "separates_avoided": false,
+        "short_hash": "5edba0\u20268bdb",
+        "stages_out": [],
         "state": "ok",
         "unit": "unit",
         "variant": null
       }
     ],
     "values": {
+      "param:widget:frame_mass": {
+        "count": false,
+        "counted_against": null,
+        "family": null,
+        "key": "param:widget:frame_mass",
+        "method_id": null,
+        "sides": [],
+        "unit": "kilogram",
+        "value": 0.25
+      },
+      "param:widget:frame_steel": {
+        "count": false,
+        "counted_against": null,
+        "family": null,
+        "key": "param:widget:frame_steel",
+        "method_id": null,
+        "sides": [],
+        "unit": "kilogram",
+        "value": 0.6
+      },
+      "part:difference:assembly": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "part:difference:assembly",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": -0.5
+      },
+      "part:difference:frame_production": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "part:difference:frame_production",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": -0.3336000000000001
+      },
+      "part:matrix:m_bff077f3bd:assembly": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "part:matrix:m_bff077f3bd:assembly",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": 2.49
+      },
+      "part:matrix:m_bff077f3bd:frame_production": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "part:matrix:m_bff077f3bd:frame_production",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": 1.6680000000000001
+      },
       "part:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
         "key": "part:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
         "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
         "unit": "kg CO2-Eq",
         "value": 3.2
       },
       "part:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
         "key": "part:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
         "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
         "unit": "kg CO2-Eq",
         "value": 0.8580000000000001
       },
       "part:processes:widget": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
         "key": "part:processes:widget",
         "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
         "unit": "kg CO2-Eq",
         "value": 0.1
       },
+      "part:stages:assembly": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "part:stages:assembly",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": -0.5
+      },
+      "part:stages:frame_production": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "part:stages:frame_production",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": -0.3336000000000001
+      },
+      "run:spread:m_bff077f3bd:median": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "run:spread:m_bff077f3bd:median",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": 4.1442561949667365
+      },
+      "run:spread:m_bff077f3bd:n": {
+        "count": true,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "run:spread:m_bff077f3bd:n",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
+        "unit": "",
+        "value": 12.0
+      },
+      "run:spread:m_bff077f3bd:p2_5": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "run:spread:m_bff077f3bd:p2_5",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": 3.9968076725554935
+      },
+      "run:spread:m_bff077f3bd:p97_5": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "run:spread:m_bff077f3bd:p97_5",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": 4.263093232525846
+      },
+      "score:lighter:m_bff077f3bd": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "score:lighter:m_bff077f3bd",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": 3.3244000000000002
+      },
       "score:widget:m_bff077f3bd": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
         "key": "score:widget:m_bff077f3bd",
         "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
         "unit": "kg CO2-Eq",
         "value": 4.158
       },
+      "share:difference:assembly": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "share:difference:assembly",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "%",
+        "value": 59.98080614203454
+      },
+      "share:difference:frame_production": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "share:difference:frame_production",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "%",
+        "value": 40.01919385796546
+      },
       "share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
         "key": "share:processes:4a018168_2ca8_56de_a7f7_c7ce8f6a5040_81c36885_6d13_58e3_ba9a_869123a0f84c",
         "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
         "unit": "%",
         "value": 76.96007696007696
       },
       "share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
         "key": "share:processes:4f4cd935_e76c_526e_ab03_7655288e357a_492f207c_0a66_5f26_acf9_c12ac5accb4c",
         "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
         "unit": "%",
         "value": 20.634920634920636
       },
       "share:processes:widget": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
         "key": "share:processes:widget",
         "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
         "unit": "%",
         "value": 2.405002405002405
       },
-      "total:processes": {
-        "key": "total:processes",
+      "share:stages:assembly": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "share:stages:assembly",
         "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "%",
+        "value": 59.98080614203454
+      },
+      "share:stages:frame_production": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "share:stages:frame_production",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "%",
+        "value": 40.01919385796546
+      },
+      "total:difference": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "total:difference",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": -0.8336000000000001
+      },
+      "total:matrix:m_bff077f3bd": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "total:matrix:m_bff077f3bd",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
         "unit": "kg CO2-Eq",
         "value": 4.158
+      },
+      "total:processes": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "total:processes",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": 4.158
+      },
+      "total:stages": {
+        "count": false,
+        "counted_against": null,
+        "family": "fixture, gwp",
+        "key": "total:stages",
+        "method_id": "m_bff077f3bd",
+        "sides": [
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "widget",
+            "stages_out": []
+          },
+          {
+            "counted": [
+              "Frame production",
+              "Assembly"
+            ],
+            "counts_avoided": false,
+            "separates_avoided": false,
+            "source": "lighter",
+            "stages_out": []
+          }
+        ],
+        "unit": "kg CO2-Eq",
+        "value": -0.8336000000000001
       }
+    },
+    "words": {
+      "amount": "Amount",
+      "appendix": "Appendix",
+      "base": "Base",
+      "case": "Case",
+      "central": "central 95 %",
+      "change": "Change",
+      "contents": "Contents",
+      "continued": "continued",
+      "draft_version": "Draft \u00b7 version",
+      "figure": "Figure",
+      "median": "Median",
+      "reported": "Reported",
+      "running": "Running total",
+      "share": "Share",
+      "sources": "Sources",
+      "stage": "Stage",
+      "supplies": "Supplies",
+      "table": "Table",
+      "total": "Total",
+      "variation": "Change",
+      "version": "version"
     }
   },
   "view_url": null

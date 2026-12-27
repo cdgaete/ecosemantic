@@ -1,0 +1,73 @@
+{
+  "hint": null,
+  "value": {
+    "document": {
+      "description": "The firm's sections",
+      "id": "bf97dcdc-7031-42a9-be61-d46d43baa8c5",
+      "language": "en",
+      "look": "plain",
+      "name": "Firm report",
+      "outline": {
+        "groups": [
+          {
+            "description": "",
+            "entries": [
+              {
+                "id": "source_list",
+                "kind": "source_table",
+                "title": "Source list",
+                "width": "full"
+              },
+              {
+                "alias": "@base",
+                "digits": 3,
+                "id": "water_by_stage",
+                "kind": "stage_matrix",
+                "labels": {},
+                "method_ids": [
+                  "@method2"
+                ],
+                "stages": null,
+                "title": "Water by stage",
+                "total": true,
+                "width": "full"
+              }
+            ],
+            "id": "appendix",
+            "place": "section",
+            "title": "Appendix"
+          }
+        ],
+        "methods": [
+          "gwp: Climate change",
+          "water: Water use"
+        ]
+      },
+      "settings": {
+        "accent": null,
+        "appendix": null,
+        "contents": null,
+        "margins": null,
+        "paper": null,
+        "primary": null,
+        "section_page": null,
+        "spacing": null,
+        "text_size": null
+      }
+    },
+    "log": [
+      {
+        "actor": {
+          "id": null,
+          "kind": "person",
+          "name": "Carlos"
+        },
+        "message": "created the template",
+        "seq": 1,
+        "timestamp": "2026-12-25T04:05:25.464006Z"
+      }
+    ],
+    "retired": false
+  },
+  "view_url": null
+}

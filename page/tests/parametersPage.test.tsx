@@ -1,6 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { useLocation } from 'react-router-dom'
 import { api } from '@/api/client'
 import { ParametersPage } from '@/editors/system/ParametersPage'
+import { matchesParameter } from '@/editors/system/parameterSearch'
 import type { SystemView } from '@/editors/system/SystemEditor'
 import type { Answer, ParameterSpace, ProductSystem, ValidationReport } from '@/api/types'
 import { formatAmount } from '@/lib/format'
@@ -30,6 +32,80 @@ async function cases(columns: string[]): Promise<HTMLElement> {
     ]),
   )
   return table
+}
+
+const queryAnswer: Answer<ParameterSpace> = {
+  value: {
+    parameters: [
+      {
+        name: 'heat_refine_per_kg_cathode',
+        value: 12,
+        formula: null,
+        unit: 'MJ',
+        description: 'Combustibles de refinería por kg de cátodo',
+        uncertainty: null,
+      },
+      {
+        name: 'smelt_recovery',
+        value: 0.98,
+        formula: null,
+        unit: '',
+        description: 'Recuperación global de cobre en fundición',
+        uncertainty: null,
+      },
+      {
+        name: 'elec_smelt_per_kg_anode',
+        value: 0.4,
+        formula: null,
+        unit: 'kWh',
+        description: 'Electricidad de fundición por kg de ánodo',
+        uncertainty: null,
+      },
+      {
+        name: 'ore_per_kg_conc',
+        value: 2,
+        formula: 'conc_grade / (ore_grade * recovery)',
+        unit: 'kg',
+        description: 'Mineral por kg de concentrado',
+        uncertainty: null,
+      },
+      {
+        name: 'slime_per_kg_cathode',
+        value: 0.05,
+        formula: 'anode_per_kg_cathode - 1',
+        unit: 'kg',
+        description: 'Lodo por kg de cátodo',
+        uncertainty: null,
+      },
+    ],
+    values: {
+      heat_refine_per_kg_cathode: 12,
+      smelt_recovery: 0.98,
+      elec_smelt_per_kg_anode: 0.4,
+      ore_per_kg_conc: 2,
+      slime_per_kg_cathode: 0.05,
+    },
+    cases: [{ name: 'high', description: '', values: { smelt_recovery: 0.99, ore_per_kg_conc: 2.1 } }],
+    matrix: {
+      cases: ['high'],
+      rows: [
+        { parameter: 'smelt_recovery', values: [0.99] },
+        { parameter: 'ore_per_kg_conc', values: [2.1] },
+      ],
+    },
+  },
+  hint: null,
+  view_url: null,
+}
+
+async function sectionTable(title: string): Promise<HTMLElement> {
+  const section = (await screen.findByText(title)).closest('section')!
+  return within(section).findByRole('table')
+}
+
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="address">{location.search}</output>
 }
 
 describe('parameters page', () => {
@@ -151,8 +227,24 @@ describe('parameters page', () => {
     }
     const input = (await screen.findByText('Input parameters')).closest('section')!
     const row = (await within(input).findByText('frame_mass')).closest('tr')!
-    const folded = [...row.querySelectorAll('td')[0].children].filter((el) => el.className.includes('@lg:hidden'))
-    expect(folded.map((el) => el.textContent?.trim())).toEqual(['Description: frame per widget'])
+    const folded = row.nextElementSibling
+    expect(folded).toHaveClass('@lg:hidden')
+    expect(folded?.textContent).toBe('none · frame per widget▸')
+  })
+
+  it('keeps a name on one line where the table unfolds', async () => {
+    served.value = queryAnswer
+    served.validation = validation
+    renderAt('/', <ParametersPage view={view} />)
+    const inputs = await sectionTable('Input parameters')
+    const heat = within(inputs).getByText('heat_refine_per_kg_cathode').closest('tr')!
+    expect(heat.querySelector('td[data-label="Name"] span')).toHaveClass('@lg:[&_wbr]:hidden')
+    expect(within(inputs).getByRole('columnheader', { name: 'Uncertainty' })).toHaveClass(
+      'whitespace-nowrap',
+    )
+    const dependents = await sectionTable('Dependent parameters')
+    const ore = within(dependents).getByText('ore_per_kg_conc').closest('tr')!
+    expect(ore.querySelector('td[data-label="Name"] span')).toHaveClass('@lg:[&_wbr]:hidden')
   })
 
   it('reads a literal parameter’s distribution beside its value', async () => {
@@ -214,5 +306,164 @@ describe('parameters page', () => {
     expect(screen.queryByText('No literal parameter.')).toBeNull()
     expect(screen.queryByText('No formula parameter.')).toBeNull()
     expect(screen.queryByText('No case.')).toBeNull()
+  })
+
+  it('counts every table when nothing is searched', async () => {
+    served.value = queryAnswer
+    served.validation = validation
+    renderAt('/', <ParametersPage view={view} />)
+    expect(await screen.findByText('3 inputs · 2 dependent · 2 in cases')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open all' })).toBeInTheDocument()
+  })
+
+  it('narrows the three tables to what matches a name, a formula or a description', async () => {
+    served.value = queryAnswer
+    served.validation = validation
+    expect(matchesParameter('recuperacion', queryAnswer.value.parameters[1])).toBe(true)
+    expect(matchesParameter('recuperacion', queryAnswer.value.parameters[0])).toBe(false)
+    const baseline = renderAt('/', <ParametersPage view={view} />)
+    await screen.findByText('3 inputs · 2 dependent · 2 in cases')
+    const scenariosBefore = (await screen.findByText('Scenarios')).closest('section')!.textContent
+    baseline.unmount()
+
+    const found = renderAt('/?q=recuperacion', <ParametersPage view={view} />)
+    const inputs = await sectionTable('Input parameters')
+    expect(within(inputs).getByText('smelt_recovery')).toBeInTheDocument()
+    expect(within(inputs).queryByText('heat_refine_per_kg_cathode')).toBeNull()
+    expect(within(inputs).queryByText('elec_smelt_per_kg_anode')).toBeNull()
+    const dependents = (await screen.findByText('Dependent parameters')).closest('section')!
+    expect(within(dependents).getByText('No dependent parameter matches.')).toBeInTheDocument()
+    const casesTable = await sectionTable('Cases')
+    expect(within(casesTable).getByText('smelt_recovery')).toBeInTheDocument()
+    expect(within(casesTable).queryByText('ore_per_kg_conc')).toBeNull()
+    expect(
+      screen.getByText('1 of 3 inputs · 0 of 2 dependent · 1 of 2 in cases'),
+    ).toBeInTheDocument()
+    expect((await screen.findByText('Scenarios')).closest('section')!.textContent).toBe(
+      scenariosBefore,
+    )
+    found.unmount()
+
+    const foundOre = renderAt('/?q=ore', <ParametersPage view={view} />)
+    const dependentTable = await sectionTable('Dependent parameters')
+    const dependentRow = within(dependentTable).getByText('ore_per_kg_conc').closest('tr')!
+    expect(dependentRow.textContent).toContain('ore_grade')
+    expect(within(dependentTable).queryByText('slime_per_kg_cathode')).toBeNull()
+    const oreCases = await sectionTable('Cases')
+    expect(within(oreCases).getByText('ore_per_kg_conc')).toBeInTheDocument()
+    expect(within(oreCases).queryByText('smelt_recovery')).toBeNull()
+    expect(
+      screen.getByText('0 of 3 inputs · 1 of 2 dependent · 1 of 2 in cases'),
+    ).toBeInTheDocument()
+    foundOre.unmount()
+
+    renderAt('/?q=kg_anode', <ParametersPage view={view} />)
+    const anodeInputs = await sectionTable('Input parameters')
+    expect(within(anodeInputs).getByText('elec_smelt_per_kg_anode')).toBeInTheDocument()
+    expect(within(anodeInputs).queryByText('heat_refine_per_kg_cathode')).toBeNull()
+    expect(within(anodeInputs).queryByText('smelt_recovery')).toBeNull()
+  })
+
+  it('says so where a table has no match', async () => {
+    served.value = queryAnswer
+    served.validation = validation
+    const found = renderAt('/?q=ore', <ParametersPage view={view} />)
+    const inputs = await sectionTable('Input parameters')
+    expect(within(inputs).getByText('No input parameter matches.')).toBeInTheDocument()
+    found.unmount()
+
+    renderAt('/?q=elec', <ParametersPage view={view} />)
+    const dependents = (await screen.findByText('Dependent parameters')).closest('section')!
+    expect(await within(dependents).findByText('No dependent parameter matches.')).toBeInTheDocument()
+    const casesTable = await sectionTable('Cases')
+    expect(within(casesTable).getByText('No case row matches.')).toBeInTheDocument()
+  })
+
+  it('opens every row the search shows, and keeps the state of the rows it hides', async () => {
+    served.value = queryAnswer
+    served.validation = validation
+    renderAt('/', <ParametersPage view={view} />)
+    await screen.findByText('3 inputs · 2 dependent · 2 in cases')
+    const inputs = await sectionTable('Input parameters')
+    const heat = within(inputs).getByText('heat_refine_per_kg_cathode').closest('tr')!
+    fireEvent.click(within(heat).getByRole('button', { name: 'Open the row' }))
+    expect(within(heat).getByRole('button', { name: 'Close the row' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search the parameters' }), {
+      target: { value: 'smelt' },
+    })
+    await waitFor(() =>
+      expect(
+        screen.getByText('2 of 3 inputs · 0 of 2 dependent · 1 of 2 in cases'),
+      ).toBeInTheDocument(),
+    )
+    const shown = await sectionTable('Input parameters')
+    const smelt = within(shown).getByText('smelt_recovery').closest('tr')!
+    const elec = within(shown).getByText('elec_smelt_per_kg_anode').closest('tr')!
+    expect(within(smelt).getByRole('button', { name: 'Open the row' })).toBeInTheDocument()
+    expect(within(elec).getByRole('button', { name: 'Open the row' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open all' }))
+    expect(await screen.findByRole('button', { name: 'Close all' })).toBeInTheDocument()
+    expect(within(smelt).getByRole('button', { name: 'Close the row' })).toBeInTheDocument()
+    expect(within(elec).getByRole('button', { name: 'Close the row' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close all' }))
+    expect(await screen.findByRole('button', { name: 'Open all' })).toBeInTheDocument()
+    expect(within(smelt).getByRole('button', { name: 'Open the row' })).toBeInTheDocument()
+    expect(within(elec).getByRole('button', { name: 'Open the row' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open all' }))
+    expect(await screen.findByRole('button', { name: 'Close all' })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search the parameters' }), {
+      target: { value: '' },
+    })
+    await waitFor(() =>
+      expect(screen.getByText('3 inputs · 2 dependent · 2 in cases')).toBeInTheDocument(),
+    )
+    const cleared = await sectionTable('Input parameters')
+    const heatAgain = within(cleared).getByText('heat_refine_per_kg_cathode').closest('tr')!
+    expect(within(heatAgain).getByRole('button', { name: 'Close the row' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Open all' })).toBeInTheDocument()
+  })
+
+  it('copies a formula whole', async () => {
+    const writeText = vi.fn()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    served.value = queryAnswer
+    served.validation = validation
+    renderAt('/', <ParametersPage view={view} />)
+    const dependents = await sectionTable('Dependent parameters')
+    const row = within(dependents).getByText('ore_per_kg_conc').closest('tr')!
+    fireEvent.click(within(row).getByRole('button', { name: 'Copy the formula' }))
+    expect(writeText).toHaveBeenCalledWith('conc_grade / (ore_grade * recovery)')
+  })
+
+  it('writes the query to the address', async () => {
+    served.value = queryAnswer
+    served.validation = validation
+    renderAt(
+      '/',
+      <>
+        <ParametersPage view={view} />
+        <LocationProbe />
+      </>,
+    )
+    await screen.findByText('3 inputs · 2 dependent · 2 in cases')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search the parameters' }), {
+      target: { value: 'recuperacion' },
+    })
+    await waitFor(() =>
+      expect(screen.getByTestId('address').textContent).toBe('?q=recuperacion'),
+    )
+    expect(screen.getByRole('textbox', { name: 'Search the parameters' })).toHaveValue(
+      'recuperacion',
+    )
   })
 })

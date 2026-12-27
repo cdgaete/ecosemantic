@@ -13,13 +13,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from ecosemantic.errors import Invalid
+from ecosemantic.errors import Invalid, NotFound
 from ecosemantic.mcp.context import Callers, ServerContext
 from ecosemantic.mcp.direct import run_tool
 from ecosemantic.mcp.door import Door
 from ecosemantic.mcp.envelopes import Answer, Listing, as_uuid, envelope_of
 from ecosemantic.mcp.parameters import ParameterSpace, space_of
 from ecosemantic.mcp.reach import reach
+from ecosemantic.mcp.reports import source_holding
 from ecosemantic.mcp.systems import SystemRead, get_product_system
 from ecosemantic.model.validation import anchors
 from ecosemantic.ports.types import LogEntry, MonteCarloConfig, RequestDraft
@@ -198,6 +199,17 @@ def routes(server: FastMCP, callers: Callers, door: Door) -> list[Route]:
         return JSONResponse(stored.model_dump(mode="json"))
 
     @for_caller(callers)
+    async def holding(request: Request, context: ServerContext) -> Response:
+        params = request.path_params
+        shown = await source_holding(context, as_uuid(params["id"]), params["hash"])
+        if shown is None:
+            raise NotFound(
+                f"the version {params['hash']} of product system {params['id']}, or a system it "
+                "links, cannot be read"
+            )
+        return JSONResponse(shown.model_dump(mode="json"))
+
+    @for_caller(callers)
     async def system_anchors(request: Request, context: ServerContext) -> Response:
         stored = await context.storage.get_product_system(as_uuid(request.path_params["id"]))
         return JSONResponse(Answer[list[str]](value=anchors(stored)).model_dump(mode="json"))
@@ -357,6 +369,7 @@ def routes(server: FastMCP, callers: Callers, door: Door) -> list[Route]:
         Route(f"{base}/parameters", parameters),
         Route(f"{base}/log", log),
         Route(f"{base}/versions/{{hash}}", version),
+        Route(f"{base}/versions/{{hash}}/holding", holding),
         Route(f"{base}/validation", validation),
         Route(f"{base}/anchors", system_anchors),
         Route(f"{base}/impact", resolve(calculation(IMPACT_TOOL, samples=True)), methods=["POST"]),

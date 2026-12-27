@@ -1,7 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
 import { renderAt } from './render'
 import { api, ApiError } from '@/api/client'
+import type { SystemRow } from '@/api/types'
 import { ValidationBadge, ValidationMark } from '@/window/Badges'
+import { validationState } from '@/window/validation'
+import home from './fixtures/home.json'
 import validationErrors from './fixtures/validation_errors.json'
 
 vi.mock('@/api/client', async (importOriginal) => {
@@ -42,5 +45,23 @@ describe('validation mark', () => {
   it('shows nothing while the report is not read', () => {
     const { container } = renderAt('/', <ValidationMark id="cup" issues={null} error={null} />)
     expect(container.querySelector('a')).toBeNull()
+  })
+})
+
+describe('validation state', () => {
+  it('names the validation state of each row', () => {
+    const base = (home.value as SystemRow[])[0]
+    const valid: SystemRow = { ...base, validation: { ...base.validation!, errors: [] }, unvalidated: null }
+    const issues: SystemRow = { ...base, validation: base.validation, unvalidated: null }
+    const failed: SystemRow = {
+      ...base,
+      validation: null,
+      unvalidated: { error: 'not_found', message: 'no database nowhere', details: {} },
+    }
+    const neither: SystemRow = { ...base, validation: null, unvalidated: null }
+    expect(validationState(valid)).toBe('valid')
+    expect(validationState(issues)).toBe('issues')
+    expect(validationState(failed)).toBe('unvalidated')
+    expect(validationState(neither)).toBe('unvalidated')
   })
 })

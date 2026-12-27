@@ -12,7 +12,6 @@ from ecosemantic.geometry import (
     CARD_WIDTH,
     COLUMN_GAP,
     COLUMN_TOP,
-    LINKED,
     ROW_GAP,
     Placement,
     Port,
@@ -23,12 +22,12 @@ from ecosemantic.geometry import (
     folds,
     link_texts,
     linked_card,
-    links,
     ports,
     rows,
 )
+from ecosemantic.model.arrows import LINKED, links
 from ecosemantic.model.entities import Process, ProductSystem
-from ecosemantic.model.stages import stage_of, stage_order
+from ecosemantic.model.stages import card_stages, stage_bands, stage_order
 from ecosemantic.ports.types import Side
 from ecosemantic.routes import route
 from ecosemantic.troubles import score, troubles
@@ -126,22 +125,6 @@ def nodes(system: ProductSystem) -> dict[str, list[str]]:
         if arrow.provider not in providers:
             providers.append(arrow.provider)
         found.setdefault(arrow.provider, [])
-    return found
-
-
-def card_stages(system: ProductSystem) -> dict[str, str | None]:
-    """The stage every card of a drawing belongs to: a process's own, and a linked system's the
-    one its consuming processes share, None when they share none or hold several."""
-    found: dict[str, str | None] = {p.code: stage_of(p) for p in system.processes}
-    consumers: dict[str, list[str]] = {}
-    for arrow in links(system):
-        consumers.setdefault(arrow.provider, []).append(arrow.consumer)
-    by_code = {p.code: p for p in system.processes}
-    for provider, taking in consumers.items():
-        if provider in found:
-            continue
-        held = {stage_of(by_code[code]) for code in taking}
-        found[provider] = held.pop() if len(held) == 1 else None
     return found
 
 
@@ -262,47 +245,16 @@ def depths(system: ProductSystem, anchors: list[str]) -> dict[str, int]:
     return found
 
 
-def _stage_bands(system: ProductSystem, anchors: list[str]) -> dict[str, int]:
-    """Each stage's band, counted from the right: the functional unit's stage holds band zero and
-    every next band to its left is the stage carrying the fewest arrows into the stages still
-    unplaced, ties by `stage_order`."""
-    order = stage_order(system)
-    stages = card_stages(system)
-    into: dict[tuple[str, str], int] = {}
-    for arrow in links(system):
-        provider, consumer = stages.get(arrow.provider), stages.get(arrow.consumer)
-        if provider is None or consumer is None or provider == consumer:
-            continue
-        into[provider, consumer] = into.get((provider, consumer), 0) + 1
-    bands: dict[str, int] = {}
-    remaining = set(order)
-    unit = next((stages[code] for code in anchors if stages.get(code) is not None), None)
-    if unit is not None:
-        bands[unit] = 0
-        remaining.discard(unit)
-
-    def into_rest(stage: str) -> int:
-        return sum(n for (a, b), n in into.items() if a == stage and b in remaining)
-
-    while remaining:
-        chosen = min(remaining, key=lambda stage: (into_rest(stage), order.index(stage)))
-        remaining.discard(chosen)
-        bands[chosen] = len(bands)
-    return bands
-
-
-def _columns(
-    system: ProductSystem, distances: dict[str, int], anchors: list[str]
-) -> tuple[dict[str, int], int]:
+def _columns(system: ProductSystem, distances: dict[str, int]) -> tuple[dict[str, int], int]:
     """Each card's column and how many columns the drawing takes: the distances themselves when
     no card carries a stage, and otherwise one band of columns per stage, from the bands
-    `_stage_bands` gives, nearest the functional unit first, and the cards of no stage in the
+    `stage_bands` gives, nearest the functional unit first, and the cards of no stage in the
     leftmost. Inside a band a card's column is the rank of its distance among the band's cards,
     nearest first."""
     stages = card_stages(system)
     if all(stage is None for stage in stages.values()):
         return distances, max(distances.values(), default=0) + 1
-    bands = _stage_bands(system, anchors)
+    bands = stage_bands(system)
     leftmost = len(bands)
     in_band: dict[int, list[str]] = {}
     for code, stage in stages.items():
@@ -446,7 +398,7 @@ def arrange(
             anatomy[code] = _linked_anatomy()
     sizes = {code: (a.width, a.height) for code, a in anatomy.items()}
     distances = depths(system, anchors)
-    column_of, total = _columns(system, distances, anchors)
+    column_of, total = _columns(system, distances)
     consumers: dict[str, list[str]] = {}
     for code, providers in drawn.items():
         for provider in providers:

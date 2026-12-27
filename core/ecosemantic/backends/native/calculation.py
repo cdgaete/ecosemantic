@@ -19,10 +19,18 @@ from ecosemantic.compute.montecarlo import (
     standing,
     summarize_samples,
 )
-from ecosemantic.engine.calculation import ActivityScore, Calculation, LinkedScore, Solution
+from ecosemantic.engine.calculation import Calculation, Solution
 from ecosemantic.engine.foreground import Foreground
 from ecosemantic.engine.montecarlo import Counts, MonteCarlo, Refactorised, Serial
 from ecosemantic.engine.paths import PathNode
+from ecosemantic.engine.split import (
+    ActivityScore,
+    AvoidedScore,
+    LinkedScore,
+    OwnScore,
+    OwnScores,
+    split,
+)
 from ecosemantic.errors import Invalid, OtherBuild
 from ecosemantic.model.entities import Method
 from ecosemantic.model.refs import (
@@ -32,10 +40,13 @@ from ecosemantic.model.refs import (
     ForegroundRef,
     LinkedProcessRef,
 )
+from ecosemantic.model.separate import Separate
 from ecosemantic.model.validation import credit_loops, off_build
 from ecosemantic.ports.calculation import CUTOFF, MAX_LEVEL, MAX_NODES, TOP_N
 from ecosemantic.ports.types import (
     Activity,
+    AvoidedPart,
+    AvoidedType,
     CompartmentName,
     Drawn,
     DrawnCount,
@@ -159,10 +170,15 @@ class NativeCalculation:
             )
 
     async def _run(self, system: System, fn: Callable[[Calculation], T]) -> T:
-        self._require_build(system)
-        return await self.store.run(
-            system.database, lambda: fn(self.store.calculation(system.database))
-        )
+        """Run fn over the calculation of the system's database, the system held to the build that
+        calculation stands on, both read in one job so no install comes between them."""
+
+        def job() -> T:
+            calculation = self.store.calculation(system.database)
+            self._require_build(system)
+            return fn(calculation)
+
+        return await self.store.run(system.database, job)
 
     def _total(self, calculation: Calculation, solution: Solution, method: Method) -> float:
         return float(calculation.scores(solution, [method]).data[0])
@@ -352,36 +368,43 @@ class NativeCalculation:
 
         return await self._run(system, run)
 
-    async def own_parts(self, system: System, demand: list[DemandItem], method: Method) -> OwnParts:
+    async def own_parts(
+        self,
+        system: System,
+        demand: list[DemandItem],
+        method: Method,
+        separate: Separate,
+    ) -> OwnParts:
         def run(calculation: Calculation) -> OwnParts:
             foreground = self._foreground(calculation, system)
-            if foreground is None:
+            if foreground is None or system.product_system is None:
                 raise Invalid("a split by stage needs a product_system")
-            scores = calculation.own_scores(foreground, demand, method)
-            activities = self._activities(
-                system.database,
-                (
-                    entry.label
-                    for part in scores.parts
-                    for entry in part.inputs
-                    if isinstance(entry, ActivityScore)
-                ),
+            scores = split(
+                calculation,
+                system.product_system,
+                system.linked,
+                demand,
+                method,
+                separate,
             )
-            parts = []
-            for part in scores.parts:
-                parts.append(
-                    OwnPart(
-                        ref=part.ref,
-                        direct=part.direct,
-                        inputs=[
-                            _input_part(entry, foreground, activities, system.database)
-                            for entry in part.inputs
-                        ],
-                        score=part.score,
-                    )
-                )
+            activities = self._activities(system.database, _labels(scores))
+            total = Score(value=scores.total, unit=method.unit, method_id=method.id)
+            counted = Score(value=scores.counted, unit=method.unit, method_id=method.id)
             return OwnParts(
-                total=Score(value=scores.total, unit=method.unit, method_id=method.id), parts=parts
+                total=total,
+                counted=counted,
+                parts=[
+                    _own_part(part, foreground, activities, system.database)
+                    for part in scores.parts
+                ],
+                separate=[
+                    _own_part(part, foreground, activities, system.database)
+                    for part in scores.separate
+                ],
+                avoided=[
+                    _avoided_part(entry, foreground, activities, system.database)
+                    for entry in scores.avoided
+                ],
             )
 
         return await self._run(system, run)
@@ -554,6 +577,74 @@ def _nodes(root: PathNode) -> Sequence[PathNode]:
     for child in root.children:
         found += _nodes(child)
     return found
+
+
+def _labels(scores: OwnScores) -> list[str]:
+    """Every background dataset label the split's parts and avoided exchanges name."""
+    return [
+        *(
+            entry.label
+            for part in [*scores.parts, *scores.separate]
+            for entry in part.inputs
+            if isinstance(entry, ActivityScore)
+        ),
+        *(entry.supplier for entry in scores.avoided if isinstance(entry.supplier, str)),
+    ]
+
+
+def _own_part(
+    part: OwnScore,
+    foreground: Foreground,
+    activities: dict[str, Named],
+    database: str,
+) -> OwnPart:
+    """One own part as the port names its process and inputs."""
+    process = foreground.columns[part.position].process
+    return OwnPart(
+        ref=part.ref,
+        stage=part.stage,
+        name=process.name,
+        location=process.location,
+        direct=part.direct,
+        inputs=[_input_part(entry, foreground, activities, database) for entry in part.inputs],
+        score=part.score,
+    )
+
+
+def _avoided_part(
+    entry: AvoidedScore,
+    foreground: Foreground,
+    activities: dict[str, Named],
+    database: str,
+) -> AvoidedPart:
+    """One avoided exchange with its supplier's ref, name and location."""
+    supplier = entry.supplier
+    if isinstance(supplier, str):
+        activity = activities[supplier]
+        ref: BackgroundRef | ForegroundRef | LinkedProcessRef = BackgroundRef(
+            database=database, id=supplier
+        )
+        name, location = activity.name, activity.location
+    else:
+        if isinstance(supplier, ForegroundRef):
+            at = foreground.index_of[(foreground.product_system.id, supplier.code)]
+        else:
+            at = foreground.index_of[(supplier.product_system_id, supplier.code)]
+        process = foreground.columns[at].process
+        ref = supplier
+        name, location = process.name, process.location
+    return AvoidedPart(
+        taken_by=foreground.ref(entry.position),
+        taken_by_name=foreground.columns[entry.position].process.name,
+        stage=entry.stage,
+        exchange_id=entry.exchange.id,
+        type=cast(AvoidedType, entry.exchange.type),
+        ref=ref,
+        name=name,
+        location=location,
+        score=entry.score,
+        counted=entry.counted,
+    )
 
 
 def _input_part(

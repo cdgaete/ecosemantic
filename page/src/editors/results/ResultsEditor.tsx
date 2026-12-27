@@ -1,7 +1,7 @@
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { useSystemStream } from '@/api/stream'
 import { PinToGroupDialog } from '@/editors/reports/PinToGroupDialog'
-import { backwardsTreatmentNote, creditLoopNote } from '@/lib/format'
+import { creditInsideNote, creditLoopNote } from '@/lib/format'
 import { hashLine } from '@/lib/hashes'
 import { paths, useGo } from '@/lib/paths'
 import { PageTabs } from '@/window/PageTabs'
@@ -50,8 +50,7 @@ function ResultPages({ result }: { result: Result }) {
     ? [
         ...scored.credit_loops.map((codes) => creditLoopNote(codes)),
         ...scored.variants.flatMap((v) => v.credit_loops.map((codes) => creditLoopNote(codes, v.name))),
-        ...scored.treatments_run_backwards.map((named) => backwardsTreatmentNote(named)),
-        ...scored.variants.flatMap((v) => v.treatments_run_backwards.map((named) => backwardsTreatmentNote(named, v.name))),
+        ...scored.credit_inside.map((named) => creditInsideNote(named)),
       ]
     : []
   const recorded = hashLine(result.call?.at_hash ?? null, result.system?.hash ?? null)

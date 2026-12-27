@@ -8,15 +8,27 @@ from pathlib import Path
 from typing import get_args
 from urllib.parse import parse_qs, urlsplit
 
+from pydantic import BaseModel
+
+from ecosemantic.compute.charts import Chart
+from ecosemantic.compute.panels import case_loops, warnings_of
 from ecosemantic.compute.reports import (
+    BlockCause,
     BlockState,
     ChartKind,
+    Draft,
+    DraftGroup,
+    DraftNext,
+    DraftPart,
     FigureLabel,
     GateOutcome,
+    LeadRunStyle,
     SourceState,
     StalenessGrade,
 )
+from ecosemantic.compute.stage_layout import ListedWhy, StageLayout
 from ecosemantic.compute.stages import StageInputKind
+from ecosemantic.compute.words import WORDS
 from ecosemantic.events import EventKind
 from ecosemantic.mcp.accounts import ACCOUNTS_PATH, Reach
 from ecosemantic.mcp.calculation import DECOMPOSITION_PAGES, result_link
@@ -37,19 +49,30 @@ from ecosemantic.model.refs import DemandItem, ForegroundRef, Scheme
 from ecosemantic.model.summary import SummaryKind
 from ecosemantic.ports.brand import LogoKind
 from ecosemantic.ports.calculation import CUTOFF, MAX_LEVEL, MAX_NODES, TOP_N
+from ecosemantic.ports.images import ImageKind
+from ecosemantic.ports.looks import Paper, Spacing, TextSize
 from ecosemantic.ports.reports import (
+    AttributionAxis,
+    BandMark,
     BlockKind,
     BlockWidth,
+    CaseOrder,
     GateCheck,
+    GroupPlace,
+    Language,
     NoticeWhen,
+    ParameterOnly,
     RankOrder,
     ReportFormat,
     RollupGrouping,
+    SensitivityDraw,
     SensitivityMode,
     ShowAs,
     Sign,
+    StageOrder,
 )
 from ecosemantic.ports.types import (
+    AvoidedType,
     CallOutcome,
     ChangeOp,
     CompartmentName,
@@ -83,7 +106,8 @@ RESULT_PARAMS = REPOSITORY / "page" / "src" / "editors" / "results" / "params.ts
 CALCULATION = REPOSITORY / "mcp" / "ecosemantic" / "mcp" / "calculation.py"
 KINDS = REPOSITORY / "page" / "src" / "requests" / "kinds.ts"
 SETTINGS = REPOSITORY / "page" / "src" / "editors" / "reports" / "settings.ts"
-REPORT_EDITOR = REPOSITORY / "page" / "src" / "editors" / "reports" / "ReportEditor.tsx"
+SHARES = REPOSITORY / "page" / "src" / "lib" / "shares.ts"
+FORMAT = REPOSITORY / "page" / "src" / "lib" / "format.ts"
 
 VIEW = "http://127.0.0.1:8765"
 RESULT_QUERY = {"method_id", "impact_method", "variants", "amount", "variant"}
@@ -110,6 +134,7 @@ VOCABULARIES: dict[str, object] = {
     "TreeKind": TreeKind,
     "Decomposition": Decomposition,
     "StageInputKind": StageInputKind,
+    "AvoidedType": AvoidedType,
     "FlowType": FlowType,
     "CompartmentName": CompartmentName,
     "Side": Side,
@@ -123,25 +148,42 @@ VOCABULARIES: dict[str, object] = {
     "ShowAs": ShowAs,
     "BlockWidth": BlockWidth,
     "BlockKind": BlockKind,
+    "ImageKind": ImageKind,
+    "GroupPlace": GroupPlace,
     "RollupGrouping": RollupGrouping,
+    "StageOrder": StageOrder,
+    "CaseOrder": CaseOrder,
+    "BandMark": BandMark,
+    "AttributionAxis": AttributionAxis,
     "SensitivityMode": SensitivityMode,
+    "SensitivityDraw": SensitivityDraw,
     "GateCheck": GateCheck,
     "NoticeWhen": NoticeWhen,
     "RankOrder": RankOrder,
     "Sign": Sign,
     "ReportFormat": ReportFormat,
+    "Language": Language,
+    "TextSize": TextSize,
+    "Spacing": Spacing,
+    "Paper": Paper,
+    "ParameterOnly": ParameterOnly,
     "SourceState": SourceState,
     "BlockState": BlockState,
+    "BlockCause": BlockCause,
     "GateOutcome": GateOutcome,
     "StalenessGrade": StalenessGrade,
     "FigureLabel": FigureLabel,
     "ChartKind": ChartKind,
+    "DraftNext": DraftNext,
+    "LeadRunStyle": LeadRunStyle,
+    "ListedWhy": ListedWhy,
+    "StageForm": StageLayout.model_fields["form"].annotation,
     "LogoKind": LogoKind,
 }
 
 STRING_UNION = r"'[^']*'(?:\s*\|\s*'[^']*')+"
 UNION = re.compile(
-    rf"^export type (\w+) =\s*\|?\s*({STRING_UNION})(?:\s*\|\s*null)?[ \t]*(?://[^\n]*)?$",
+    r"^export type (\w+) =\s*\|?\s*('(?:[^']*)'(?:\s*\|\s*'[^']*')*)(?:\s*\|\s*null)?[ \t]*(?://[^\n]*)?$",
     re.MULTILINE,
 )
 ANY_UNION = re.compile(STRING_UNION)
@@ -320,9 +362,9 @@ def contribution_limits(source: str | None = None) -> dict[str, int | float]:
 
 
 def new_block_body(source: str | None = None) -> str:
-    """The builder a new block is made by, as ReportEditor.tsx writes it."""
+    """The builder a new block is made by, as settings.ts writes it."""
     if source is None:
-        source = REPORT_EDITOR.read_text(encoding="utf-8")
+        source = SETTINGS.read_text(encoding="utf-8")
     start = source.index("function newBlock(")
     return source[start : source.index("\n}\n", start)]
 
@@ -337,4 +379,112 @@ def test_the_page_starts_a_contribution_at_the_server_s_limits() -> None:
     }
     body = new_block_body()
     assert "...CONTRIBUTION_LIMITS" in body
-    assert set(NUMBER.findall(body)) == {"0"}
+    assert NUMBER.findall(body) == []
+
+
+SHARE_CONSTANT = re.compile(r"^export const (\w+) = (['\"])(.*)\2$", re.MULTILINE)
+
+
+def page_share_words(source: str | None = None) -> dict[str, str]:
+    if source is None:
+        source = SHARES.read_text(encoding="utf-8")
+    return {name: value for name, _, value in SHARE_CONSTANT.findall(source)}
+
+
+def test_the_report_s_english_share_words_are_the_page_s() -> None:
+    page = page_share_words()
+    assert page["DIRECT_SHARE"] == WORDS["share_direct"]["en"]
+    assert page["OWN_SHARE"] == WORDS["share_own"]["en"]
+    assert page["UPSTREAM_SHARE"] == WORDS["share_upstream"]["en"]
+    assert page["DIRECT_LINE"] == WORDS["line_direct"]["en"]
+    assert page["OWN_LINE"] == WORDS["line_own"]["en"]
+    assert page["UPSTREAM_LINE"] == WORDS["line_upstream"]["en"]
+
+
+TEMPLATE = re.compile(r"\x60([^\x60]*)\x60")
+
+
+def format_body(name: str, source: str | None = None) -> str:
+    if source is None:
+        source = FORMAT.read_text(encoding="utf-8")
+    start = source.index(f"export function {name}(")
+    return source[start : source.index("\n}\n", start)]
+
+
+def page_credit_loop_note(
+    codes: list[str], variant: str | None = None, source: str | None = None
+) -> str:
+    templates = TEMPLATE.findall(format_body("creditLoopNote", source))
+    loop = templates[0].replace("${codes.join(', ')}", ", ".join(codes))
+    if variant is None:
+        return loop[0].upper() + loop[1:]
+    return templates[2].replace("${variant}", variant).replace("${loop}", loop)
+
+
+def page_credit_inside_note(named: str, source: str | None = None) -> str:
+    template = TEMPLATE.findall(format_body("creditInsideNote", source))[0]
+    return template.replace("${named}", named)
+
+
+def test_the_page_s_credit_sentences_are_the_core_s() -> None:
+    codes = ["A", "B"]
+    assert page_credit_loop_note(codes) == warnings_of([codes], [], [], [], "en")[0]
+    assert page_credit_loop_note(codes, "Caso A") == case_loops("Caso A", [codes], "en")[0]
+    assert page_credit_inside_note("Steel") == warnings_of([], [], ["Steel"], [], "en")[0]
+
+
+INTERFACE = re.compile(r"export interface (\w+) \{([^{}]*)\}", re.DOTALL)
+
+
+def interface_fields(source: str | None = None) -> dict[str, list[str]]:
+    """The field names each interface of the page's types states, in their order."""
+    if source is None:
+        source = TYPES.read_text(encoding="utf-8")
+    found: dict[str, list[str]] = {}
+    for name, body in INTERFACE.findall(source):
+        fields: list[str] = []
+        for part in re.split(r"[;\n]", body):
+            match = re.match(r"\s*(\w+)\s*:", part)
+            if match:
+                fields.append(match.group(1))
+        found[name] = fields
+    return found
+
+
+def models_in(annotation: object) -> list[type[BaseModel]]:
+    """Every model class this annotation holds, whatever it is nested in."""
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return [annotation]
+    found: list[type[BaseModel]] = []
+    for arg in get_args(annotation):
+        found.extend(models_in(arg))
+    return found
+
+
+def chart_models() -> dict[str, type[BaseModel]]:
+    """Every model class a chart of the Chart union holds, by class name."""
+    pending = models_in(Chart)
+    found: dict[str, type[BaseModel]] = {}
+    while pending:
+        cls = pending.pop()
+        if cls.__name__ in found:
+            continue
+        found[cls.__name__] = cls
+        for field in cls.model_fields.values():
+            pending.extend(models_in(field.annotation))
+    return found
+
+
+def test_every_chart_interface_holds_the_fields_of_its_model() -> None:
+    interfaces = interface_fields()
+    models = chart_models()
+    assert {"Scale", "Tick"} <= set(models)
+    assert set(models) <= set(interfaces)
+    for name, model in models.items():
+        assert interfaces[name] == list(model.model_fields), name
+
+
+def test_each_draft_interface_holds_the_fields_of_its_model_in_order() -> None:
+    interfaces = interface_fields()
+    for name, model in (("DraftPart", DraftPart), ("DraftGroup", DraftGroup), ("Draft", Draft)):
+        assert interfaces[name] == list(model.model_fields), name

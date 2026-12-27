@@ -15,6 +15,7 @@ import recordedSplit from './fixtures/contributions_stage.json'
 import elementaryFlow from './fixtures/elementary_flow.json'
 import agentSystem from './fixtures/agent_system.json'
 import agentLog from './fixtures/agent_log.json'
+import words from './fixtures/words.json'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -155,5 +156,57 @@ describe('graph page', () => {
     await waitFor(() => expect(view.container.querySelectorAll('.react-flow__node').length).toBeGreaterThan(0))
     expect(view.container.querySelectorAll('[data-own]')).toHaveLength(0)
     expect(vi.mocked(api.contributions).mock.calls.map(([, body]) => body).some((body) => body.by === 'stage')).toBe(false)
+  })
+
+  it('tags each row with its word on the card and keeps a waste row with its supplier arrow', async () => {
+    const worded = words.value as ProductSystem
+    const widget = worded.processes.find((p) => p.code === 'widget')!
+    const waste = widget.exchanges.find((e) => e.type === 'waste' && !e.avoided && e.input?.kind === 'foreground')!
+    vi.mocked(api.layout).mockResolvedValueOnce(layoutAnswer(worded))
+    const view = renderInSlots('/', <GraphPage view={{ id: worded.id, system: worded, openRequests: 0, version: null, state: null }} />)
+    await waitFor(() => expect(view.container.querySelector('.react-flow__node[data-id="widget"]')).not.toBeNull())
+    const card = view.container.querySelector('.react-flow__node[data-id="widget"]') as HTMLElement
+    const row = within(card).getByText(waste.name).closest('[data-zero]') as HTMLElement
+    expect(row.textContent).toContain('Waste')
+    const inputs = within(card).getByText('›› Input flows')
+    const outputs = within(card).getByText('Output flows ››')
+    expect(inputs.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(row.compareDocumentPosition(outputs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(card).getByText('Avoided product')).toBeInTheDocument()
+    expect(within(card).getByText('Avoided waste')).toBeInTheDocument()
+  })
+
+  it('shows the treats waste tag on a treatment card and on a linked card that treats waste', async () => {
+    const worded = words.value as ProductSystem
+    const sink = worded.processes.find((p) => p.code === 'sink')!
+    vi.mocked(api.layout).mockResolvedValueOnce(layoutAnswer(worded))
+    const view = renderInSlots('/', <GraphPage view={{ id: worded.id, system: worded, openRequests: 0, version: null, state: null }} />)
+    await waitFor(() => expect(view.container.querySelector('.react-flow__node[data-id="sink"]')).not.toBeNull())
+    const card = view.container.querySelector('.react-flow__node[data-id="sink"]') as HTMLElement
+    expect(within(card).getByText(sink.reference_product)).toBeInTheDocument()
+    expect(within(card).getByText('Treats waste')).toBeInTheDocument()
+    expect(within(card).getByText('Treats waste').closest('[class*="row-start-2"]')).not.toBeNull()
+  })
+
+  it('writes the compact word in the card row with its full word read and titled, keeping the name a third of the row', async () => {
+    const worded = words.value as ProductSystem
+    vi.mocked(api.layout).mockResolvedValueOnce(layoutAnswer(worded))
+    const view = renderInSlots('/', <GraphPage view={{ id: worded.id, system: worded, openRequests: 0, version: null, state: null }} />)
+    await waitFor(() => expect(view.container.querySelector('.react-flow__node[data-id="widget"]')).not.toBeNull())
+    const card = view.container.querySelector('.react-flow__node[data-id="widget"]') as HTMLElement
+    const avoided = within(card).getByText('steel, avoided').closest('[data-zero]') as HTMLElement
+    const short = within(avoided).getByText('avoided')
+    expect(short).toHaveAttribute('aria-hidden', 'true')
+    expect(short.parentElement).toHaveAttribute('title', 'Avoided product')
+    expect(short.parentElement?.className).toContain('text-muted-foreground')
+    expect(short.parentElement?.className).not.toContain('border')
+    expect(short.parentElement?.className).not.toContain('px-')
+    expect(within(avoided).getByText('Avoided product')).toHaveClass('sr-only')
+    const waste = within(card).getByText('scrap').closest('[data-zero]') as HTMLElement
+    expect(within(waste).getByText('waste').parentElement).toHaveAttribute('title', 'Waste')
+    const avoidedWaste = within(card).getByText('scrap, avoided').closest('[data-zero]') as HTMLElement
+    expect(within(avoidedWaste).getByText('avoided waste').parentElement).toHaveAttribute('title', 'Avoided waste')
+    expect(within(avoidedWaste).getByText('Avoided waste')).toHaveClass('sr-only')
+    expect(within(avoided).getByText('steel, avoided')).toHaveClass('min-w-[33%]')
   })
 })

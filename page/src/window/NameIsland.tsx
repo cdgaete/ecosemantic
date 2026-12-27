@@ -1,7 +1,7 @@
 import { ArrowLeft, History, Info } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
-import { useLog, useServer, useSystem } from '@/api/queries'
+import { matchPath, useLocation } from 'react-router-dom'
+import { useLog, useReportTemplate, useServer, useSystem } from '@/api/queries'
 import { Button } from '@/components/ui/button'
 import { said } from '@/lib/format'
 import { paths, useGo } from '@/lib/paths'
@@ -92,7 +92,9 @@ function SystemName({ name, systemId }: { name: string; systemId: string }) {
 
 function PageName({ back, narrow }: { back: SheetReturn | null; narrow: boolean }) {
   const { pathname } = useLocation()
-  const title = pageTitle(pathname)
+  const templateId = matchPath('/templates/:id', pathname)?.params.id ?? null
+  const template = useReportTemplate(templateId ?? '', undefined, templateId !== null)
+  const title = pageTitle(pathname, template.data?.value.document.name ?? null)
   return (
     <>
       <div className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1', narrow && 'flex-1')}>

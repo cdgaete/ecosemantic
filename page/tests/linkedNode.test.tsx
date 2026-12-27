@@ -8,6 +8,7 @@ import { buildGraph, hotFrom, type LinkedNodeType } from '@/editors/graph/build'
 import { routed } from './placements'
 import { LinkedNode } from '@/editors/graph/LinkedNode'
 import { formatAmount } from '@/lib/format'
+import { api } from '@/api/client'
 import system from './fixtures/system.json'
 import systems from './fixtures/systems.json'
 
@@ -142,5 +143,26 @@ describe('a linked system on the canvas', () => {
     render(drawn(null))
     await screen.findByText(part.name)
     expect(screen.queryByText(formatAmount(1234.5))).toBeNull()
+  })
+
+  it('says on its head that a linked system treats waste when its listing says so', async () => {
+    vi.mocked(api.systems).mockResolvedValueOnce({
+      ...systems,
+      value: (systems.value as { id: string; treats_waste: boolean }[]).map((s) => (s.id === part.id ? { ...s, treats_waste: true } : s)),
+    } as unknown as Awaited<ReturnType<typeof api.systems>>)
+    const node = buildGraph(linking(), routed(linking()).value, hotFrom(null), 'widget').nodes.find((n) => n.type === 'linked') as LinkedNodeType
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ReactFlowProvider>
+            <LinkedNode {...({ id: node.id, data: { ...node.data, placement, card }, type: 'linked' } as unknown as Parameters<typeof LinkedNode>[0])} />
+          </ReactFlowProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByText(part.name)
+    const tag = screen.getByText('Treats waste')
+    expect(tag).toBeInTheDocument()
+    expect(tag.closest('[class*="row-start-2"]')).not.toBeNull()
   })
 })
