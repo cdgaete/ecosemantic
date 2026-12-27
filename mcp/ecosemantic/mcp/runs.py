@@ -10,7 +10,7 @@ from ecosemantic.compute.boundary import holding, pinning_refusal, separate_of
 from ecosemantic.compute.links import linked_documents
 from ecosemantic.compute.parameters import materialize
 from ecosemantic.errors import Invalid, RunOpen
-from ecosemantic.mcp.calculation import demand_of, methods_for
+from ecosemantic.mcp.calculation import demand_of, methods_for, unit_hint
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.effects import COMPUTE, READ, WRITE
 from ecosemantic.mcp.envelopes import Answer, as_uuid, bound, boundary
@@ -81,7 +81,11 @@ async def start_monte_carlo(
         pid = await asyncio.to_thread(context.launcher.start, posted.id)
         watched = await context.runs.update_run(posted.id, RunPatch(pid=pid))
         context.keep_watching(watch(context.events, context.runs, context.launcher, posted.id))
-        return Answer[Run](value=watched, view_url=simulation_link(context, watched))
+        return Answer[Run](
+            value=watched,
+            hint=None if demand else unit_hint(base, "demand"),
+            view_url=simulation_link(context, watched),
+        )
 
 
 async def get_run(context: ServerContext, run_id: str, samples: bool = False) -> Answer[Run]:

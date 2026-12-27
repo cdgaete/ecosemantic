@@ -270,3 +270,29 @@ it('says so when no system matches', async () => {
   expect(screen.getByText('0 of 4')).toBeInTheDocument()
   vi.mocked(api.home).mockResolvedValue(answer)
 })
+
+describe('when the page is hosted', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.mocked(api.home).mockResolvedValue(answer)
+    vi.mocked(api.databases).mockResolvedValue(installed)
+  })
+
+  it('says there are no product systems yet in a host frame when a database holds none', async () => {
+    vi.stubGlobal('name', 'ecosemantic-hosted')
+    vi.stubGlobal('parent', { postMessage: vi.fn() })
+    vi.mocked(api.home).mockResolvedValue(none)
+    vi.mocked(api.databases).mockResolvedValue(installed)
+    renderAt('/', <Screens />)
+    expect(await screen.findByText('There are no product systems yet.')).toBeInTheDocument()
+    expect(screen.queryByText(/On fixture, model one bicycle frame/)).not.toBeInTheDocument()
+  })
+
+  it('says to ask for a model outside a host frame when a database holds none', async () => {
+    vi.mocked(api.home).mockResolvedValue(none)
+    vi.mocked(api.databases).mockResolvedValue(installed)
+    renderAt('/', <Screens />)
+    expect(await screen.findByText(/On fixture, model one bicycle frame of 2 kg of low-alloyed steel/)).toBeInTheDocument()
+    expect(screen.queryByText('There are no product systems yet.')).not.toBeInTheDocument()
+  })
+})

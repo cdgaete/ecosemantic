@@ -4,6 +4,7 @@ import type { LogEntry, SystemCard, SystemRow } from '@/api/types'
 import { useAddress } from '@/lib/address'
 import { copyOrigin } from '@/lib/copies'
 import { formatAgo, shortHash } from '@/lib/format'
+import { hosted } from '@/lib/hosted'
 import { beginsAWord } from '@/lib/matching'
 import { distinguishingId, sharedNames } from '@/lib/names'
 import { paths, useGo } from '@/lib/paths'
@@ -203,7 +204,9 @@ export function Welcome() {
       ) : null}
       {home.data && rows.length === 0 && database !== null ? (
         <p className="text-muted-foreground">
-          Ask your chatbot for a model, for example: "On {database}, model one bicycle frame of 2 kg of low-alloyed steel and calculate its climate change score."
+          {hosted(window)
+            ? 'There are no product systems yet.'
+            : `Ask your chatbot for a model, for example: "On ${database}, model one bicycle frame of 2 kg of low-alloyed steel and calculate its climate change score."`}
         </p>
       ) : null}
     </div>

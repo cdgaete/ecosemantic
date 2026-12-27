@@ -23,7 +23,12 @@ from ecosemantic.conformance.data import (
     WATER,
 )
 from ecosemantic.mcp import calculation
-from ecosemantic.mcp.calculation import MAX_ITERATIONS, ImpactMonteCarlo, impact_of
+from ecosemantic.mcp.calculation import (
+    MAX_ITERATIONS,
+    ImpactMonteCarlo,
+    impact_of,
+    unit_hint,
+)
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.model.canonical import base_pin
 from ecosemantic.model.entities import (
@@ -129,6 +134,85 @@ async def test_a_specification_resolves_and_hints_the_id(
         ).structured_content
         assert out["value"]["scores"][0]["value"] == pytest.approx(4.158)
         assert GWP_ID in out["hint"]
+
+
+async def makes(context: ServerContext, stored: ProductSystem, amount: float) -> uuid.UUID:
+    """The widget under an id of its own, its process making `amount` from the same inputs."""
+    system = stored.model_copy(deep=True, update={"hash": None, "id": uuid.uuid4()})
+    system.process("widget").exchanges[0].amount = amount
+    await context.storage.put_product_system(system, context.actor, "created")
+    return system.id
+
+
+ONE_OF_TWO = (
+    "this is for 1 unit of widget, and its process 'widget' makes 2: "
+    "a demand of 2 answers for all of it"
+)
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("calculate_impact", {"method_id": GWP_ID}),
+        ("contribution_analysis", {"method_id": GWP_ID}),
+        ("calculate_inventory", {}),
+    ],
+)
+async def test_a_calculation_given_no_demand_says_it_is_for_one_of_what_the_process_makes(
+    server: FastMCP,
+    context: ServerContext,
+    fixture_system_stored: ProductSystem,
+    tool: str,
+    arguments: dict[str, object],
+) -> None:
+    two = {"product_system_id": str(await makes(context, fixture_system_stored, 2.0)), **arguments}
+    one = {"product_system_id": str(fixture_system_stored.id), **arguments}
+    async with Client(server) as client:
+        assert (await client.call_tool(tool, two)).structured_content["hint"] == ONE_OF_TWO
+        assert (await client.call_tool(tool, one)).structured_content["hint"] is None
+        # A demand the caller states is what they meant, one unit included.
+        for amount in (1.0, 2.0):
+            stated = {**two, "demand": [{**WIDGET_DEMAND[0], "amount": amount}]}
+            assert (await client.call_tool(tool, stated)).structured_content["hint"] is None
+
+
+async def test_the_demand_the_hint_names_answers_for_all_the_process_makes(
+    server: FastMCP, context: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    system = str(await makes(context, fixture_system_stored, 2.0))
+    call = {"product_system_id": system, "method_id": GWP_ID}
+    whole = {**call, "demand": [{**WIDGET_DEMAND[0], "amount": 2.0}]}
+    async with Client(server) as client:
+        for arguments, expected in ((call, 2.079), (whole, 4.158)):
+            out = (await client.call_tool("calculate_impact", arguments)).structured_content
+            assert out["value"]["scores"][0]["value"] == pytest.approx(expected)
+
+
+def test_a_process_that_treats_a_waste_is_said_to_treat_it(
+    fixture_system_stored: ProductSystem,
+) -> None:
+    system = fixture_system_stored.model_copy(deep=True)
+    process = system.process("widget")
+    process.treats_waste = True
+    process.exchanges[0].amount = 0.5
+    assert unit_hint(system, "demand") == (
+        "this is for 1 unit of widget, and its process 'widget' treats 0.5: "
+        "a demand of 0.5 answers for all of it"
+    )
+
+
+async def test_the_hint_of_the_unit_joins_the_one_of_the_method_and_keeps_an_amount_whole(
+    server: FastMCP, context: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    system = str(await makes(context, fixture_system_stored, 1234567.5))
+    async with Client(server) as client:
+        out = (
+            await client.call_tool(
+                "calculate_impact", {"product_system_id": system, "method_id": " > ".join(GWP)}
+            )
+        ).structured_content
+    assert "makes 1234567.5: a demand of 1234567.5 answers" in out["hint"]
+    assert GWP_ID in out["hint"]
 
 
 async def test_a_wrong_specification_returns_suggestions(

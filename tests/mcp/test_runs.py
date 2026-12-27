@@ -145,6 +145,27 @@ async def test_a_started_run_finishes_with_the_answer_the_synchronous_call_gives
     assert MonteCarloResult.model_validate(done["result"]) == same
 
 
+async def test_a_run_given_no_demand_says_it_is_for_one_of_what_the_process_makes(
+    context: ServerContext, fixture_system_stored: ProductSystem
+) -> None:
+    system = fixture_system_stored.model_copy(deep=True, update={"hash": None, "id": uuid.uuid4()})
+    system.process("widget").exchanges[0].amount = 2.0
+    await context.storage.put_product_system(system, context.actor, "created")
+    server = build_server(dataclasses.replace(context, launcher=RecordingLauncher()))
+    demand = [{"ref": {"kind": "foreground", "code": "widget"}, "amount": 2.0}]
+    async with Client(server) as client:
+        for arguments, expected in (
+            ({}, "a demand of 2 answers for all of it"),
+            ({"demand": demand}, None),
+        ):
+            out = await client.call_tool(
+                "start_monte_carlo", {**starting(system, n=3, n_min=1), **arguments}
+            )
+            hint = out.structured_content["hint"]
+            assert (hint is None) if expected is None else hint.endswith(expected)
+            await settle(context.runs, uuid.UUID(out.structured_content["value"]["id"]))
+
+
 async def test_a_second_run_is_refused_while_one_is_open(
     context: ServerContext, fixture_system_stored: ProductSystem
 ) -> None:

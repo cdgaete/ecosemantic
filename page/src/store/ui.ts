@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { withoutToken } from '@/api/client'
+import { hosted } from '@/lib/hosted'
 
 export type Theme = 'light' | 'dark'
 export type EditorKind = 'system' | 'process' | 'results' | 'simulation' | 'explorer'
@@ -135,16 +136,34 @@ function stamp(theme: Theme): void {
   if (typeof document !== 'undefined') document.documentElement.setAttribute('data-theme', theme)
 }
 
+const STORAGE_KEY = 'ecosemantic-page'
+const inHost = hosted(window)
+
+type Panels = Pick<UiState, 'inspector' | 'timelineOpen'>
+
+/** What this browser remembers of the two panels: in a host frame, re-read from shared storage on each write; outside, the state's own. */
+function rememberedPanels(state: Panels): Partial<Panels> {
+  if (!inHost) return { inspector: state.inspector, timelineOpen: state.timelineOpen }
+  const raw = localStorage.getItem(STORAGE_KEY)
+  if (raw === null) return {}
+  const saved = JSON.parse(raw) as { state: unknown; version: number }
+  const stored = migrate(saved.state, saved.version)
+  const panels: Partial<Panels> = {}
+  if (stored.inspector !== undefined) panels.inspector = stored.inspector
+  if (stored.timelineOpen !== undefined) panels.timelineOpen = stored.timelineOpen
+  return panels
+}
+
 export const useUi = create<UiState>()(
   persist(
     (set, get) => ({
       theme: 'light',
       person: null,
-      inspector: 'open',
+      inspector: inHost ? 'closed' : 'open',
       inspectorWidth: null,
       resultWidth: null,
       resultWidened: false,
-      timelineOpen: true,
+      timelineOpen: !inHost,
       toolsOffset: null,
       origins: { explorer: null, results: null },
       sheetOpen: false,
@@ -227,17 +246,22 @@ export const useUi = create<UiState>()(
       setResultCategory: (systemId, methodId) => set((state) => ({ resultCategories: { ...state.resultCategories, [systemId]: methodId } })),
     }),
     {
-      name: 'ecosemantic-page',
+      name: STORAGE_KEY,
       version: 5,
       migrate,
-      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<UiState>), scaledView: current.scaledView, sheetShort: current.sheetShort }),
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<UiState>),
+        scaledView: current.scaledView,
+        sheetShort: current.sheetShort,
+        ...(inHost ? { inspector: current.inspector, timelineOpen: current.timelineOpen } : {}),
+      }),
       partialize: (state) => ({
         theme: state.theme,
         person: state.person,
-        inspector: state.inspector,
+        ...rememberedPanels(state),
         inspectorWidth: state.inspectorWidth,
         resultWidth: state.resultWidth,
-        timelineOpen: state.timelineOpen,
         toolsOffset: state.toolsOffset,
         pinned: state.pinned,
         seen: state.seen,

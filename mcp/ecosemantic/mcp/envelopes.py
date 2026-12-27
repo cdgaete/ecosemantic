@@ -252,6 +252,11 @@ def page_hint(page: Page[T]) -> str | None:
     return f"more results; call again with cursor={page.next_cursor!r}"
 
 
+def joined(*hints: str | None) -> str | None:
+    """The hints an answer has, in one, or None when it has none."""
+    return "; ".join(hint for hint in hints if hint is not None) or None
+
+
 def suggestion_hint(reference: str, method_id: str) -> str:
     """Names the id that a near-miss method reference resolved to."""
     return f"{reference!r} is not a method specification; resolved to {method_id}, use the id"

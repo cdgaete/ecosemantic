@@ -2527,6 +2527,33 @@ async def test_compare_product_systems_scores_several_systems_over_several_metho
     assert table["rows"][1]["cells"][0] == pytest.approx(6.672)
 
 
+async def test_a_comparison_says_which_source_is_scored_for_one_of_what_its_process_makes(
+    context: ServerContext,
+    widget_and_frame: tuple[SourceRef, SourceRef],
+    fixture_system_stored: ProductSystem,
+) -> None:
+    system = fixture_system_stored.model_copy(deep=True, update={"hash": None, "id": uuid.uuid4()})
+    system.process("widget").exchanges[0].amount = 2.0
+    await context.storage.put_product_system(system, context.actor, "created")
+    pair = {"alias": "pair", "label": "A pair", "product_system_id": str(system.id)}
+    whole = widget_and_frame[0].model_dump(mode="json")
+    server = registered(context, reports)
+    async with Client(server) as client:
+
+        async def hint(*sources: dict[str, object]) -> str | None:
+            answer = await client.call_tool(
+                "compare_product_systems", {"sources": list(sources), "method_ids": [GWP_ID]}
+            )
+            return answer.structured_content["hint"]
+
+        assert await hint(whole, pair) == (
+            "A pair: this is for 1 unit of widget, and its process 'widget' makes 2: "
+            "a quantity of 2 answers for all of it"
+        )
+        assert await hint(whole, {**pair, "quantity": 1.0}) is None
+        assert await hint(whole, {**pair, "quantity": 2.0}) is None
+
+
 async def test_a_comparison_of_one_alias_twice_is_refused(
     context: ServerContext,
     widget_and_frame: tuple[SourceRef, SourceRef],

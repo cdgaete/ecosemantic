@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { colourOf } from '@/activity/agents'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { hosted } from '@/lib/hosted'
 import { useUi, type ProfilePlacement } from '@/store/ui'
 import { useAccountHref } from './account'
 import { useIdentity } from './identity'
@@ -137,7 +138,9 @@ export function Profile({ placement = 'nav' }: { placement?: ProfilePlacement })
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <a href={accountPage('profile')}>Your account</a>
+                  <a href={accountPage('profile')} target={hosted(window) ? '_top' : undefined}>
+                    Your account
+                  </a>
                 </DropdownMenuItem>
               </>
             )}

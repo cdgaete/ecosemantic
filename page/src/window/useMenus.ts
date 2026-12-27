@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { create } from 'zustand'
 import { useReleaseCards, useSystem } from '@/api/queries'
 import { useResultParams } from '@/editors/results/useResultParams'
+import { leave } from '@/lib/hosted'
 import { useGo } from '@/lib/paths'
 import { useRequestDialog } from '@/requests/useRequestDialog'
 import { useUi } from '@/store/ui'
@@ -49,7 +50,7 @@ export function useMenus(): { menus: Menu[]; dialog: ReactNode; go: (path: strin
   const onResult = systemId !== null && location.pathname.startsWith(`/systems/${systemId}/results/`) && !location.pathname.endsWith('/setup')
   const toAccount = useAccountHref()
   const openAccount = toAccount === null ? null : (part: AccountPart) => {
-    window.location.assign(toAccount(part))
+    leave(window, toAccount(part))
   }
   const all = menus({
     systemId,

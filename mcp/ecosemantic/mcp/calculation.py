@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from collections.abc import Sequence
 
@@ -33,6 +34,7 @@ from ecosemantic.mcp.envelopes import (
     bound,
     boundary,
     empty_search_hint,
+    joined,
     listing,
     stranger,
     suggestion_hint,
@@ -133,6 +135,22 @@ def demand_of(system: ProductSystem, demand: list[DemandItem] | None) -> list[De
     if not demand:
         return [DemandItem(ref=ForegroundRef(code=reference_of(system, "demand")), amount=1.0)]
     return demand
+
+
+def unit_hint(system: ProductSystem, asked: str) -> str | None:
+    """That a calculation told no amount is for one unit of the reference product, where its
+    process makes or treats another, with the `asked` that answers for all of it: a system that
+    models two kilograms and is scored for one validates, and nothing else says so."""
+    process = system.process(reference_of(system, asked))
+    amounts = [one.amount for one in process.exchanges if one.type == "production"]
+    if not amounts or math.isclose(amounts[0], 1.0):
+        return None
+    whole = f"{amounts[0]:.15g}"
+    return (
+        f"this is for 1 {process.unit} of {process.reference_product}, and its process "
+        f"{process.code!r} {'treats' if process.treats_waste else 'makes'} {whole}: "
+        f"a {asked} of {whole} answers for all of it"
+    )
 
 
 async def methods_for(
@@ -375,7 +393,8 @@ async def calculate_impact(
             if variant.uncertainty is not None:
                 variant.uncertainty = variant.uncertainty.without_samples()
     link = result_link(context, stored, "impact", method_id, impact_method, variants or (), demand)
-    return Answer[ImpactResult](value=result, hint=hint, view_url=link)
+    unit = None if demand else unit_hint(base, "demand")
+    return Answer[ImpactResult](value=result, hint=joined(unit, hint), view_url=link)
 
 
 async def contributions_of(
@@ -529,7 +548,8 @@ async def contribution_analysis(
             methods=[method],
         )
     )
-    return Answer[ContributionResult](value=value, hint=hint, view_url=link)
+    unit = None if demand else unit_hint(base, "demand")
+    return Answer[ContributionResult](value=value, hint=joined(unit, hint), view_url=link)
 
 
 async def inventory_of(
@@ -597,7 +617,7 @@ async def calculate_inventory(
         items=out.items,
         has_more=out.has_more,
         next_cursor=out.next_cursor,
-        hint=out.hint,
+        hint=joined(None if demand else unit_hint(base, "demand"), out.hint),
         view_url=result_link(context, stored, "inventory", demand=demand, variant=variant),
         credit_loops=result.credit_loops,
         linked_credit_loops=result.linked_credit_loops,
@@ -628,7 +648,9 @@ def register(server: FastMCP) -> None:
             "samples adds every category's draws to the base's answer and to each variant's; "
             "without it each category carries its summary and a histogram of twenty bins. "
             "methods names every method scored once, and each score, each variant's score and "
-            "each uncertainty category names one of them by method_id. A demand on a process "
+            "each uncertainty category names one of them by method_id. Without a demand every "
+            "score is for one unit of the reference product, whatever amount its process makes. "
+            "A demand on a process "
             "that treats waste is the amount treated, positive. credit_inside names a "
             "treatment whose dataset already credits what it recovers, beside an avoided "
             "product of the same process."

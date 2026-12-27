@@ -46,6 +46,7 @@ from ecosemantic.compute.reports import (
 from ecosemantic.compute.titles import cites, pins_of
 from ecosemantic.errors import Invalid
 from ecosemantic.files import write_whole
+from ecosemantic.mcp.calculation import unit_hint
 from ecosemantic.mcp.calls import reading
 from ecosemantic.mcp.context import ServerContext
 from ecosemantic.mcp.effects import COMPUTE, DELETE, FILES, OVERWRITE, READ, WRITE
@@ -58,6 +59,7 @@ from ecosemantic.mcp.envelopes import (
     as_uuid,
     bound,
     boundary,
+    joined,
 )
 from ecosemantic.mcp.host import DOWNLOAD_REPORT, output_file, refuse_host
 from ecosemantic.mcp.hydration import comparison, hydrate_report, narrative_values
@@ -205,7 +207,13 @@ async def compare_product_systems(
             raise Invalid(f"{what} names {repeated} twice")
     value, reads = await comparison(context, sources, method_ids)
     reading(*reads)
-    return Answer[Comparison](value=value)
+    told = {source.alias for source in sources if "quantity" in source.model_fields_set}
+    untold = {one.label for one in value.sources if one.alias not in told}
+    units = {read.label: unit_hint(read.base, "quantity") for read in reads if read.label in untold}
+    return Answer[Comparison](
+        value=value,
+        hint=joined(*[f"{label}: {hint}" for label, hint in units.items() if hint is not None]),
+    )
 
 
 @asynccontextmanager

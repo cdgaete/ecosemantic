@@ -4,6 +4,11 @@ Each release names what it adds, changes and removes, newest first.
 
 ## Unreleased
 
+## 0.6.2
+
+- A calculation given no demand says so where it matters: `calculate_impact`, `contribution_analysis`, `calculate_inventory` and `start_monte_carlo` score one unit of the reference product, and when its process makes another amount their hint names both and the demand that answers for all of it. `compare_product_systems` says it of each source given no quantity.
+- The page works inside a host's frame: in an `<iframe>` named `ecosemantic-hosted`, on the page's own origin, it opens with the inspector and the build strip folded and leaves what the page remembers elsewhere as it was, tells its parent window the address, the state it keeps there and the product system it shows, goes to an address of this site its parent names, and opens the account in the whole window. It adds no entry to the tab's history there and says when a move is a new one, since a browser forgets a frame's entries when the tab is reloaded: the parent keeps them. Without such a frame nothing changes.
+
 ## 0.6.1
 
 - The chat's panels say what each line is: the method and the database by those words, what a share is of beside its unit, a place by its name in place of its code, and *Calculated on* before the engine that answered. The details of a long name are drawn lighter, every word of it kept.

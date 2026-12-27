@@ -270,3 +270,82 @@ describe('ui store', () => {
     localStorage.removeItem('ecosemantic-page')
   })
 })
+
+describe('hosted page store', () => {
+  const stored = <T,>(): T => JSON.parse(localStorage.getItem('ecosemantic-page') ?? '{}') as T
+
+  function hostWindow(): void {
+    vi.stubGlobal('name', 'ecosemantic-hosted')
+    vi.stubGlobal('parent', { postMessage: vi.fn() })
+  }
+
+  beforeEach(() => {
+    vi.resetModules()
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('opens with the inspector closed and the build strip folded when hosted', async () => {
+    hostWindow()
+    localStorage.setItem('ecosemantic-page', JSON.stringify({ state: { inspector: 'widened', timelineOpen: true, theme: 'dark' }, version: 5 }))
+    const { useUi: hostedUi } = await import('@/store/ui')
+    const state = hostedUi.getState()
+    expect(state.inspector).toBe('closed')
+    expect(state.timelineOpen).toBe(false)
+    expect(state.theme).toBe('dark')
+  })
+
+  it('keeps what the page remembers elsewhere', async () => {
+    hostWindow()
+    localStorage.setItem('ecosemantic-page', JSON.stringify({ state: { inspector: 'widened', timelineOpen: true, theme: 'dark' }, version: 5 }))
+    const { useUi: hostedUi } = await import('@/store/ui')
+    hostedUi.getState().setInspector('open')
+    hostedUi.getState().setFormulaValues(true)
+    expect(hostedUi.getState().inspector).toBe('open')
+    const saved = stored<{ state: { inspector: string; timelineOpen: boolean; formulaValues: boolean } }>()
+    expect(saved.state.inspector).toBe('widened')
+    expect(saved.state.timelineOpen).toBe(true)
+    expect(saved.state.formulaValues).toBe(true)
+  })
+
+  it('takes a panel another tab changed', async () => {
+    hostWindow()
+    localStorage.setItem('ecosemantic-page', JSON.stringify({ state: { inspector: 'widened', timelineOpen: true, theme: 'dark' }, version: 5 }))
+    const { useUi: hostedUi } = await import('@/store/ui')
+    const saved = stored<{ state: Record<string, unknown>; version: number }>()
+    localStorage.setItem('ecosemantic-page', JSON.stringify({ ...saved, state: { ...saved.state, inspector: 'closed' } }))
+    hostedUi.getState().setFormulaValues(true)
+    expect(stored<{ state: { inspector: string } }>().state.inspector).toBe('closed')
+  })
+
+  it('leaves out a panel nothing is stored for', async () => {
+    hostWindow()
+    const { useUi: hostedUi } = await import('@/store/ui')
+    hostedUi.getState().setFormulaValues(true)
+    const saved = stored<{ state: Record<string, unknown> }>()
+    expect('inspector' in saved.state).toBe(false)
+    expect('timelineOpen' in saved.state).toBe(false)
+  })
+
+  it.each([
+    ['collapsed', 'closed'],
+    ['expanded', 'widened'],
+  ])('carries a panel saved at version 4 over for the bare page: %s', async (panelMode, inspector) => {
+    hostWindow()
+    localStorage.setItem('ecosemantic-page', JSON.stringify({ state: { panelMode, theme: 'dark' }, version: 4 }))
+    await import('@/store/ui')
+    const saved = stored<{ version: number; state: { inspector: string } }>()
+    expect(saved.version).toBe(5)
+    expect(saved.state.inspector).toBe(inspector)
+  })
+
+  it('stores its panels as before when not hosted', async () => {
+    const { useUi: bareUi } = await import('@/store/ui')
+    bareUi.getState().setInspector('closed')
+    expect(stored<{ state: { inspector: string } }>().state.inspector).toBe('closed')
+  })
+})
