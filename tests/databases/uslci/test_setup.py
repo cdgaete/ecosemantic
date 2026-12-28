@@ -18,12 +18,6 @@ from ecosemantic.errors import Invalid
 from ecosemantic.package.background import Import
 from ecosemantic.ports.types import InstallProgress
 from tests.databases.uslci.install_fixture import (
-    INVENTORY_COMMIT,
-    INVENTORY_GROUP,
-    INVENTORY_NAME_ON_SERVER,
-    METHOD_COMMIT,
-    METHOD_GROUP,
-    METHOD_NAME_ON_SERVER,
     VERSION,
     fixture_release,
     left_out_rows,
@@ -76,6 +70,7 @@ def test_prepare_reports_its_steps_in_order(
     assert [progress.step for progress in reported] == [
         "downloading",
         "downloaded",
+        "reading",
         "building",
         "checking",
     ]
@@ -150,8 +145,8 @@ def test_validate_compares_the_lists_a_profile_names(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, profile = _release(tmp_path, monkeypatch, drop_unlinked=True)
-    inventory = server.files[(INVENTORY_GROUP, INVENTORY_NAME_ON_SERVER, INVENTORY_COMMIT)]
-    method = server.files[(METHOD_GROUP, METHOD_NAME_ON_SERVER, METHOD_COMMIT)]
+    inventory = server.files[profile.inventory.address]
+    method = server.files[profile.methods[0].address]
     work = tmp_path / "work"
     built = build(
         inventory, (method,), version=VERSION, revision=1, corrections=(), now=NOW, out_dir=work

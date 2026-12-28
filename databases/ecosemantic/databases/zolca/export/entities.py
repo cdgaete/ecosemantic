@@ -29,8 +29,32 @@ IMPACT_SCOPE = "IMPACT"
 PROCESS_SCOPE = "PROCESS"
 FLOW_PROPERTY_TYPES = {0: "ECONOMIC_QUANTITY", 1: "PHYSICAL_QUANTITY"}
 DISTRIBUTIONS = {
-    1: ("LOG_NORMAL_DISTRIBUTION", "geomMean", "geomSd"),
-    2: ("NORMAL_DISTRIBUTION", "mean", "sd"),
+    1: (
+        "LOG_NORMAL_DISTRIBUTION",
+        (("geomMean", "PARAMETER1_VALUE"), ("geomSd", "PARAMETER2_VALUE")),
+    ),
+    2: (
+        "NORMAL_DISTRIBUTION",
+        (("mean", "PARAMETER1_VALUE"), ("sd", "PARAMETER2_VALUE")),
+    ),
+    3: (
+        "TRIANGLE_DISTRIBUTION",
+        (
+            ("minimum", "PARAMETER1_VALUE"),
+            ("mode", "PARAMETER2_VALUE"),
+            ("maximum", "PARAMETER3_VALUE"),
+        ),
+    ),
+    4: (
+        "UNIFORM_DISTRIBUTION",
+        (("minimum", "PARAMETER1_VALUE"), ("maximum", "PARAMETER2_VALUE")),
+    ),
+}
+ALLOCATIONS = {
+    "NONE": "NO_ALLOCATION",
+    "PHYSICAL": "PHYSICAL_ALLOCATION",
+    "ECONOMIC": "ECONOMIC_ALLOCATION",
+    "CAUSAL": "CAUSAL_ALLOCATION",
 }
 AUTHOR, DOCUMENTOR = "F_DATA_GENERATOR", "F_DATA_DOCUMENTOR"
 
@@ -39,7 +63,9 @@ def process(tables: Tables, row: dict[str, object]) -> dict[str, object]:
     """`ProcessWriter`: a process with its exchanges, documentation, parameters and dq systems."""
     found = _base(tables, "Process", row)
     found["processType"] = row["PROCESS_TYPE"]
-    _put(found, "defaultAllocationMethod", row["DEFAULT_ALLOCATION_METHOD"])
+    method = row["DEFAULT_ALLOCATION_METHOD"]
+    if method is not None:
+        found["defaultAllocationMethod"] = _allocation(method)
     found["isInfrastructureProcess"] = bool(row["INFRASTRUCTURE_PROCESS"])
     _reference(found, tables, "location", "Location", row, "F_LOCATION")
     _put(found, "lastInternalId", row["LAST_INTERNAL_ID"])
@@ -61,7 +87,13 @@ def process(tables: Tables, row: dict[str, object]) -> dict[str, object]:
         for child in tables.children("TBL_EXCHANGES", "F_OWNER", owner)
     ]
     found["socialAspects"] = []
-    found["allocationFactors"] = []
+    found["allocationFactors"] = [
+        _allocation_factor(tables, child)
+        for child in sorted(
+            tables.children("TBL_ALLOCATION_FACTORS", "F_PROCESS", owner),
+            key=row_id,
+        )
+    ]
     return found
 
 
@@ -315,8 +347,6 @@ def _documentation(tables: Tables, documentation: int) -> dict[str, object]:
     ]
     if reviews:
         found["reviews"] = reviews
-    if row["FLOW_COMPLETENESS"] is not None:
-        raise NotSupported("a process document's flowCompleteness is not read")
     return found
 
 
@@ -324,8 +354,8 @@ def _review(tables: Tables, row: Mapping[str, object]) -> dict[str, object]:
     """`ProcessWriter.mapReview`: a review, its `reviewType` as text and its reviewers."""
     found: dict[str, object] = {
         "reviewType": _text_or_none(row["REVIEW_TYPE"]) or "",
-        "scopes": _aspects(row["SCOPES"]),
-        "assessment": _aspects(row["ASSESSMENT"]),
+        "scopes": [],
+        "assessment": [],
     }
     _put(found, "details", _written(row["DETAILS"]))
     _reference(found, tables, "report", "Source", row, "F_REPORT")
@@ -423,24 +453,44 @@ def _impact_factor(tables: Tables, row: Mapping[str, object]) -> dict[str, objec
 
 
 def _uncertainty(row: Mapping[str, object]) -> dict[str, object] | None:
-    """`Uncertainties.of`: the distribution a row states, with the two parameters it names."""
+    """`Uncertainties.of`: the distribution a row states, with the parameters it names."""
     kind = row["DISTRIBUTION_TYPE"]
     if not kind:
         return None
     if not isinstance(kind, int) or kind not in DISTRIBUTIONS:
         raise NotSupported(f"distribution type {kind!r} is not one the reader takes")
-    label, first, second = DISTRIBUTIONS[kind]
+    label, parameters = DISTRIBUTIONS[kind]
     found: dict[str, object] = {"@type": "Uncertainty", "distributionType": label}
-    _put(found, first, row["PARAMETER1_VALUE"])
-    _put(found, second, row["PARAMETER2_VALUE"])
+    for key, column in parameters:
+        _put(found, key, row[column])
     return found
 
 
-def _aspects(stored: object) -> list[object]:
-    """`ProcessWriter.mapAspects`: an aspect map, which no database read here stores."""
-    if stored is None:
-        return []
-    raise NotSupported("an aspect map is not one the reader takes")
+def _allocation(stored: object) -> str:
+    """The openLCA allocation type word a stored allocation method names."""
+    if not isinstance(stored, str) or stored not in ALLOCATIONS:
+        raise NotSupported(f"allocation type {stored!r} is not one the reader takes")
+    return ALLOCATIONS[stored]
+
+
+def _allocation_factor(tables: Tables, row: Mapping[str, object]) -> dict[str, object]:
+    """`ProcessWriter.mapAllocationFactor`: a factor's type, product, value, formula and
+    exchange."""
+    found: dict[str, object] = {
+        "allocationType": _allocation(row["ALLOCATION_TYPE"]),
+        "product": refs.ref(tables, "Flow", _key(row, "F_PRODUCT")),
+    }
+    _put(found, "value", row["VALUE"])
+    _put(found, "formula", row["FORMULA"])
+    exchange_id = foreign(row, "F_EXCHANGE")
+    if exchange_id is not None:
+        exchange = tables.row("TBL_EXCHANGES", exchange_id)
+        found["exchange"] = {
+            "@type": "Exchange",
+            "internalId": exchange["INTERNAL_ID"],
+            "flow": refs.ref(tables, "Flow", _key(exchange, "F_FLOW")),
+        }
+    return found
 
 
 def _synonyms(value: object) -> list[str] | None:

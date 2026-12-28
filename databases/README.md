@@ -5,7 +5,7 @@ The sources a background database installs from, each read from its own release 
 ## Names it publishes
 
 - `ecosemantic.databases.ecoinvent` — the builder: a release's EcoSpold2 datasets, its MasterData and its LCIA implementation, read and nothing else; no Brightway, no bw2io. It downloads the release, probes what it holds against what a build reads, writes one openLCA JSON-LD bundle, and validates the bundle against ecoinvent's published results. `releases/` beside it holds one profile per validated release: file hashes, workbook layouts, the decisions the probe asked for, and the measured validation numbers.
-- `ecosemantic.databases.uslci` — the USLCI source: the release the profile pins, downloaded from the Federal LCA Commons through `lca-data-interface`, with its profile, its two lists and its notices.
+- `ecosemantic.databases.uslci` — the USLCI source: the release the profile pins, downloaded from the addresses its pins name and held to their SHA-256—`USLCI_Database_Public` from its publisher's repository, `FLCAC-admin/uslci-content` on GitHub, and the US electricity baseline and IPCC methods from the `data-uslci-1.2026-09.0` release of `github.com/cdgaete/ecosemantic`—with its profile, its three lists and its notices.
 - `ecosemantic.databases.bafu` — the BAFU source: the release the profile pins, read through an openLCA Nexus session, with its profile and the terms an install accepts.
 - `ecosemantic.databases.zolca` — the reader for an openLCA `.zolca` database.
 - `ecosemantic.databases.profiles`, `lists`, `checks` and `scores` — the profiles a source pins, the lists a release is filed under, the checks a bundle passes and the scores it is validated against.
@@ -26,7 +26,7 @@ ecosemantic-databases ecoinvent validate 3.12 --system-model cutoff --bundle bui
 
 ## What it depends on
 
-`ecosemantic-engine` and `ecosemantic-core` at the same version; `lca-data-interface` for the openLCA Nexus and Federal LCA Commons clients; and pydantic, olca-schema, pyyaml, numpy and scipy. The `ecoinvent` extra adds `ecoinvent_interface` and `python-calamine`.
+`ecosemantic-engine` and `ecosemantic-core` at the same version; `lca-data-interface` for downloading a file from an address and for its openLCA Nexus client; and pydantic, olca-schema, pyyaml, numpy and scipy. The `ecoinvent` extra adds `ecoinvent_interface` and `python-calamine`.
 
 ## Credentials
 

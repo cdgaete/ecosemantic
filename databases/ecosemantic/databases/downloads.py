@@ -20,6 +20,7 @@ from lca_data_interface.errors import (
     ServiceError,
     ShortDownload,
     TokenRequired,
+    UnexpectedFile,
 )
 
 from ecosemantic.errors import Conflict, EcoSemanticError, Invalid, NotFound, Unavailable
@@ -35,6 +36,7 @@ TRANSLATIONS: Final[Mapping[type[LcaDataInterfaceError], type[EcoSemanticError]]
     NotOnServer: NotFound,
     MissingField: Invalid,
     LicenceNotAccepted: Invalid,
+    UnexpectedFile: Conflict,
     LcaDataInterfaceError: Unavailable,
 }
 

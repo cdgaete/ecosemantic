@@ -16,7 +16,7 @@ The page opens itself when a chatbot starts the server. The agent in the chat gi
 
 ### USLCI
 
-USLCI comes from the Federal LCA Commons, and needs nothing from you:
+USLCI needs nothing from you. The database comes from its publisher's repository on GitHub, [FLCAC-admin/uslci-content](https://github.com/FLCAC-admin/uslci-content), and the US electricity and the IPCC methods installed with it from [a release of EcoSemantic's](https://github.com/cdgaete/ecosemantic/releases/tag/data-uslci-1.2026-09.0) whose `NOTICE.txt` carries their terms. Each file is checked against the hash its profile pins. The install needs a network that reaches GitHub, and nothing else:
 
 ```bash
 ecosemantic setup uslci              # the release the profile pins: 1.2026-09.0

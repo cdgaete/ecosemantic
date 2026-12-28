@@ -114,6 +114,13 @@ def test_a_clob_whose_header_states_another_count_is_invalid() -> None:
         values.decode(447, b"\x00\x09text", where="CLOB")
 
 
+def test_a_clob_counts_a_character_outside_the_basic_plane_as_two_code_units() -> None:
+    stored = b"\xed\xa0\xb5\xed\xb0\xbf"
+    assert values.decode(447, b"\x00\x00\xf0\x00\x02" + stored, where="CLOB") == "\U0001d43f"
+    with pytest.raises(Invalid):
+        values.decode(447, b"\x00\x00\xf0\x00\x01" + stored, where="CLOB")
+
+
 def test_a_clob_header_of_another_format_is_not_supported() -> None:
     with pytest.raises(NotSupported):
         values.decode(447, b"\x00\x00\xf1\x00\x03abc", where="CLOB")

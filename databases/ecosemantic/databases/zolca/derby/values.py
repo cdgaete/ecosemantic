@@ -162,7 +162,8 @@ def _char(data: bytes, *, where: str) -> str:
 
 
 def _clob(data: bytes, *, where: str) -> str:
-    """`SQLClob.investigateHeader`: a five-byte character count, or the two-byte older form."""
+    """`SQLClob.investigateHeader`: a five-byte UTF-16 code-unit count, or the two-byte older
+    form."""
     if len(data) >= CLOB_HEADER_SIZE and data[2] & CLOB_MARKER_MASK == CLOB_MARKER:
         if data[2] & CLOB_FORMAT_MASK:
             raise NotSupported(f"{where}: CLOB header format {data[2] & CLOB_FORMAT_MASK}")
@@ -170,9 +171,10 @@ def _clob(data: bytes, *, where: str) -> str:
             return ""
         characters = (data[0] << 24) | (data[1] << 16) | (data[3] << 8) | data[4]
         text = modified_utf8(data[CLOB_HEADER_SIZE:])
-        if len(text) != characters:
+        units = sum(2 if ord(character) > 0xFFFF else 1 for character in text)
+        if units != characters:
             raise Invalid(
-                f"{where}: the header states {characters} characters, the bytes hold {len(text)}"
+                f"{where}: the header states {characters} code units, the bytes hold {units}"
             )
         return text
     return _char(data, where=where)

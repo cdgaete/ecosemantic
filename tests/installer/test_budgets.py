@@ -8,10 +8,10 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PurePath, PureWindowsPath
 
-import lca_data_interface.commons
+import lca_data_interface.files
 import lca_data_interface.nexus
 import pytest
-from lca_data_interface import CommonsServer, NexusSession, Pack, PackFile, PackVersion
+from lca_data_interface import NexusSession, Pack, PackFile, PackVersion
 
 from ecosemantic.backends.filesystem.activity import activity_file
 from ecosemantic.backends.filesystem.installs import INSTALL_FILE, install_dir, uploads_dir
@@ -33,7 +33,6 @@ from ecosemantic.conformance.systems import fixture_system
 from ecosemantic.databases.bafu import profile as bafu_profile
 from ecosemantic.databases.ecoinvent import profile as ecoinvent_profile
 from ecosemantic.databases.uslci import profile as uslci_profile
-from ecosemantic.databases.uslci.download import _split
 from ecosemantic.installs.sources import downloads_in
 from ecosemantic.local import build_context
 from ecosemantic.model.refs import slug
@@ -48,7 +47,7 @@ BUDGETS = json.loads((REPOSITORY / "installer" / "budgets.json").read_text(encod
 # the names the BAFU release's files land as: its terms and its inventory archive
 BAFU_LICENCE = "BAFU-20XY Terms of Use_EN_openLCA.pdf"
 BAFU_INVENTORY = "BAFU-2026 v1.1 openLCA.zolca"
-COMMONS_SERVED = "{group}-{name}.zip"
+ADDRESS_SERVED = "served.bin"
 
 
 @dataclass
@@ -98,21 +97,18 @@ class Served:
         )
 
 
-def commons_downloads_of(data: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """Every file the Collaboration Server's cache holds for the releases the core profiles, each
-    path from the client that writes it, and the `.part` it writes it under first."""
+def address_downloads_of(data: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Every file the address cache holds for the releases the core profiles, each path from the
+    client that writes it, and the `.part` it writes it under first."""
     paths: list[Path] = []
     with downloads_in(data):
+        monkeypatch.setattr(
+            lca_data_interface.files, "new_session", partial(Served, ADDRESS_SERVED)
+        )
         for version in uslci_profile.versions():
             profile = uslci_profile.read_profile(version)
             for pin in (profile.inventory, *profile.methods, *profile.bridged):
-                group, name = _split(pin.repository)
-                monkeypatch.setattr(
-                    lca_data_interface.commons,
-                    "new_session",
-                    partial(Served, COMMONS_SERVED.format(group=group, name=name)),
-                )
-                downloaded = CommonsServer(profile.server).download(group, name, pin.commit)
+                downloaded = lca_data_interface.download_file(pin.address, pin.name)
                 paths.append(downloaded.path)
                 # fetch writes the body under `<name>.part` and renames it when the length holds
                 paths.append(downloaded.path.with_name(f"{downloaded.path.name}.part"))
@@ -230,8 +226,8 @@ def test_the_budgets_cover_the_longest_paths_the_engine_writes(
     """Each budget is the longest path the engine writes beneath one folder, computed through the
     code that writes it. Beneath the databases folder: the longest database name every source's
     profiles produce, ecoinvent, USLCI and BAFU (a database named from a person's own zip is not
-    bounded); every file each profiled source's download lands as, the Collaboration Server's cache
-    and Nexus's, with the `.part` written first; a build; an install record; and an
+    bounded); every file each profiled source's download lands as, the address cache and Nexus's,
+    with the `.part` written first; a build; an install record; and an
     uploaded zip. Beneath the models folder: a product system with its versions, its log and its
     lock; a run's record, its worker log and its heartbeat; an agent's activity file; the token; and
     the two nonces."""
@@ -273,7 +269,7 @@ def test_the_budgets_cover_the_longest_paths_the_engine_writes(
     tail = longest_path(build_dir(databases_dir, name, build_id))[0]
     built = build_dir(databases_dir, name, uuid.uuid4().hex) / tail
     databases_paths = [
-        *commons_downloads_of(databases_dir, monkeypatch),
+        *address_downloads_of(databases_dir, monkeypatch),
         *nexus_downloads_of(databases_dir, monkeypatch),
         built,
         install_dir(databases_dir, uuid.uuid4()) / INSTALL_FILE,
@@ -281,6 +277,11 @@ def test_the_budgets_cover_the_longest_paths_the_engine_writes(
     ]
     assert any(path.name == f"{BAFU_LICENCE}.part" for path in databases_paths)
     assert any(path.name == f"{BAFU_INVENTORY}.part" for path in databases_paths)
+    uslci = uslci_profile.read_profile(uslci_profile.versions()[0])
+    assert any(
+        path.name == f"{uslci.inventory.name}.part" and "files" in path.parts
+        for path in databases_paths
+    )
     run = run_dir(models_dir, uuid.uuid4())
     models_paths = [
         run / RECORD_FILE,

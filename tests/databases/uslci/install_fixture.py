@@ -1,15 +1,15 @@
-"""The fixture's release served by a stub Collaboration Server, with the profile that pins it and
-the two lists it records, for the source's preparation and the command that runs it."""
+"""The fixture's release served at its pinned addresses, with the profile that pins it and the two
+lists it records, for the source's preparation and the command that runs it."""
 
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
-from lca_data_interface import Downloaded, Release
+from lca_data_interface import Downloaded
+from lca_data_interface.errors import LcaDataInterfaceError
 
 from ecosemantic.databases.lists import (
     LeftOutRow,
@@ -31,34 +31,39 @@ from tests.databases.uslci_fixture import (
 )
 
 VERSION = "1.2026-09.0"
-INVENTORY_GROUP = "National_Renewable_Energy_Laboratory"
-INVENTORY_NAME_ON_SERVER = "USLCI_Database_Public"
+INVENTORY_REPOSITORY = "FLCAC-admin/uslci-content"
+INVENTORY_RELEASE = "1.2026-09.0"
 INVENTORY_COMMIT = "a" * 40
-METHOD_GROUP = "Federal_LCA_Commons"
-METHOD_NAME_ON_SERVER = "IPCC_GWP"
+INVENTORY_ADDRESS = f"https://example.test/downloads/{INVENTORY_NAME}"
+METHOD_REPOSITORY = "Federal_LCA_Commons/IPCC_GWP"
+METHOD_RELEASE = "1.2026-09.2"
 METHOD_COMMIT = "b" * 40
+METHOD_ADDRESS = f"https://example.test/downloads/{METHOD_NAME}"
 
 
 def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-@dataclass(frozen=True)
-class StubCommons:
-    """A Collaboration Server serving the files a test wrote, by group, name and commit."""
+@dataclass
+class StubFetch:
+    """A fetch serving the files a test wrote by their address, recording every call."""
 
-    files: dict[tuple[str, str, str], Path]
+    files: dict[str, Path]
+    calls: list[tuple[str, str, str]] = field(default_factory=list)
+    failed: LcaDataInterfaceError | None = None
+    answered: str | None = None
 
-    def releases(self, group: str, name: str) -> list[Release]:
-        return [
-            Release(version=VERSION, commit=commit, released_at=datetime(2026, 9, 1, tzinfo=UTC))
-            for served_group, served_name, commit in self.files
-            if (served_group, served_name) == (group, name)
-        ]
-
-    def download(self, group: str, name: str, commit: str) -> Downloaded:
-        path = self.files[(group, name, commit)]
-        return Downloaded(path=path, size=path.stat().st_size, sha256=_digest(path))
+    def __call__(self, address: str, name: str, *, sha256: str) -> Downloaded:
+        self.calls.append((address, name, sha256))
+        if self.failed is not None:
+            raise self.failed
+        path = self.files[address]
+        return Downloaded(
+            path=path,
+            size=path.stat().st_size,
+            sha256=self.answered or _digest(path),
+        )
 
 
 def unlinked_rows() -> tuple[UnlinkedRow, ...]:
@@ -96,36 +101,29 @@ def left_out_rows() -> tuple[LeftOutRow, ...]:
 
 def fixture_release(
     tmp_path: Path, *, drop_unlinked: bool = False, drop_left_out: bool = False
-) -> tuple[StubCommons, Profile, Path]:
-    """The fixture's two packages served by a stub Collaboration Server, a profile pinning the
+) -> tuple[StubFetch, Profile, Path]:
+    """The fixture's two packages served by a stub fetch, a profile pinning the addresses and
     hashes it serves, and a profiles directory recording that profile and the fixture's two lists,
     one row shorter when asked."""
-    server = StubCommons(
-        {
-            (INVENTORY_GROUP, INVENTORY_NAME_ON_SERVER, INVENTORY_COMMIT): write_inventory(
-                tmp_path / INVENTORY_NAME
-            ),
-            (METHOD_GROUP, METHOD_NAME_ON_SERVER, METHOD_COMMIT): write_method(
-                tmp_path / METHOD_NAME
-            ),
-        }
-    )
+    inventory = write_inventory(tmp_path / INVENTORY_NAME)
+    method = write_method(tmp_path / METHOD_NAME)
+    served = StubFetch({INVENTORY_ADDRESS: inventory, METHOD_ADDRESS: method})
     profile = Profile(
         version=VERSION,
-        server="https://www.lcacommons.gov/lca-collaboration",
         inventory=Pin(
-            repository=f"{INVENTORY_GROUP}/{INVENTORY_NAME_ON_SERVER}",
+            repository=INVENTORY_REPOSITORY,
+            release=INVENTORY_RELEASE,
             commit=INVENTORY_COMMIT,
-            sha256=_digest(
-                server.files[(INVENTORY_GROUP, INVENTORY_NAME_ON_SERVER, INVENTORY_COMMIT)]
-            ),
+            sha256=_digest(inventory),
+            address=INVENTORY_ADDRESS,
         ),
         methods=(
             Pin(
-                repository=f"{METHOD_GROUP}/{METHOD_NAME_ON_SERVER}",
-                release="1.2026-09.2",
+                repository=METHOD_REPOSITORY,
+                release=METHOD_RELEASE,
                 commit=METHOD_COMMIT,
-                sha256=_digest(server.files[(METHOD_GROUP, METHOD_NAME_ON_SERVER, METHOD_COMMIT)]),
+                sha256=_digest(method),
+                address=METHOD_ADDRESS,
             ),
         ),
         unlinked=f"unlinked-{VERSION}.csv",
@@ -140,4 +138,4 @@ def fixture_release(
     unlinked, left_out = unlinked_rows(), left_out_rows()
     write_unlinked(released / profile.unlinked, unlinked[1:] if drop_unlinked else unlinked)
     write_left_out(released / profile.left_out, left_out[1:] if drop_left_out else left_out)
-    return server, profile, released
+    return served, profile, released

@@ -760,7 +760,7 @@ wheels = [
 
 [[package]]
 name = "ecosemantic"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "app" }
 dependencies = [
     { name = "ecosemantic-core" },
@@ -830,7 +830,7 @@ provides-extras = ["conformance", "mkl", "tray"]
 
 [[package]]
 name = "ecosemantic-core"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "core" }
 dependencies = [
     { name = "asteval" },
@@ -863,7 +863,7 @@ requires-dist = [
 
 [[package]]
 name = "ecosemantic-databases"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "databases" }
 dependencies = [
     { name = "ecosemantic-core" },
@@ -887,7 +887,7 @@ requires-dist = [
     { name = "ecoinvent-interface", marker = "extra == 'ecoinvent'", specifier = "==3.1" },
     { name = "ecosemantic-core", editable = "core" },
     { name = "ecosemantic-engine", editable = "engine" },
-    { name = "lca-data-interface", specifier = ">=0.1.2,<0.2" },
+    { name = "lca-data-interface", specifier = ">=0.1.3,<0.2" },
     { name = "numpy", specifier = ">=2.5" },
     { name = "olca-schema", specifier = "==2.4.0" },
     { name = "pydantic", specifier = ">=2.12,<3" },
@@ -899,7 +899,7 @@ provides-extras = ["ecoinvent"]
 
 [[package]]
 name = "ecosemantic-engine"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "engine" }
 dependencies = [
     { name = "nimblend" },
@@ -925,7 +925,7 @@ provides-extras = ["mkl"]
 
 [[package]]
 name = "ecosemantic-mcp"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "mcp" }
 dependencies = [
     { name = "ecosemantic-core" },
@@ -950,7 +950,7 @@ requires-dist = [
 
 [[package]]
 name = "ecosemantic-relay"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "relay" }
 dependencies = [
     { name = "cryptography" },
@@ -967,7 +967,7 @@ requires-dist = [
 
 [[package]]
 name = "ecosemantic-view"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "view" }
 dependencies = [
     { name = "ecosemantic-core" },
@@ -1372,15 +1372,15 @@ wheels = [
 
 [[package]]
 name = "lca-data-interface"
-version = "0.1.2"
+version = "0.1.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "platformdirs" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ed/53/8a043b7f347993711cb4febbf35dbaf3c8a32c447fa38b9c942252f7028c/lca_data_interface-0.1.2.tar.gz", hash = "sha256:3c546cccd756933497c75b557ed3a18d49227e65809e6a363921b2e6ab7aae8f", size = 54511, upload-time = "2026-10-29T20:25:59.659Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/59/85/4a5498371060c537eb8ac63b099664109cbbac9500213dab852155367056/lca_data_interface-0.1.3.tar.gz", hash = "sha256:a388dec22cfa8fb2c22b110d770eee468fdcba4c38d2f371885e301816f0b56b", size = 57778, upload-time = "2026-12-28T10:24:49.402Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/83/48/85d608024f4677a63865dfa98a4095ab680aafb3cdc7c6d431eda664680b/lca_data_interface-0.1.2-py3-none-any.whl", hash = "sha256:765d113746864c15a05f7713f42e42f4977ded0e890d4f450197a873d18434e2", size = 17735, upload-time = "2026-10-29T20:25:58.095Z" },
+    { url = "https://files.pythonhosted.org/packages/06/3b/4de901bfdec206cdbddfb99456ac7e82e324de71491b2b65d5f10dec25a6/lca_data_interface-0.1.3-py3-none-any.whl", hash = "sha256:f93920605f3623376aadac6dba63c5e5339b25a9c667ad88bc7fe6dd9da457af", size = 19464, upload-time = "2026-12-28T10:24:48.07Z" },
 ]
 
 [[package]]

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import csv
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -227,4 +228,16 @@ def test_an_exchange_naming_a_flow_no_zip_holds_is_refused(
     _, method, bundle = sources
     inventory = write_inventory(tmp_path / "dangling.zip", dangling_flow=True)
     with pytest.raises(ValueError, match="names a flow no zip holds"):
+        independent_scores.scores(inventory, (method,), _left_out(bundle))
+
+
+def test_a_package_holding_no_record_is_refused_naming_the_file(
+    sources: tuple[Path, Path, Path], tmp_path: Path
+) -> None:
+    _, method, bundle = sources
+    inventory = tmp_path / "uslci.zolca"
+    with zipfile.ZipFile(inventory, "w") as archive:
+        archive.writestr("seg0/c10.dat", b"")
+        archive.writestr("_olca_/processes/1/calculation-preferences.json", "{}")
+    with pytest.raises(ValueError, match=r"uslci\.zolca holds no openLCA JSON record"):
         independent_scores.scores(inventory, (method,), _left_out(bundle))

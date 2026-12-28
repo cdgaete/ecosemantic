@@ -684,6 +684,7 @@ class _Rows:
 
     def __init__(self, rows: dict[str, list[dict[str, object]]]) -> None:
         self.rows_of = rows
+        self.database = _Catalog()
 
     def rows(self, table: str) -> tuple[dict[str, object], ...]:
         """Every row of one table this double holds."""
@@ -696,6 +697,14 @@ class _Rows:
     def children(self, table: str, column: str, value: int) -> tuple[dict[str, object], ...]:
         """The rows of one table that name `value` in `column`."""
         return tuple(row for row in self.rows(table) if row.get(column) == value)
+
+
+class _Catalog:
+    """A double of `Database` naming no table beyond the rows `_Rows` holds."""
+
+    def tables(self) -> dict[str, object]:
+        """Every table of the double, which holds none the rows do not name."""
+        return {}
 
 
 def a_stub(broken: dict[tuple[str, str], object] | None = None) -> _Rows:
@@ -921,16 +930,290 @@ def test_an_uncertainty_of_an_unknown_distribution_is_not_supported() -> None:
         entities.process(*a_process({("TBL_EXCHANGES", "DISTRIBUTION_TYPE"): 9}))
 
 
-def test_an_aspect_map_is_not_one_the_reader_takes() -> None:
+def test_each_distribution_writes_its_parameters_and_type_five_is_not_supported() -> None:
+    cases = {
+        1: ("LOG_NORMAL_DISTRIBUTION", {"geomMean": 1.0, "geomSd": 2.0}),
+        2: ("NORMAL_DISTRIBUTION", {"mean": 1.0, "sd": 2.0}),
+        3: ("TRIANGLE_DISTRIBUTION", {"minimum": 1.0, "mode": 2.0, "maximum": 3.0}),
+        4: ("UNIFORM_DISTRIBUTION", {"minimum": 1.0, "maximum": 2.0}),
+    }
+    for kind, (label, params) in cases.items():
+        stub, row = a_process()
+        exchange = stub.rows_of["TBL_EXCHANGES"][0]
+        exchange["DISTRIBUTION_TYPE"] = kind
+        exchange["PARAMETER1_VALUE"] = 1.0
+        exchange["PARAMETER2_VALUE"] = 2.0
+        exchange["PARAMETER3_VALUE"] = 3.0
+        assert entities.process(stub, row)["exchanges"][0]["uncertainty"] == {
+            "@type": "Uncertainty",
+            "distributionType": label,
+            **params,
+        }
     with pytest.raises(NotSupported):
-        entities.process(*a_process({("TBL_REVIEWS", "SCOPES"): "reliability:1"}))
-    with pytest.raises(NotSupported):
-        entities.process(*a_process({("TBL_REVIEWS", "ASSESSMENT"): "reliability:1"}))
+        entities.process(*a_process({("TBL_EXCHANGES", "DISTRIBUTION_TYPE"): 5}))
 
 
-def test_a_flow_completeness_that_is_filled_is_not_supported() -> None:
-    with pytest.raises(NotSupported):
-        entities.process(*a_process({("TBL_PROCESS_DOCS", "FLOW_COMPLETENESS"): "0.9"}))
+def test_a_factor_and_a_parameter_read_a_triangular_and_a_uniform_distribution() -> None:
+    stub = a_stub()
+    parameter = {
+        "ID": 1,
+        "REF_ID": "q",
+        "NAME": "p",
+        "DESCRIPTION": None,
+        "F_CATEGORY": None,
+        "VERSION": 0,
+        "LAST_CHANGE": 0,
+        "TAGS": None,
+        "SCOPE": "GLOBAL",
+        "IS_INPUT_PARAM": 0,
+        "VALUE": 1.0,
+        "FORMULA": None,
+        "DISTRIBUTION_TYPE": 3,
+        "PARAMETER1_VALUE": 1.0,
+        "PARAMETER2_VALUE": 2.0,
+        "PARAMETER3_VALUE": 3.0,
+    }
+    assert entities.parameter(stub, parameter)["uncertainty"] == {
+        "@type": "Uncertainty",
+        "distributionType": "TRIANGLE_DISTRIBUTION",
+        "minimum": 1.0,
+        "mode": 2.0,
+        "maximum": 3.0,
+    }
+    stub.rows_of["TBL_IMPACT_FACTORS"] = [
+        {
+            "ID": 1,
+            "F_IMPACT_CATEGORY": 1,
+            "VALUE": 1.0,
+            "FORMULA": None,
+            "F_FLOW": 1,
+            "F_UNIT": 1,
+            "F_FLOW_PROPERTY_FACTOR": 1,
+            "F_LOCATION": None,
+            "DISTRIBUTION_TYPE": 4,
+            "PARAMETER1_VALUE": 1.0,
+            "PARAMETER2_VALUE": 2.0,
+            "PARAMETER3_VALUE": None,
+        }
+    ]
+    factor = entities.impact_category(stub, stub.row("TBL_IMPACT_CATEGORIES", 1))["impactFactors"][
+        0
+    ]
+    assert factor["uncertainty"] == {
+        "@type": "Uncertainty",
+        "distributionType": "UNIFORM_DISTRIBUTION",
+        "minimum": 1.0,
+        "maximum": 2.0,
+    }
+
+
+def test_each_default_allocation_method_writes_openlcas_word() -> None:
+    for stored, written in (
+        ("NONE", "NO_ALLOCATION"),
+        ("PHYSICAL", "PHYSICAL_ALLOCATION"),
+        ("ECONOMIC", "ECONOMIC_ALLOCATION"),
+        ("CAUSAL", "CAUSAL_ALLOCATION"),
+    ):
+        stub, row = a_process({("TBL_PROCESSES", "DEFAULT_ALLOCATION_METHOD"): stored})
+        assert entities.process(stub, row)["defaultAllocationMethod"] == written
+
+
+def test_a_process_with_no_default_allocation_method_writes_no_key() -> None:
+    stub, row = a_process()
+
+    assert "defaultAllocationMethod" not in entities.process(stub, row)
+
+
+def test_another_default_allocation_method_is_not_supported() -> None:
+    with pytest.raises(NotSupported, match="MIXED"):
+        entities.process(*a_process({("TBL_PROCESSES", "DEFAULT_ALLOCATION_METHOD"): "MIXED"}))
+
+
+def _two_product_stub() -> _Rows:
+    """A double holding a process with two products, an elementary output and its factors."""
+    stub = a_stub()
+    stub.rows_of["TBL_FLOW_PROPERTIES"][0]["F_UNIT_GROUP"] = 1
+    stub.rows_of["TBL_CATEGORIES"] = [
+        {
+            "ID": 1,
+            "NAME": "Elementary flows/Emissions to air/unspecified",
+            "F_CATEGORY": None,
+        }
+    ]
+    second_flow = dict(stub.rows_of["TBL_FLOWS"][0])
+    second_flow.update({"ID": 2, "REF_ID": "f2", "NAME": "flow two"})
+    elementary = dict(stub.rows_of["TBL_FLOWS"][0])
+    elementary.update(
+        {
+            "ID": 3,
+            "REF_ID": "e",
+            "NAME": "carbon dioxide",
+            "FLOW_TYPE": "ELEMENTARY_FLOW",
+            "F_CATEGORY": 1,
+        }
+    )
+    stub.rows_of["TBL_FLOWS"].extend([second_flow, elementary])
+    stub.rows_of["TBL_FLOW_PROPERTY_FACTORS"].extend(
+        [
+            {"ID": 2, "CONVERSION_FACTOR": 1.0, "F_FLOW": 2, "F_FLOW_PROPERTY": 1},
+            {"ID": 3, "CONVERSION_FACTOR": 1.0, "F_FLOW": 3, "F_FLOW_PROPERTY": 1},
+        ]
+    )
+    second = dict(stub.rows_of["TBL_EXCHANGES"][0])
+    second.update(
+        {
+            "ID": 2,
+            "INTERNAL_ID": 2,
+            "F_FLOW": 2,
+            "F_FLOW_PROPERTY_FACTOR": 2,
+        }
+    )
+    emission = dict(stub.rows_of["TBL_EXCHANGES"][0])
+    emission.update(
+        {
+            "ID": 3,
+            "INTERNAL_ID": 3,
+            "F_FLOW": 3,
+            "F_FLOW_PROPERTY_FACTOR": 3,
+            "RESULTING_AMOUNT_VALUE": 10.0,
+        }
+    )
+    stub.rows_of["TBL_EXCHANGES"].extend([second, emission])
+    stub.rows_of["TBL_PROCESSES"][0]["DEFAULT_ALLOCATION_METHOD"] = "PHYSICAL"
+    stub.rows_of["TBL_ALLOCATION_FACTORS"] = [
+        {
+            "ID": 3,
+            "ALLOCATION_TYPE": "CAUSAL",
+            "VALUE": 0.5,
+            "FORMULA": "share",
+            "F_PROCESS": 1,
+            "F_PRODUCT": 1,
+            "F_EXCHANGE": 1,
+        },
+        {
+            "ID": 1,
+            "ALLOCATION_TYPE": "PHYSICAL",
+            "VALUE": 0.75,
+            "FORMULA": None,
+            "F_PROCESS": 1,
+            "F_PRODUCT": 1,
+            "F_EXCHANGE": None,
+        },
+        {
+            "ID": 2,
+            "ALLOCATION_TYPE": "PHYSICAL",
+            "VALUE": 0.25,
+            "FORMULA": None,
+            "F_PROCESS": 1,
+            "F_PRODUCT": 2,
+            "F_EXCHANGE": None,
+        },
+    ]
+    return stub
+
+
+def test_a_process_with_two_products_writes_its_allocation_factors_in_id_order() -> None:
+    stub = _two_product_stub()
+    record = entities.process(stub, stub.row("TBL_PROCESSES", 1))
+    flow = {
+        "@type": "Flow",
+        "@id": "f",
+        "name": "flow",
+        "flowType": "PRODUCT_FLOW",
+        "refUnit": "kg",
+    }
+    other = {**flow, "@id": "f2", "name": "flow two"}
+
+    assert record["defaultAllocationMethod"] == "PHYSICAL_ALLOCATION"
+    assert record["allocationFactors"] == [
+        {
+            "allocationType": "PHYSICAL_ALLOCATION",
+            "product": flow,
+            "value": 0.75,
+        },
+        {
+            "allocationType": "PHYSICAL_ALLOCATION",
+            "product": other,
+            "value": 0.25,
+        },
+        {
+            "allocationType": "CAUSAL_ALLOCATION",
+            "product": flow,
+            "value": 0.5,
+            "formula": "share",
+            "exchange": {"@type": "Exchange", "internalId": 1, "flow": flow},
+        },
+    ]
+
+
+def _write_package(path: Path, records: list[dict[str, object]]) -> Path:
+    """Write records as an openLCA JSON-LD package at path."""
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(write.MARKER, write.MARKER_BYTES)
+        for record in records:
+            archive.writestr(
+                f"{write.FOLDERS[str(record['@type'])]}/{record['@id']}.json",
+                json.dumps(record, ensure_ascii=False),
+            )
+    return path
+
+
+def test_zipreader_and_read_background_read_a_two_product_process(tmp_path: Path) -> None:
+    stub = _two_product_stub()
+    records = [
+        entities.unit_group(stub, stub.row("TBL_UNIT_GROUPS", 1)),
+        entities.flow_property(stub, stub.row("TBL_FLOW_PROPERTIES", 1)),
+        entities.flow(stub, stub.row("TBL_FLOWS", 1)),
+        entities.flow(stub, stub.row("TBL_FLOWS", 2)),
+        entities.flow(stub, stub.row("TBL_FLOWS", 3)),
+        entities.process(stub, stub.row("TBL_PROCESSES", 1)),
+    ]
+    package = _write_package(tmp_path / "two-products.zip", records)
+
+    with ZipReader(str(package)) as reader:
+        process = next(reader.read_each(o.Process))
+    assert process.default_allocation_method == o.AllocationType.PHYSICAL_ALLOCATION
+    assert [factor.allocation_type for factor in process.allocation_factors or []] == [
+        o.AllocationType.PHYSICAL_ALLOCATION,
+        o.AllocationType.PHYSICAL_ALLOCATION,
+        o.AllocationType.CAUSAL_ALLOCATION,
+    ]
+
+    imported = read_background(package, "fixture", foreground=frozenset())
+    assert len(imported.datasets) == 2
+    first = imported.datasets[("fixture", "p_f")]
+    second = imported.datasets[("fixture", "p_f2")]
+    first_emission = {exchange["input"]: exchange for exchange in first["exchanges"]}[
+        ("fixture-biosphere", "e")
+    ]
+    second_emission = {exchange["input"]: exchange for exchange in second["exchanges"]}[
+        ("fixture-biosphere", "e")
+    ]
+    assert first_emission["amount"] == pytest.approx(10.0 * 0.75)
+    assert second_emission["amount"] == pytest.approx(10.0 * 0.25)
+
+
+def test_a_filled_aspect_map_is_left_out_and_reported_as_not_carried() -> None:
+    stub, row = a_process(
+        {
+            ("TBL_REVIEWS", "SCOPES"): "reliability:1",
+            ("TBL_REVIEWS", "ASSESSMENT"): "reliability:1",
+        }
+    )
+    review = entities.process(stub, row)["processDocumentation"]["reviews"][0]
+    assert review["scopes"] == []
+    assert review["assessment"] == []
+    named = {(entry.table, entry.rows) for entry in write._not_carried(stub)}
+    assert ("TBL_REVIEWS.SCOPES", 1) in named
+    assert ("TBL_REVIEWS.ASSESSMENT", 1) in named
+
+
+def test_a_filled_flow_completeness_is_left_out_and_reported_as_not_carried() -> None:
+    stub, row = a_process({("TBL_PROCESS_DOCS", "FLOW_COMPLETENESS"): "0.9"})
+    documentation = entities.process(stub, row)["processDocumentation"]
+    assert "flowCompleteness" not in documentation
+    named = {(entry.table, entry.rows) for entry in write._not_carried(stub)}
+    assert ("TBL_PROCESS_DOCS.FLOW_COMPLETENESS", 1) in named
 
 
 def test_a_validity_boundary_or_a_creation_date_of_another_shape_is_invalid() -> None:

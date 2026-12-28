@@ -17,9 +17,15 @@ from ecosemantic.errors import NotFound
 def test_the_shipped_profile_pins_the_release_the_spec_measured() -> None:
     profile = read_profile("1.2026-09.0")
     assert profile.inventory == Pin(
-        repository="National_Renewable_Energy_Laboratory/USLCI_Database_Public",
-        commit="fddfc1a7a6c93e1a71f457446df7813245c828e6",
-        sha256="d1b354d11b757efecd8f456077744e83b9c74b4df0d99e18256bdd0335ac5009",
+        repository="FLCAC-admin/uslci-content",
+        release="1.2026-09.0",
+        commit="fda1f9603643ed1a0ec5815ddc96a71a7e8b92a6",
+        sha256="0ea3d4eddda21d82759d2e43939ea2414e80be07e8b7b45fa888ad73db82f0bb",
+        address=(
+            "https://raw.githubusercontent.com/FLCAC-admin/uslci-content/"
+            "fda1f9603643ed1a0ec5815ddc96a71a7e8b92a6/downloads/"
+            "uslci_v1.2026-09.0_olca2_7_1.zolca"
+        ),
     )
     assert profile.methods == (
         Pin(
@@ -27,6 +33,22 @@ def test_the_shipped_profile_pins_the_release_the_spec_measured() -> None:
             release="1.2026-09.2",
             commit="f0f90ef2f056be6e1686df0858a57b66ecfa2a62",
             sha256="951aaf4bf318a34d54e1b3bf553eac7242f46ca14e96d0ef16b821a4c571b785",
+            address=(
+                "https://github.com/cdgaete/ecosemantic/releases/download/"
+                "data-uslci-1.2026-09.0/Federal_LCA_Commons-IPCC_GWP.zip"
+            ),
+        ),
+    )
+    assert profile.bridged == (
+        Pin(
+            repository="Federal_LCA_Commons/US_electricity_baseline",
+            release="1.2026-06.1",
+            commit="ac82eb31179a3a59196b8b30bd06e39e593b0261",
+            sha256="ad72866d7eb7b007238b5ad0db69731f3f8af8fa4dc101f69408dbf74486fbe8",
+            address=(
+                "https://github.com/cdgaete/ecosemantic/releases/download/"
+                "data-uslci-1.2026-09.0/Federal_LCA_Commons-US_electricity_baseline.zip"
+            ),
         ),
     )
     assert (profile.unlinked, profile.left_out) == (
@@ -36,6 +58,21 @@ def test_the_shipped_profile_pins_the_release_the_spec_measured() -> None:
     assert profile.tolerance == 1e-8
     assert profile.validated is not None
     assert (profile.validated.datasets, profile.validated.categories) == (2548, 10)
+
+
+def test_a_pin_names_the_file_its_address_serves() -> None:
+    pin = Pin(
+        repository="FLCAC-admin/uslci-content",
+        release="1.2026-09.0",
+        commit="fda1f9603643ed1a0ec5815ddc96a71a7e8b92a6",
+        sha256="0ea3d4eddda21d82759d2e43939ea2414e80be07e8b7b45fa888ad73db82f0bb",
+        address=(
+            "https://raw.githubusercontent.com/FLCAC-admin/uslci-content/"
+            "fda1f9603643ed1a0ec5815ddc96a71a7e8b92a6/downloads/"
+            "uslci_v1.2026-09.0_olca2_7_1.zolca"
+        ),
+    )
+    assert pin.name == "uslci_v1.2026-09.0_olca2_7_1.zolca"
 
 
 def test_a_version_without_a_profile_names_the_versions_carried() -> None:

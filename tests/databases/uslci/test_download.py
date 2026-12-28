@@ -1,34 +1,50 @@
-"""USLCI's download fetches the files its profile pins through the client, and refuses one whose
-hash is not the pinned hash."""
+"""USLCI's download asks for each pinned file once at its address, with its name and hash, and
+translates a client refusal into the core's error."""
 
 from __future__ import annotations
 
 import hashlib
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from lca_data_interface import Downloaded, Release
+from lca_data_interface import Downloaded
 from lca_data_interface.errors import (
     LcaDataInterfaceError,
     MissingField,
-    NotOnServer,
     ServiceError,
-    ShortDownload,
+    UnexpectedFile,
 )
 
 from ecosemantic.databases.uslci.download import Downloads, download
 from ecosemantic.databases.uslci.profile import Pin, Profile
-from ecosemantic.errors import Conflict, Invalid, NotFound, Unavailable
+from ecosemantic.errors import Conflict, Invalid, Unavailable
 
-INVENTORY = "National_Renewable_Energy_Laboratory/USLCI_Database_Public"
+INVENTORY = "FLCAC-admin/uslci-content"
 METHOD = "Federal_LCA_Commons/IPCC_GWP"
 BRIDGED = "Federal_LCA_Commons/US_electricity_baseline"
-INVENTORY_COMMIT = "fddfc1a7a6c93e1a71f457446df7813245c828e6"
+INVENTORY_COMMIT = "fda1f9603643ed1a0ec5815ddc96a71a7e8b92a6"
 METHOD_COMMIT = "f0f90ef2f056be6e1686df0858a57b66ecfa2a62"
 BRIDGED_COMMIT = "ac82eb31179a3a59196b8b30bd06e39e593b0261"
+INVENTORY_ADDRESS = (
+    "https://raw.githubusercontent.com/FLCAC-admin/uslci-content/"
+    f"{INVENTORY_COMMIT}/downloads/uslci_v1.2026-09.0_olca2_7_1.zolca"
+)
+METHOD_ADDRESS = (
+    "https://github.com/cdgaete/ecosemantic/releases/download/data-uslci-1.2026-09.0/"
+    "Federal_LCA_Commons-IPCC_GWP.zip"
+)
+BRIDGED_ADDRESS = (
+    "https://github.com/cdgaete/ecosemantic/releases/download/data-uslci-1.2026-09.0/"
+    "Federal_LCA_Commons-US_electricity_baseline.zip"
+)
+INVENTORY_CONTENT = b"uslci inventory"
+METHOD_CONTENT = b"ipcc gwp"
 BRIDGED_CONTENT = b"us electricity baseline"
-CONTENTS = {INVENTORY_COMMIT: b"uslci inventory", METHOD_COMMIT: b"ipcc gwp"}
+CONTENTS = {
+    INVENTORY_ADDRESS: INVENTORY_CONTENT,
+    METHOD_ADDRESS: METHOD_CONTENT,
+    BRIDGED_ADDRESS: BRIDGED_CONTENT,
+}
 
 
 def _digest(content: bytes) -> str:
@@ -38,18 +54,20 @@ def _digest(content: bytes) -> str:
 def pinned_profile() -> Profile:
     return Profile(
         version="1.2026-09.0",
-        server="https://www.lcacommons.gov/lca-collaboration",
         inventory=Pin(
             repository=INVENTORY,
+            release="1.2026-09.0",
             commit=INVENTORY_COMMIT,
-            sha256=_digest(CONTENTS[INVENTORY_COMMIT]),
+            sha256=_digest(CONTENTS[INVENTORY_ADDRESS]),
+            address=INVENTORY_ADDRESS,
         ),
         methods=(
             Pin(
                 repository=METHOD,
                 release="1.2026-09.2",
                 commit=METHOD_COMMIT,
-                sha256=_digest(CONTENTS[METHOD_COMMIT]),
+                sha256=_digest(CONTENTS[METHOD_ADDRESS]),
+                address=METHOD_ADDRESS,
             ),
         ),
         unlinked="unlinked-1.2026-09.0.csv",
@@ -58,172 +76,96 @@ def pinned_profile() -> Profile:
     )
 
 
-class StubCommons:
-    """A Collaboration Server over a temporary directory: it writes the bytes a test names for a
-    commit, answers the history a test names, and raises what a test asks for."""
+class StubFetch:
+    """A fetch over a temporary directory: it writes the bytes a test names per address, records
+    every call and raises the refusal a test asks for."""
 
     def __init__(self, root: Path, contents: dict[str, bytes]) -> None:
         self.root = root
         self.contents = contents
-        self.calls: list[tuple[str, ...]] = []
-        self.released: list[Release] = []
+        self.calls: list[tuple[str, str, str]] = []
         self.failed: LcaDataInterfaceError | None = None
-        self.history_failed: LcaDataInterfaceError | None = None
-        self.answered: str | None = None
 
-    def releases(self, group: str, name: str) -> list[Release]:
-        self.calls.append(("releases", group, name))
-        if self.history_failed is not None:
-            raise self.history_failed
-        return self.released
-
-    def download(self, group: str, name: str, commit: str) -> Downloaded:
-        self.calls.append(("download", group, name, commit))
+    def __call__(self, address: str, name: str, *, sha256: str) -> Downloaded:
+        self.calls.append((address, name, sha256))
         if self.failed is not None:
             raise self.failed
-        content = self.contents[commit]
-        path = self.root / f"{commit}.zip"
+        content = self.contents[address]
+        path = self.root / name
         path.write_bytes(content)
-        return Downloaded(path=path, size=len(content), sha256=self.answered or _digest(content))
+        return Downloaded(path=path, size=len(content), sha256=_digest(content))
 
 
-def test_a_download_answers_each_pinned_file(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    files = download(pinned_profile(), server)
-    assert files == Downloads(
-        inventory=tmp_path / f"{INVENTORY_COMMIT}.zip",
-        methods=(tmp_path / f"{METHOD_COMMIT}.zip",),
-    )
-    assert server.calls == [
-        (
-            "download",
-            "National_Renewable_Energy_Laboratory",
-            "USLCI_Database_Public",
-            INVENTORY_COMMIT,
-        ),
-        ("download", "Federal_LCA_Commons", "IPCC_GWP", METHOD_COMMIT),
-    ]
-
-
-def test_download_fetches_the_bridged_repositories(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, {**CONTENTS, BRIDGED_COMMIT: BRIDGED_CONTENT})
-    pin = Pin(
+def test_a_download_asks_each_pinned_file_once_at_its_address_name_and_hash(
+    tmp_path: Path,
+) -> None:
+    fetch = StubFetch(tmp_path, CONTENTS)
+    bridged = Pin(
         repository=BRIDGED,
         release="1.2026-06.1",
         commit=BRIDGED_COMMIT,
-        sha256=_digest(BRIDGED_CONTENT),
+        sha256=_digest(CONTENTS[BRIDGED_ADDRESS]),
+        address=BRIDGED_ADDRESS,
     )
-    profile = pinned_profile().model_copy(update={"bridged": (pin,)})
-    files = download(profile, server)
-    assert files.bridged == (tmp_path / f"{BRIDGED_COMMIT}.zip",)
-    assert server.calls == [
+    profile = pinned_profile().model_copy(update={"bridged": (bridged,)})
+
+    files = download(profile, fetch)
+
+    assert files == Downloads(
+        inventory=tmp_path / "uslci_v1.2026-09.0_olca2_7_1.zolca",
+        methods=(tmp_path / "Federal_LCA_Commons-IPCC_GWP.zip",),
+        bridged=(tmp_path / "Federal_LCA_Commons-US_electricity_baseline.zip",),
+    )
+    assert fetch.calls == [
+        (INVENTORY_ADDRESS, "uslci_v1.2026-09.0_olca2_7_1.zolca", profile.inventory.sha256),
         (
-            "download",
-            "National_Renewable_Energy_Laboratory",
-            "USLCI_Database_Public",
-            INVENTORY_COMMIT,
+            BRIDGED_ADDRESS,
+            "Federal_LCA_Commons-US_electricity_baseline.zip",
+            bridged.sha256,
         ),
-        ("download", "Federal_LCA_Commons", "US_electricity_baseline", BRIDGED_COMMIT),
-        ("download", "Federal_LCA_Commons", "IPCC_GWP", METHOD_COMMIT),
+        (METHOD_ADDRESS, "Federal_LCA_Commons-IPCC_GWP.zip", profile.methods[0].sha256),
     ]
-    # the profile pins a hash the file it serves does not have
-    refused = profile.model_copy(update={"bridged": (pin.model_copy(update={"sha256": "0" * 64}),)})
-    with pytest.raises(Conflict) as conflict:
-        download(refused, server)
-    assert f"{BRIDGED_COMMIT}.zip" in str(conflict.value)
 
 
-def test_a_file_whose_hash_differs_is_a_conflict(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    # the bytes the client wrote hash to the pinned value; the digest it answers does not
-    server.answered = "0" * 64
+def test_an_unexpected_file_is_a_conflict_naming_the_address_and_both_hashes(
+    tmp_path: Path,
+) -> None:
+    fetch = StubFetch(tmp_path, CONTENTS)
+    profile = pinned_profile()
+    expected = profile.inventory.sha256
+    received = "0" * 64
+    fetch.failed = UnexpectedFile(INVENTORY_ADDRESS, expected, received)
+
     with pytest.raises(Conflict) as refused:
-        download(pinned_profile(), server)
+        download(profile, fetch)
+
     message = str(refused.value)
-    assert f"{INVENTORY_COMMIT}.zip" in message
-    assert "0" * 64 in message
-    assert _digest(CONTENTS[INVENTORY_COMMIT]) in message
+    assert INVENTORY_ADDRESS in message
+    assert expected in message
+    assert received in message
+    assert fetch.calls == [(INVENTORY_ADDRESS, "uslci_v1.2026-09.0_olca2_7_1.zolca", expected)]
 
 
-def test_a_commit_the_server_lacks_names_the_released_commits(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    server.failed = NotOnServer(INVENTORY, INVENTORY_COMMIT, "no such commit")
-    server.released = [
-        Release(
-            version="1.2026-09.0",
-            commit="2f0f9a1b7c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f",
-            released_at=datetime(2026, 9, 1, tzinfo=UTC),
+def test_a_service_error_with_a_404_is_unavailable_naming_the_address(tmp_path: Path) -> None:
+    fetch = StubFetch(tmp_path, CONTENTS)
+    fetch.failed = ServiceError(f"GET {INVENTORY_ADDRESS}", 404, "Not Found")
+
+    with pytest.raises(Unavailable) as refused:
+        download(pinned_profile(), fetch)
+
+    assert INVENTORY_ADDRESS in str(refused.value)
+    assert fetch.calls == [
+        (
+            INVENTORY_ADDRESS,
+            "uslci_v1.2026-09.0_olca2_7_1.zolca",
+            pinned_profile().inventory.sha256,
         )
     ]
-    with pytest.raises(NotFound) as missed:
-        download(pinned_profile(), server)
-    message = str(missed.value)
-    assert INVENTORY in message
-    assert INVENTORY_COMMIT in message
-    assert "1.2026-09.0 at 2f0f9a1b7c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f" in message
-
-
-def test_a_service_failure_asks_for_no_released_commits(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    server.failed = ServiceError("GET /ws/public/download/json/prepare", 503, "the server is down")
-    with pytest.raises(Unavailable):
-        download(pinned_profile(), server)
-    assert [call for call in server.calls if call[0] == "releases"] == []
-
-
-def test_a_missing_commit_asks_once_for_the_released_commits(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    server.failed = NotOnServer(INVENTORY, INVENTORY_COMMIT, "no such commit")
-    server.released = [
-        Release(
-            version="1.2026-09.0",
-            commit="2f0f9a1b7c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f",
-            released_at=datetime(2026, 9, 1, tzinfo=UTC),
-        )
-    ]
-    with pytest.raises(NotFound):
-        download(pinned_profile(), server)
-    assert [call for call in server.calls if call[0] == "releases"] == [
-        ("releases", "National_Renewable_Energy_Laboratory", "USLCI_Database_Public")
-    ]
-
-
-def test_a_missing_repository_names_it_without_asking_for_its_commits(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    server.failed = NotOnServer(INVENTORY, None, "no such repository")
-    with pytest.raises(NotFound) as missed:
-        download(pinned_profile(), server)
-    assert INVENTORY in str(missed.value)
-    assert [call for call in server.calls if call[0] == "releases"] == []
-
-
-def test_a_history_the_server_cannot_answer_answers_its_own_error(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    server.failed = NotOnServer(INVENTORY, INVENTORY_COMMIT, "no such commit")
-    server.history_failed = ServiceError("GET /ws/public/history", 503, "the server is down")
-    with pytest.raises(Unavailable) as refused:
-        download(pinned_profile(), server)
-    assert "the server is down" in str(refused.value)
-
-
-@pytest.mark.parametrize(
-    "failure",
-    [
-        ServiceError("GET /ws/public/download/json/prepare", 503, "the server is down"),
-        ShortDownload("USLCI_Database_Public.zip", 32_056_606, 1_024),
-    ],
-    ids=["service", "short"],
-)
-def test_a_service_failure_is_unavailable(tmp_path: Path, failure: LcaDataInterfaceError) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    server.failed = failure
-    with pytest.raises(Unavailable) as refused:
-        download(pinned_profile(), server)
-    assert str(failure) in str(refused.value)
 
 
 def test_a_response_missing_a_field_is_invalid(tmp_path: Path) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    server.failed = MissingField("GET /ws/public/download/json", "Content-Disposition")
-    with pytest.raises(Invalid, match="Content-Disposition"):
-        download(pinned_profile(), server)
+    fetch = StubFetch(tmp_path, CONTENTS)
+    fetch.failed = MissingField(f"GET {INVENTORY_ADDRESS}", "Content-Length")
+
+    with pytest.raises(Invalid, match="Content-Length"):
+        download(pinned_profile(), fetch)

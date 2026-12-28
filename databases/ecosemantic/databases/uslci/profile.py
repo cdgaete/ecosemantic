@@ -1,9 +1,10 @@
-"""The facts a USLCI release pins: the repositories and the hashes of their files, the two lists
-its validation holds it to, and what a validated run recorded."""
+"""The facts a USLCI release pins: the repositories and the hashes of their files, the lists its
+build and validation hold it to, and what a validated run recorded."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,8 +14,8 @@ RELEASES = Path(__file__).parent / "releases"
 
 
 class Pin(BaseModel):
-    """One repository a release is read from, the commit it is taken at, and the SHA-256 of the
-    file that commit serves."""
+    """One file a release pins: its repository, commit and release, the address that serves it and
+    the SHA-256 it must hash to."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -22,6 +23,12 @@ class Pin(BaseModel):
     commit: str
     sha256: str
     release: str | None = None
+    address: str
+
+    @property
+    def name(self) -> str:
+        """The last part of the address's path, the name the file is kept under."""
+        return urlparse(self.address).path.rsplit("/", 1)[-1]
 
 
 class Validated(BaseModel):
@@ -37,18 +44,19 @@ class Validated(BaseModel):
 
 class Profile(BaseModel):
     """One USLCI release's pinned facts: its inventory, the repositories its bridges link to and its
-    methods, the file names of its two lists, the revision EcoSemantic builds it at and the
-    correction list it records, and the tolerance and counts a validated run recorded."""
+    methods, the file names of its lists including the exchange order, the revision EcoSemantic
+    builds it at and the correction list it records, and the tolerance and counts a validated run
+    recorded."""
 
     model_config = ConfigDict(frozen=True)
 
     version: str
-    server: str
     inventory: Pin
     methods: tuple[Pin, ...]
     bridged: tuple[Pin, ...] = ()
     unlinked: str
     left_out: str
+    exchange_order: str | None = None
     revision: int = Field(ge=1)
     corrections: str | None = None
     tolerance: float | None = None

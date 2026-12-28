@@ -7,6 +7,8 @@ The computation shares no code with the core's import, its build or its engine: 
 source zips' JSON with the standard library, numpy and scipy, and states openLCA's definitions
 here, where it applies them. Where it and the core disagree, `validate` reports both.
 
+- Every zip holds openLCA's JSON-LD records. A `.zolca`, as `uslci download` answers the inventory,
+  holds none and is refused: `--inventory` takes the JSON-LD zip openLCA exports from it.
 - `--bridged` names a repository USLCI's bridges link to, read beside the release: its records
   join the release's where an id is free, the release's record holding a shared one. The processes
   of one repository are converted with the unit groups and flow properties of that repository, its
@@ -126,7 +128,7 @@ def _top(record: Record, key: str) -> str:
 
 def read_zip(path: Path) -> dict[str, dict[str, dict[str, object]]]:
     """Every entity record a package holds, by folder and then by the id the record declares; a
-    directory entry or a member under `bin/` is no record."""
+    directory entry or a member under `bin/` is no record. A file holding no record is refused."""
     found: dict[str, dict[str, Record]] = collections.defaultdict(dict)
     with zipfile.ZipFile(path) as archive:
         for member in archive.namelist():
@@ -134,6 +136,11 @@ def read_zip(path: Path) -> dict[str, dict[str, dict[str, object]]]:
                 continue
             record = json.loads(archive.read(member))
             found[member.split("/", 1)[0]][_id(record)] = record
+    if not found:
+        raise ValueError(
+            f"{path} holds no openLCA JSON record; a .zolca is read as the JSON-LD zip openLCA "
+            "exports from it"
+        )
     return dict(found)
 
 

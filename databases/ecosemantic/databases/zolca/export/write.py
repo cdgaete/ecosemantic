@@ -1,9 +1,10 @@
 """One openLCA JSON-LD package from a zolca's tables, and the rows the package does not carry.
 
 Every row of every table the export reads becomes a record — its own file where openLCA writes an
-entity, or inline inside the record that owns it. A table the export does not read is named in the
-report with the rows it holds, so nothing is dropped silently. The archive is written beside the
-destination as `<name>.partial` and moved into place whole; a destination that exists is refused.
+entity, or inline inside the record that owns it. A table the export does not read, and a filled
+column no record carries, is named in the report with the rows it holds, so nothing is dropped
+silently. The archive is written beside the destination as `<name>.partial` and moved into place
+whole; a destination that exists is refused.
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ FOLDERS = {
 }
 INLINE = frozenset(
     {
+        "TBL_ALLOCATION_FACTORS",
         "TBL_ACTOR_LINKS",
         "TBL_DQ_INDICATORS",
         "TBL_DQ_SCORES",
@@ -71,13 +73,18 @@ INLINE = frozenset(
     }
 )
 REASONS = {
-    "TBL_ALLOCATION_FACTORS": "no record holds an allocation factor",
     "TBL_CATEGORIES": "only a category's name path is written, as its entities' category",
     "TBL_COMPLIANCE_DECLARATIONS": "no record holds a compliance declaration",
     "TBL_MAPPING_FILES": "no openLCA JSON-LD record holds a mapping file",
     "TBL_SOCIAL_ASPECTS": "no record holds a social aspect",
 }
-FILLED = (("TBL_LOCATIONS", "OTHER_PROPERTIES"), ("TBL_PROCESS_DOCS", "PRECEDING_DATASET"))
+FILLED = (
+    ("TBL_LOCATIONS", "OTHER_PROPERTIES"),
+    ("TBL_PROCESS_DOCS", "FLOW_COMPLETENESS"),
+    ("TBL_PROCESS_DOCS", "PRECEDING_DATASET"),
+    ("TBL_REVIEWS", "ASSESSMENT"),
+    ("TBL_REVIEWS", "SCOPES"),
+)
 
 
 @dataclass(frozen=True)

@@ -27,10 +27,10 @@ from ecosemantic.databases.ecoinvent.profile import pinned
 from ecosemantic.databases.ecoinvent.release import SystemModel
 from ecosemantic.databases.ecoinvent.setup import prepare as prepare_ecoinvent
 from ecosemantic.databases.prepared import PreparedRelease
+from ecosemantic.databases.uslci import download as uslci_download
 from ecosemantic.databases.uslci.profile import chosen as uslci_chosen
 from ecosemantic.databases.uslci.profile import database_name as uslci_name
 from ecosemantic.databases.uslci.profile import read_profile as read_uslci
-from ecosemantic.databases.uslci.setup import commons
 from ecosemantic.databases.uslci.setup import prepare as prepare_uslci
 from ecosemantic.errors import Unavailable
 from ecosemantic.package.background import Import, read_background
@@ -176,7 +176,7 @@ def _uslci(data_dir: Path, draft: InstallDraft, report: Reporter) -> dict[str, J
     directory and holding it to the profile's two lists."""
     profile = read_uslci(uslci_chosen(draft.version))
     with tempfile.TemporaryDirectory(prefix="ecosemantic-uslci-") as directory:
-        prepared = prepare_uslci(profile, commons(profile.server), Path(directory), report)
+        prepared = prepare_uslci(profile, uslci_download.published(), Path(directory), report)
         report(InstallProgress(step="installing"))
         summary = _installed_release(
             data_dir, prepared, profile.version, profile.revision, draft.replace

@@ -14,6 +14,7 @@ import olca_schema as o
 
 from ecosemantic.databases.lists import LeftOut, LeftOutRow, write_left_out
 from ecosemantic.databases.revision import revise
+from ecosemantic.databases.uslci.order import Order, Record, ordered
 from ecosemantic.databases.uslci.profile import database_name
 from ecosemantic.errors import Conflict, Invalid
 from ecosemantic.files import replace
@@ -23,7 +24,6 @@ from ecosemantic.package.manifest import Correction
 from ecosemantic.package.olca import uncertainty_refusal
 from ecosemantic.package.wholeness import require_whole
 
-Record = dict[str, object]
 SCALED = ("geomMean", "mean", "sd", "minimum", "mode", "maximum")
 CATEGORIES = "lcia_categories"
 METHODS = "lcia_methods"
@@ -414,6 +414,7 @@ def build(
     corrections: Sequence[Correction],
     now: datetime,
     bridged: Sequence[Path] = (),
+    order: Order | None = None,
 ) -> Built:
     """Write a release, the repositories its bridges link to and its methods as
     `<out_dir>/uslci-<version>.zip`, and the exchanges left out beside it as
@@ -424,7 +425,8 @@ def build(
     unlinked inputs, revised into the release's corrections and the canonical shape, and read back
     before it is moved into place. A record two method packages both hold is the one of the package
     later in the sequence, the profile's newest last; a record the release and a bridged repository
-    both hold is the release's."""
+    both hold is the release's. The exchange order, when given, applies to the release's own
+    processes and none of a bridged repository's."""
     destination = out_dir / f"{database_name(version)}.zip"
     if destination.exists():
         raise Conflict(f"{destination.name} exists; name another destination")
@@ -437,6 +439,10 @@ def build(
     properties = release_folders.get("flow_properties", {})
     flows = release_folders.get("flows", {})
     processes = release_folders.get("processes", {})
+    if order is not None:
+        processes = {
+            process_id: ordered(process, order) for process_id, process in processes.items()
+        }
     joined: dict[str, dict[str, Record]] = {}
     taken: dict[str, set[str]] = {
         folder: set(records) for folder, records in release_folders.items()

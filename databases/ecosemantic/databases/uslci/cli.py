@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
-
-from lca_data_interface import CommonsServer
 
 from ecosemantic.databases import command
 from ecosemantic.databases.command import Command
 from ecosemantic.databases.revision import listed_corrections
+from ecosemantic.databases.uslci import download as uslci_download
 from ecosemantic.databases.uslci.build import Built, build
 from ecosemantic.databases.uslci.download import download
+from ecosemantic.databases.uslci.inventory import package_of
+from ecosemantic.databases.uslci.order import order_of
 from ecosemantic.databases.uslci.probe import probe
 from ecosemantic.databases.uslci.profile import RELEASES, read_profile, recorded
 from ecosemantic.databases.uslci.validate import Validation, record, validate
@@ -23,7 +25,7 @@ from ecosemantic.errors import Invalid
 def _download(args: argparse.Namespace) -> dict[str, object]:
     """Fetch a release's pinned files and answer each one's path and the hash the profile pins."""
     profile = read_profile(args.version)
-    files = download(profile, CommonsServer(profile.server))
+    files = download(profile, uslci_download.published())
     return {
         "inventory": {"path": str(files.inventory), "sha256": profile.inventory.sha256},
         "methods": [
@@ -39,35 +41,42 @@ def _download(args: argparse.Namespace) -> dict[str, object]:
 
 def _build(args: argparse.Namespace) -> Built:
     """Build a release into one bundle under --out, from its profile's downloads or given files, at
-    the revision and with the corrections the release's profile names."""
+    the revision and with the corrections the release's profile names; an inventory `.zolca` is
+    read through `package_of` in a temporary directory."""
     if (args.inventory is None) != (args.method is None) or (
         args.bridged is not None and args.inventory is None
     ):
         raise Invalid("--inventory, --method and --bridged name a release's files together")
     profile = read_profile(args.version)
-    if args.inventory is not None:
-        inventory, methods, bridged = args.inventory, tuple(args.method), tuple(args.bridged or ())
-    else:
-        files = download(profile, CommonsServer(profile.server))
-        inventory, methods, bridged = files.inventory, files.methods, files.bridged
-    return build(
-        inventory,
-        methods,
-        version=args.version,
-        out_dir=args.out,
-        revision=profile.revision,
-        corrections=listed_corrections(RELEASES, profile.corrections),
-        now=datetime.now(UTC),
-        bridged=bridged,
-    )
+    with tempfile.TemporaryDirectory(prefix="ecosemantic-uslci-build-") as directory:
+        if args.inventory is not None:
+            inventory = args.inventory
+            methods = tuple(args.method)
+            bridged = tuple(args.bridged or ())
+        else:
+            files = download(profile, uslci_download.published())
+            inventory, methods, bridged = files.inventory, files.methods, files.bridged
+        inventory = package_of(inventory, Path(directory))
+        return build(
+            inventory,
+            methods,
+            version=args.version,
+            out_dir=args.out,
+            revision=profile.revision,
+            corrections=listed_corrections(RELEASES, profile.corrections),
+            now=datetime.now(UTC),
+            bridged=bridged,
+            order=order_of(profile),
+        )
 
 
 def _probe(args: argparse.Namespace) -> dict[str, object]:
     """Read a release with its bridged repositories and its methods and answer what a build of them
-    holds and cannot take."""
-    return dataclasses.asdict(
-        probe(args.inventory, args.methods, bridged=tuple(args.bridged or ()))
-    )
+    holds and cannot take; an inventory `.zolca` is read through `package_of` in a temporary
+    directory."""
+    with tempfile.TemporaryDirectory(prefix="ecosemantic-uslci-probe-") as directory:
+        inventory = package_of(args.inventory, Path(directory))
+        return dataclasses.asdict(probe(inventory, args.methods, bridged=tuple(args.bridged or ())))
 
 
 def _validate(args: argparse.Namespace) -> Validation:

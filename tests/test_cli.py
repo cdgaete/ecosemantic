@@ -14,8 +14,10 @@ import zipfile
 from pathlib import Path
 
 import duckdb
+import lca_data_interface
 import pytest
 import yaml
+from lca_data_interface.errors import UnexpectedFile
 
 from ecosemantic.backends.native.inventory import NativeInventory
 from ecosemantic.backends.native.store import NativeStore
@@ -31,7 +33,6 @@ from ecosemantic.databases.bafu import profile as bafu_profile
 from ecosemantic.databases.bafu import setup as bafu_setup
 from ecosemantic.databases.ecoinvent.profile import profiled
 from ecosemantic.databases.uslci import profile as uslci_profile
-from ecosemantic.databases.uslci import setup as uslci_setup
 from ecosemantic.mcp.accounts import account_advice
 from ecosemantic.mcp.calculation import calculate_inventory, contribution_analysis
 from ecosemantic.mcp.context import AccountStart, ServerContext, Start
@@ -235,9 +236,9 @@ def test_setup_openlca_refuses_drops_conflicts_and_replaces(
 
 def _uslci(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **overrides: bool) -> Path:
     """The fixture's packages served through the command's client, and a data directory for it."""
-    server, _profile, recorded = fixture_release(tmp_path, **overrides)
+    fetch, _profile, recorded = fixture_release(tmp_path, **overrides)
     monkeypatch.setattr(uslci_profile, "RELEASES", recorded)
-    monkeypatch.setattr(uslci_setup, "CommonsServer", lambda base: server)
+    monkeypatch.setattr(lca_data_interface, "download_file", fetch)
     return tmp_path / "data"
 
 
@@ -449,8 +450,8 @@ def test_setup_uslci_installs_the_newest_profile_and_prints_one_document(
     ]
     assert summary["sources"] == [
         {
-            "repository": "National_Renewable_Energy_Laboratory/USLCI_Database_Public",
-            "release": None,
+            "repository": "FLCAC-admin/uslci-content",
+            "release": "1.2026-09.0",
             "commit": "a" * 40,
         },
         {
@@ -498,11 +499,9 @@ def test_setup_uslci_refuses_the_same_name_twice_without_replace(
     assert json.loads(out)["directory"] == str(directory)
 
 
-class _Unreachable:
-    """A release server an install reaches for the first time only when it downloads."""
-
-    def __init__(self, base: str) -> None:
-        raise AssertionError("downloaded")
+def _unreachable(address: str, name: str, *, sha256: str) -> None:
+    """A file fetch an install reaches for the first time only when it downloads."""
+    raise AssertionError("downloaded")
 
 
 def test_setup_of_an_installed_database_is_refused_before_any_download(
@@ -512,7 +511,7 @@ def test_setup_of_an_installed_database_is_refused_before_any_download(
     code, _out, _err = _setup(["uslci", "--data-dir", str(data)], capsys)
     assert code == 0
 
-    monkeypatch.setattr(uslci_setup, "CommonsServer", _Unreachable)
+    monkeypatch.setattr(lca_data_interface, "download_file", _unreachable)
     code, _out, err = _setup(["uslci", "--data-dir", str(data)], capsys)
 
     assert code == 1 and json.loads(err)["error"] == "conflict", err
@@ -530,6 +529,35 @@ def test_setup_with_replace_installs_an_installed_database_again(
     code, _out, err = _setup(["uslci", "--data-dir", str(data), "--replace"], capsys)
 
     assert code == 0, err
+
+
+def test_a_refused_file_during_replace_leaves_the_installed_database_untouched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = _uslci(tmp_path, monkeypatch)
+    code, out, _err = _setup(["uslci", "--data-dir", str(data)], capsys)
+    assert code == 0
+    directory = Path(json.loads(out)["directory"])
+    before = {
+        path.relative_to(directory).as_posix(): path.read_bytes()
+        for path in directory.rglob("*")
+        if path.is_file()
+    }
+    pointer = (directory / "current").read_text(encoding="utf-8")
+
+    def refused(address: str, name: str, *, sha256: str) -> None:
+        raise UnexpectedFile(address, sha256, "0" * 64)
+
+    monkeypatch.setattr(lca_data_interface, "download_file", refused)
+    code, _out, err = _setup(["uslci", "--data-dir", str(data), "--replace"], capsys)
+
+    assert code == 1 and json.loads(err)["error"] == "conflict"
+    assert (directory / "current").read_text(encoding="utf-8") == pointer
+    assert {
+        path.relative_to(directory).as_posix(): path.read_bytes()
+        for path in directory.rglob("*")
+        if path.is_file()
+    } == before
 
 
 def test_setup_uslci_writes_nothing_when_an_input_is_outside_its_list(

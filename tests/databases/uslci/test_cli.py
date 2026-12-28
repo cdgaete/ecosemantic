@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import lca_data_interface
 import pytest
 from lca_data_interface.errors import ServiceError
 
@@ -15,12 +16,13 @@ from ecosemantic.databases.uslci.download import Downloads
 from ecosemantic.databases.uslci.profile import Pin
 from tests.databases.uslci.test_download import (
     BRIDGED,
+    BRIDGED_ADDRESS,
     BRIDGED_COMMIT,
     BRIDGED_CONTENT,
     CONTENTS,
-    INVENTORY_COMMIT,
-    METHOD_COMMIT,
-    StubCommons,
+    INVENTORY_ADDRESS,
+    METHOD_ADDRESS,
+    StubFetch,
     pinned_profile,
 )
 from tests.databases.uslci_fixture import (
@@ -37,20 +39,21 @@ from tests.databases.uslci_fixture import (
 def test_the_command_prints_one_json_document(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    monkeypatch.setattr(uslci_cli, "read_profile", lambda version: pinned_profile())
-    monkeypatch.setattr(uslci_cli, "CommonsServer", lambda base: server)
+    profile = pinned_profile()
+    fetch = StubFetch(tmp_path, CONTENTS)
+    monkeypatch.setattr(uslci_cli, "read_profile", lambda version: profile)
+    monkeypatch.setattr(lca_data_interface, "download_file", fetch)
     assert databases_cli.main(["uslci", "download", "1.2026-09.0"]) == 0
     answer = json.loads(capsys.readouterr().out)
     assert answer == {
         "inventory": {
-            "path": str(tmp_path / f"{INVENTORY_COMMIT}.zip"),
-            "sha256": hashlib.sha256(CONTENTS[INVENTORY_COMMIT]).hexdigest(),
+            "path": str(tmp_path / profile.inventory.name),
+            "sha256": hashlib.sha256(CONTENTS[INVENTORY_ADDRESS]).hexdigest(),
         },
         "methods": [
             {
-                "path": str(tmp_path / f"{METHOD_COMMIT}.zip"),
-                "sha256": hashlib.sha256(CONTENTS[METHOD_COMMIT]).hexdigest(),
+                "path": str(tmp_path / profile.methods[0].name),
+                "sha256": hashlib.sha256(CONTENTS[METHOD_ADDRESS]).hexdigest(),
             }
         ],
         "bridged": [],
@@ -60,30 +63,29 @@ def test_the_command_prints_one_json_document(
 def test_the_command_answers_the_bridged_repositories(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    server = StubCommons(tmp_path, {**CONTENTS, BRIDGED_COMMIT: BRIDGED_CONTENT})
+    fetch = StubFetch(tmp_path, {**CONTENTS, BRIDGED_ADDRESS: BRIDGED_CONTENT})
     pin = Pin(
         repository=BRIDGED,
         release="1.2026-06.1",
         commit=BRIDGED_COMMIT,
         sha256=hashlib.sha256(BRIDGED_CONTENT).hexdigest(),
+        address=BRIDGED_ADDRESS,
     )
     profile = pinned_profile().model_copy(update={"bridged": (pin,)})
     monkeypatch.setattr(uslci_cli, "read_profile", lambda version: profile)
-    monkeypatch.setattr(uslci_cli, "CommonsServer", lambda base: server)
+    monkeypatch.setattr(lca_data_interface, "download_file", fetch)
     assert databases_cli.main(["uslci", "download", "1.2026-09.0"]) == 0
     answer = json.loads(capsys.readouterr().out)
-    assert answer["bridged"] == [
-        {"path": str(tmp_path / f"{BRIDGED_COMMIT}.zip"), "sha256": pin.sha256}
-    ]
+    assert answer["bridged"] == [{"path": str(tmp_path / pin.name), "sha256": pin.sha256}]
 
 
 def test_a_refused_download_answers_its_envelope(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    server = StubCommons(tmp_path, CONTENTS)
-    server.failed = ServiceError("GET /ws/public/download/json/prepare", 503, "the server is down")
+    fetch = StubFetch(tmp_path, CONTENTS)
+    fetch.failed = ServiceError(f"GET {INVENTORY_ADDRESS}", 503, "the server is down")
     monkeypatch.setattr(uslci_cli, "read_profile", lambda version: pinned_profile())
-    monkeypatch.setattr(uslci_cli, "CommonsServer", lambda base: server)
+    monkeypatch.setattr(lca_data_interface, "download_file", fetch)
     assert databases_cli.main(["uslci", "download", "1.2026-09.0"]) == 1
     err = json.loads(capsys.readouterr().err)
     assert err["error"] == "unavailable"
@@ -198,11 +200,10 @@ def test_the_build_command_builds_the_profile_s_downloads(
     inventory = write_inventory(tmp_path / INVENTORY_NAME)
     method = write_method(tmp_path / METHOD_NAME)
     monkeypatch.setattr(uslci_cli, "read_profile", lambda version: pinned_profile())
-    monkeypatch.setattr(uslci_cli, "CommonsServer", lambda base: object())
     monkeypatch.setattr(
         uslci_cli,
         "download",
-        lambda profile, server: Downloads(inventory=inventory, methods=(method,)),
+        lambda profile, fetch: Downloads(inventory=inventory, methods=(method,)),
     )
     out = tmp_path / "out"
     assert databases_cli.main(["uslci", "build", "1.2026-09.0", "--out", str(out)]) == 0

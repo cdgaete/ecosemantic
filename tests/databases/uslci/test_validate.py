@@ -399,12 +399,12 @@ def test_record_writes_the_lists_the_tolerance_and_the_validated_block(
     written = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert list(written) == [
         "version",
-        "server",
         "inventory",
         "methods",
         "bridged",
         "unlinked",
         "left_out",
+        "exchange_order",
         "revision",
         "corrections",
         "tolerance",

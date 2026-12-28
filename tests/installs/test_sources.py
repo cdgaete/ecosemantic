@@ -4,6 +4,7 @@ import dataclasses
 from pathlib import Path
 from typing import cast
 
+import lca_data_interface
 import pytest
 from ecoinvent_interface import EcoinventRelease
 
@@ -277,3 +278,26 @@ def test_an_install_keeps_a_download_cache_the_person_named(
     monkeypatch.setattr(sources, "_uslci", record)
     install_source(tmp_path, InstallDraft(source="uslci", actor=AGENT), None, _quiet)
     assert seen == [named]
+
+
+def test_uslci_install_passes_the_download_file_the_module_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[object] = []
+
+    def fetch(address: str, name: str, *, sha256: str) -> object:
+        return None
+
+    class Stop(Exception):
+        pass
+
+    def prepare(profile: object, passed: object, work: Path, report: Reporter) -> object:
+        seen.append(passed)
+        raise Stop
+
+    monkeypatch.setattr(lca_data_interface, "download_file", fetch)
+    monkeypatch.setattr(sources, "prepare_uslci", prepare)
+    with pytest.raises(Stop):
+        install_source(tmp_path / "data", InstallDraft(source="uslci", actor=AGENT), None, _quiet)
+
+    assert seen == [fetch]

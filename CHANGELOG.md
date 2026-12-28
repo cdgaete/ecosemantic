@@ -4,6 +4,12 @@ Each release names what it adds, changes and removes, newest first.
 
 ## Unreleased
 
+## 0.6.3
+
+- `ecosemantic setup uslci` installs where the Federal LCA Commons does not answer: `USLCI_Database_Public` comes from its publisher's repository, `FLCAC-admin/uslci-content` on GitHub, and the US electricity baseline and IPCC methods from the `data-uslci-1.2026-09.0` release of `github.com/cdgaete/ecosemantic`, each file held to its SHA-256. The database it installs is the same, so no product system is rebased.
+- The reader of openLCA's own `.zolca` databases takes triangular and uniform distributions and allocation factors.
+- **Changed:** a USLCI profile names an `address` for each file and no `server`, and `ecosemantic.databases.uslci.setup.commons` is gone.
+
 ## 0.6.2
 
 - A calculation given no demand says so where it matters: `calculate_impact`, `contribution_analysis`, `calculate_inventory` and `start_monte_carlo` score one unit of the reference product, and when its process makes another amount their hint names both and the demand that answers for all of it. `compare_product_systems` says it of each source given no quantity.

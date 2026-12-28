@@ -9,7 +9,12 @@ from pathlib import Path
 import pytest
 from lca_data_interface import Downloaded
 from lca_data_interface import errors as client_errors
-from lca_data_interface.errors import CacheUnwritable, LcaDataInterfaceError, ServiceError
+from lca_data_interface.errors import (
+    CacheUnwritable,
+    LcaDataInterfaceError,
+    ServiceError,
+    UnexpectedFile,
+)
 
 from ecosemantic.databases.bafu.download import download as bafu_download
 from ecosemantic.databases.downloads import TRANSLATIONS, checked, translated
@@ -53,3 +58,15 @@ def test_a_pin_mismatch_is_a_conflict_naming_both_hashes(tmp_path: Path) -> None
         checked(downloaded, "1" * 64)
     assert str(refused.value) == (f"pack.zip hashes to {'0' * 64}, the profile pins {'1' * 64}")
     assert checked(downloaded, "0" * 64) == path
+
+
+def test_an_unexpected_file_is_a_conflict_naming_the_address_and_both_hashes() -> None:
+    address = "https://example.test/Federal_LCA_Commons-IPCC_GWP.zip"
+    error = UnexpectedFile(address, "1" * 64, "2" * 64)
+
+    refused = translated(error)
+
+    assert type(refused) is Conflict
+    assert address in str(refused)
+    assert "1" * 64 in str(refused)
+    assert "2" * 64 in str(refused)
