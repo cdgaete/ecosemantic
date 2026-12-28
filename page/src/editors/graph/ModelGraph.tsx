@@ -61,7 +61,7 @@ function titleBox(frame: HTMLElement | null, code: string): DOMRect | null {
 
 function Graph({ system, latest, outlines, owns, split, band, calculate }: GraphProps) {
   const flow = useReactFlow<GraphNode>()
-  const theme = useUi((s) => s.theme)
+  const theme = useUi((s) => s.shownTheme)
   const chooseProcess = useUi((s) => s.chooseProcess)
   const location = useLocation()
   const go = useGo()

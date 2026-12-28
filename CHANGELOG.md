@@ -4,6 +4,13 @@ Each release names what it adds, changes and removes, newest first.
 
 ## Unreleased
 
+## 0.6.4
+
+- *View ▸ Theme* offers System, which follows the computer's setting, and a page kept dark opens with no white first.
+- A database's download through a proxy that compresses its answers succeeds, and one whose server sends nothing for 120 seconds ends saying so, where the first failed and the second waited without end.
+- A page in a host's frame tells its host the theme it shows.
+- **Changed:** `ecosemantic-databases` needs `lca-data-interface` 0.1.4.
+
 ## 0.6.3
 
 - `ecosemantic setup uslci` installs where the Federal LCA Commons does not answer: `USLCI_Database_Public` comes from its publisher's repository, `FLCAC-admin/uslci-content` on GitHub, and the US electricity baseline and IPCC methods from the `data-uslci-1.2026-09.0` release of `github.com/cdgaete/ecosemantic`, each file held to its SHA-256. The database it installs is the same, so no product system is rebased.

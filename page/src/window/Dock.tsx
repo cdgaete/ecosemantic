@@ -13,7 +13,7 @@ import { useMinWidth } from './useMinWidth'
 export function Dock({ menus, view = null }: { menus: ReactNode; view?: ReactNode }) {
   const navOpen = useUi((s) => s.navOpen)
   const setPaletteOpen = useUi((s) => s.setPaletteOpen)
-  const dark = useUi((s) => s.theme === 'dark')
+  const dark = useUi((s) => s.shownTheme === 'dark')
   const setTheme = useUi((s) => s.setTheme)
   const narrow = !useMinWidth(768)
   return (

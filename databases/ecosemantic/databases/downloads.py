@@ -19,6 +19,7 @@ from lca_data_interface.errors import (
     NotOnServer,
     ServiceError,
     ShortDownload,
+    Stalled,
     TokenRequired,
     UnexpectedFile,
 )
@@ -30,6 +31,7 @@ TRANSLATIONS: Final[Mapping[type[LcaDataInterfaceError], type[EcoSemanticError]]
     LoginRefused: Unavailable,
     TokenRequired: Unavailable,
     ShortDownload: Unavailable,
+    Stalled: Unavailable,
     ServiceError: Unavailable,
     CacheUnwritable: Unavailable,
     NotInCatalog: NotFound,

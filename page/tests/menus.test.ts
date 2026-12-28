@@ -102,10 +102,18 @@ describe('menus', () => {
     expect(labels({ inspector: 'closed', inspectorShown: false })).toEqual(['Open', 'Widen'])
   })
 
-  it('offer the light and the dark theme in order, the current one ticked', () => {
+  it('offer the light, the dark and the system theme in order, the current one ticked', () => {
     const themes = find(all({ systemId: 's1', theme: 'light' }), 'theme').items ?? []
-    expect(themes.map((item) => item.key)).toEqual(['theme-light', 'theme-dark'])
-    expect(themes.map((item) => item.label)).toEqual(['✓ Light', 'Dark'])
+    expect(themes.map((item) => item.key)).toEqual(['theme-light', 'theme-dark', 'theme-system'])
+    expect(themes.map((item) => item.label)).toEqual(['✓ Light', 'Dark', 'System'])
+  })
+
+  it('tick the system theme on system and choose system when run', () => {
+    const setTheme = vi.fn()
+    const themes = find(all({ systemId: 's1', theme: 'system', setTheme }), 'theme').items ?? []
+    expect(themes.map((item) => item.label)).toEqual(['Light', 'Dark', '✓ System'])
+    themes.find((item) => item.key === 'theme-system')?.run?.()
+    expect(setTheme).toHaveBeenCalledWith('system')
   })
 
   it('count the open requests', () => {

@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { DARK_QUERY } from '@/lib/theme'
 
 class ResizeObserverStub implements ResizeObserver {
   observe(): void {}
@@ -12,6 +13,7 @@ if (document.fonts === undefined) {
 }
 
 const LIVE_QUERIES = new Set<MediaQueryListStub>()
+let darkMatches = false
 
 class MediaQueryListStub extends EventTarget implements MediaQueryList {
   media: string
@@ -22,16 +24,26 @@ class MediaQueryListStub extends EventTarget implements MediaQueryList {
     super()
     this.media = media
     this.minimum = Number(/min-width:\s*(\d+)px/.exec(media)?.[1] ?? 0)
-    this.matches = window.innerWidth >= this.minimum
+    this.matches = media === DARK_QUERY ? darkMatches : window.innerWidth >= this.minimum
     LIVE_QUERIES.add(this)
   }
   addListener(): void {}
   removeListener(): void {}
   settle(): void {
+    if (this.media === DARK_QUERY) return
     const matches = window.innerWidth >= this.minimum
     if (matches === this.matches) return
     this.matches = matches
     this.dispatchEvent(new Event('change'))
+  }
+}
+
+export function setDark(dark: boolean): void {
+  darkMatches = dark
+  for (const query of LIVE_QUERIES) {
+    if (query.media !== DARK_QUERY || query.matches === dark) continue
+    query.matches = dark
+    query.dispatchEvent(new Event('change'))
   }
 }
 

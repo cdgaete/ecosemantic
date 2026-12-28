@@ -22,7 +22,7 @@ import { ResultsEditor } from '@/editors/results/ResultsEditor'
 import { SimulationEditor } from '@/editors/simulation/SimulationEditor'
 import { SystemEditor, VersionEditor } from '@/editors/system/SystemEditor'
 import { Welcome } from '@/editors/Welcome'
-import { goOf, hosted, type PageAt } from '@/lib/hosted'
+import { goOf, hosted, type PageAt, type PageTheme } from '@/lib/hosted'
 import { paths } from '@/lib/paths'
 import { RequestDialog } from '@/requests/RequestDialog'
 import { useUi } from '@/store/ui'
@@ -41,12 +41,13 @@ function TokenKeeper() {
   return null
 }
 
-/** Tells the host frame the address and system the page shows, and follows the paths its host names. */
+/** Tells the host frame the address, system and theme the page shows, and follows the paths its host names. */
 function HostLink() {
   const location = useLocation()
   const navigate = useNavigate()
   const navigationType = useNavigationType()
   const system = useUi((s) => s.canvasSystemId)
+  const shownTheme = useUi((s) => s.shownTheme)
   const told = useRef<{ path: string; system: string | null; state: unknown } | null>(null)
   const path = withoutToken(`${location.pathname}${location.search}${location.hash}`)
   const state = location.state ?? null
@@ -59,6 +60,10 @@ function HostLink() {
     const message: PageAt = { source: 'ecosemantic-page', kind: 'at', path, system: current, title: document.title, state, entry }
     window.parent.postMessage(message, window.location.origin)
   }, [path, system, state, navigationType])
+  useEffect(() => {
+    const message: PageTheme = { source: 'ecosemantic-page', kind: 'theme', theme: shownTheme }
+    window.parent.postMessage(message, window.location.origin)
+  }, [shownTheme])
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const next = goOf(event, window)

@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { withoutToken } from '@/api/client'
 import { hosted } from '@/lib/hosted'
+import { DARK_QUERY, themeShown, type Theme, type ThemeChoice } from '@/lib/theme'
 
-export type Theme = 'light' | 'dark'
 export type EditorKind = 'system' | 'process' | 'results' | 'simulation' | 'explorer'
 export interface EditorTab {
   id: string
@@ -27,7 +27,8 @@ export interface Offset {
 }
 
 interface UiState {
-  theme: Theme
+  theme: ThemeChoice
+  shownTheme: Theme
   person: string | null
   inspector: InspectorMode
   inspectorWidth: number | null
@@ -59,7 +60,7 @@ interface UiState {
   formulaValues: boolean
   scaledView: boolean
   minimapOpen: boolean | null
-  setTheme: (theme: Theme) => void
+  setTheme: (theme: ThemeChoice) => void
   setPerson: (person: string | null) => void
   setInspector: (mode: InspectorMode) => void
   setInspectorWidth: (width: number | null) => void
@@ -138,6 +139,7 @@ function stamp(theme: Theme): void {
 
 const STORAGE_KEY = 'ecosemantic-page'
 const inHost = hosted(window)
+const darkQuery = window.matchMedia(DARK_QUERY)
 
 type Panels = Pick<UiState, 'inspector' | 'timelineOpen'>
 
@@ -158,6 +160,7 @@ export const useUi = create<UiState>()(
   persist(
     (set, get) => ({
       theme: 'light',
+      shownTheme: 'light',
       person: null,
       inspector: inHost ? 'closed' : 'open',
       inspectorWidth: null,
@@ -189,9 +192,10 @@ export const useUi = create<UiState>()(
       formulaValues: false,
       scaledView: true,
       minimapOpen: null,
-      setTheme: (theme) => {
-        stamp(theme)
-        set({ theme })
+      setTheme: (choice) => {
+        const shownTheme = themeShown(choice, darkQuery.matches)
+        stamp(shownTheme)
+        set({ theme: choice, shownTheme })
       },
       setPerson: (person) => set({ person: person === null || person.trim() === '' ? null : person.trim() }),
       setInspector: (inspector) => set({ inspector }),
@@ -249,13 +253,16 @@ export const useUi = create<UiState>()(
       name: STORAGE_KEY,
       version: 5,
       migrate,
-      merge: (persisted, current) => ({
-        ...current,
-        ...(persisted as Partial<UiState>),
-        scaledView: current.scaledView,
-        sheetShort: current.sheetShort,
-        ...(inHost ? { inspector: current.inspector, timelineOpen: current.timelineOpen } : {}),
-      }),
+      merge: (persisted, current) => {
+        const merged = {
+          ...current,
+          ...(persisted as Partial<UiState>),
+          scaledView: current.scaledView,
+          sheetShort: current.sheetShort,
+          ...(inHost ? { inspector: current.inspector, timelineOpen: current.timelineOpen } : {}),
+        }
+        return { ...merged, shownTheme: themeShown(merged.theme, darkQuery.matches) }
+      },
       partialize: (state) => ({
         theme: state.theme,
         person: state.person,
@@ -272,9 +279,16 @@ export const useUi = create<UiState>()(
         formulaValues: state.formulaValues,
         minimapOpen: state.minimapOpen,
       }),
-      onRehydrateStorage: () => (state) => stamp(state?.theme ?? 'light'),
+      onRehydrateStorage: () => (state) => stamp(state?.shownTheme ?? 'light'),
     },
   ),
 )
 
-stamp(useUi.getState().theme)
+darkQuery.addEventListener('change', () => {
+  if (useUi.getState().theme !== 'system') return
+  const shownTheme = themeShown('system', darkQuery.matches)
+  stamp(shownTheme)
+  useUi.setState({ shownTheme })
+})
+
+stamp(useUi.getState().shownTheme)

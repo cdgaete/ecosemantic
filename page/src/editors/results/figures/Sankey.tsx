@@ -53,7 +53,7 @@ const nodeTypes: NodeTypes = { card: Card }
 const edgeTypes: EdgeTypes = { link: StageLink }
 
 function Canvas({ elements, drawn, stages, onExpand }: { elements: ReturnType<typeof sankeyElements>; drawn: string; stages: string[]; onExpand?: () => void }) {
-  const theme = useUi((s) => s.theme)
+  const theme = useUi((s) => s.shownTheme)
   return (
     <ReactFlowProvider>
       <StagesContext.Provider value={stages}>

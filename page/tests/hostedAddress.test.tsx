@@ -10,6 +10,7 @@ import { NavPane } from '@/window/NavPane'
 import { useMenus } from '@/window/useMenus'
 import { layoutAnswer } from './placements'
 import { renderAt } from './render'
+import { setDark } from './setup'
 import systems from './fixtures/systems.json'
 import home from './fixtures/home.json'
 import system from './fixtures/system.json'
@@ -64,9 +65,16 @@ const SIGNED_IN = { ...server, person: { id: 'ana', name: 'Ana Torres' }, accoun
 
 function stubHost() {
   const post = vi.fn()
+  const theme = vi.fn()
   vi.stubGlobal('name', HOSTED_NAME)
-  vi.stubGlobal('parent', { postMessage: post })
-  return post
+  vi.stubGlobal('parent', {
+    postMessage: (data: unknown, origin: string) => {
+      const kind = typeof data === 'object' && data !== null ? (data as { kind?: unknown }).kind : undefined
+      if (kind === 'theme') theme(data, origin)
+      else post(data, origin)
+    },
+  })
+  return { post, theme }
 }
 
 function message(data: unknown, options: { origin?: string; source?: unknown } = {}): MessageEvent {
@@ -153,10 +161,12 @@ describe('the hosted page', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     window.innerWidth = 1024
+    act(() => useUi.getState().setTheme('light'))
+    setDark(false)
   })
 
   it('tells the host its address and system', async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/systems/s1/general?token=t#x', <App router={false} />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(useUi.getState().canvasSystemId).toBe('s1'))
@@ -169,7 +179,7 @@ describe('the hosted page', () => {
   })
 
   it("never pairs one system's address with another system", async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/systems/s1/general', <Scene to="/systems/s2/general" />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(useUi.getState().canvasSystemId).toBe('s1'))
@@ -185,7 +195,7 @@ describe('the hosted page', () => {
   })
 
   it('tells it again when either changes, and only then', async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/systems/s1/general', <Scene to="/databases/fixture/datasets" bump />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(useUi.getState().canvasSystemId).toBe('s1'))
@@ -206,7 +216,7 @@ describe('the hosted page', () => {
   })
 
   it('goes where its host says', async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/systems/s1?token=t', <Scene />)
     await waitFor(() => expect(post).toHaveBeenCalled())
     deliver({ source: 'ecosemantic-host', kind: 'go', path: '/systems/s2', state: null, entry: 'new' })
@@ -214,7 +224,7 @@ describe('the hosted page', () => {
   })
 
   it('ignores a stranger', async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/systems/s1/general', <Scene />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(useUi.getState().canvasSystemId).toBe('s1'))
@@ -245,7 +255,7 @@ describe('the hosted page', () => {
   })
 
   it("tells 'new' with the state a person's move carried", async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/systems/s1/general', <Scene to="/databases/fixture/datasets" state={{ from: 'person' }} />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(useUi.getState().canvasSystemId).toBe('s1'))
@@ -257,7 +267,7 @@ describe('the hosted page', () => {
   })
 
   it("tells 'same' when the system changes at an address already told", async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/systems/s1/general', <Scene />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(useUi.getState().canvasSystemId).toBe('s1'))
@@ -269,7 +279,7 @@ describe('the hosted page', () => {
   })
 
   it("lands on the state of a go with entry 'same' and tells 'same'", async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/brand?token=t', <Scene />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await act(async () => undefined)
@@ -282,7 +292,7 @@ describe('the hosted page', () => {
   })
 
   it("tells 'new' after a go with entry 'new'", async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/brand?token=t', <Scene />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await act(async () => undefined)
@@ -294,7 +304,7 @@ describe('the hosted page', () => {
   })
 
   it('ignores a go with no entry or another word', async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/brand', <Scene />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await act(async () => undefined)
@@ -308,7 +318,7 @@ describe('the hosted page', () => {
   })
 
   it("tells 'same' after a replacing move", async () => {
-    const post = stubHost()
+    const { post } = stubHost()
     renderAt('/brand', <Scene to="/templates" replace />)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     await act(async () => undefined)
@@ -365,12 +375,60 @@ describe('the hosted page', () => {
     plainCommand.unmount()
   })
 
+  it('tells the host the theme it shows on load and at each change of it', async () => {
+    const { theme } = stubHost()
+    renderAt('/systems/s1/general', <App router={false} />)
+    await waitFor(() => expect(theme).toHaveBeenCalledTimes(1))
+    await act(async () => undefined)
+    expect(theme).toHaveBeenCalledTimes(1)
+    expect(theme).toHaveBeenCalledWith({ source: 'ecosemantic-page', kind: 'theme', theme: 'light' }, window.location.origin)
+    act(() => useUi.getState().setTheme('dark'))
+    await waitFor(() => expect(theme).toHaveBeenCalledTimes(2))
+    await act(async () => undefined)
+    expect(theme.mock.calls[1]).toEqual([{ source: 'ecosemantic-page', kind: 'theme', theme: 'dark' }, window.location.origin])
+    act(() => useUi.getState().setTheme('system'))
+    await waitFor(() => expect(theme).toHaveBeenCalledTimes(3))
+    await act(async () => undefined)
+    expect(theme.mock.calls[2]).toEqual([{ source: 'ecosemantic-page', kind: 'theme', theme: 'light' }, window.location.origin])
+    act(() => setDark(true))
+    await waitFor(() => expect(theme).toHaveBeenCalledTimes(4))
+    await act(async () => undefined)
+    expect(theme.mock.calls[3]).toEqual([{ source: 'ecosemantic-page', kind: 'theme', theme: 'dark' }, window.location.origin])
+  })
+
+  it('tells nothing when the choice changes and the theme shown does not', async () => {
+    const { theme } = stubHost()
+    renderAt('/systems/s1/general', <App router={false} />)
+    await waitFor(() => expect(theme).toHaveBeenCalledTimes(1))
+    act(() => useUi.getState().setTheme('system'))
+    await act(async () => undefined)
+    expect(theme).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells no theme on a move and no address on a theme change', async () => {
+    const { post, theme } = stubHost()
+    renderAt('/brand', <Scene to="/templates" />)
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(theme).toHaveBeenCalledTimes(1))
+    await act(async () => undefined)
+    fireEvent.click(screen.getByRole('button', { name: 'leap' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    await act(async () => undefined)
+    expect(theme).toHaveBeenCalledTimes(1)
+    act(() => useUi.getState().setTheme('dark'))
+    await waitFor(() => expect(theme).toHaveBeenCalledTimes(2))
+    await act(async () => undefined)
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+
   it('says nothing without a host', async () => {
     const posted = vi.spyOn(window, 'postMessage')
     const listening = vi.spyOn(window, 'addEventListener')
     try {
       const plain = renderAt('/systems/s1/general', <App router={false} />)
       await waitFor(() => expect(useUi.getState().canvasSystemId).toBe('s1'))
+      await act(async () => undefined)
+      act(() => useUi.getState().setTheme('dark'))
       await act(async () => undefined)
       expect(posted).not.toHaveBeenCalled()
       expect(listening.mock.calls.filter(([type]) => type === 'message')).toHaveLength(0)
@@ -380,7 +438,7 @@ describe('the hosted page', () => {
       posted.mockRestore()
     }
 
-    const post = stubHost()
+    const { post } = stubHost()
     const adding = vi.spyOn(window, 'addEventListener')
     const removing = vi.spyOn(window, 'removeEventListener')
     try {

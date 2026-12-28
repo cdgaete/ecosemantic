@@ -103,7 +103,7 @@ def static_dir() -> Path:
 def page_routes(static: Path) -> list[BaseRoute]:
     """The built page with its assets, or the one line that says there is none. A browser asks
     again for the page each time, since a build replaces it under one name, and keeps the assets,
-    which a build names by their content."""
+    which a build names by their content, all but the script that stamps the first theme."""
     if (static / "index.html").is_file():
 
         async def page(request: Request) -> Response:

@@ -138,6 +138,7 @@ function choose(name: RegExp): void {
 
 describe('model graph', () => {
   beforeEach(() => useUi.setState({ canvasSystemId: doc.id, canvasVariant: null }))
+  afterEach(() => useUi.getState().setTheme('light'))
 
   it('draws the reference card from the system, and none while the system has no reference', async () => {
     const widget = doc.processes.find((p) => p.code === 'widget')!

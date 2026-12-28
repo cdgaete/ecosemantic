@@ -64,7 +64,7 @@ class Answered:
 
     @property
     def raw(self) -> Raw:
-        return Raw()
+        return Raw(len(self.body))
 
     def iter_content(self, chunk_size: int) -> Iterator[bytes]:
         for start in range(0, len(self.body), chunk_size):
@@ -73,9 +73,15 @@ class Answered:
 
 @dataclass
 class Raw:
-    """The urllib3 layer the client turns length enforcement off on."""
+    """The urllib3 layer the client turns length enforcement off on and asks for the bytes the
+    server sent."""
 
+    sent: int
     enforce_content_length: bool = True
+    chunked: bool = False
+
+    def tell(self) -> int:
+        return self.sent
 
 
 class Served:
@@ -85,7 +91,14 @@ class Served:
     def __init__(self, name: str) -> None:
         self.name = name
 
-    def request(self, method: str, url: str, json: object = None, stream: bool = False) -> Answered:
+    def request(
+        self,
+        method: str,
+        url: str,
+        json: object = None,
+        stream: bool = False,
+        timeout: tuple[float, float] | None = None,
+    ) -> Answered:
         if "/prepare/" in url:
             return Answered(b"token", {})
         return Answered(

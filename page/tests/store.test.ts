@@ -1,10 +1,18 @@
 import { useUi, type EditorTab } from '@/store/ui'
+import { setDark } from './setup'
 
 const tab = (id: string, path = `/systems/1/processes/${id}/general`): EditorTab => ({ id, kind: 'process', title: id, path })
 
 describe('ui store', () => {
   beforeEach(() => {
-    useUi.setState({ theme: 'dark', pinned: [], details: null, lastDetails: null, collapsed: {} })
+    useUi.setState({ pinned: [], details: null, lastDetails: null, collapsed: {} })
+    useUi.getState().setTheme('dark')
+  })
+
+  afterEach(() => {
+    setDark(false)
+    useUi.getState().setTheme('light')
+    localStorage.removeItem('ecosemantic-page')
   })
 
   it('remembers what Details showed last', () => {
@@ -75,6 +83,69 @@ describe('ui store', () => {
 
   it('opens on the light theme in a browser that has not chosen a theme', () => {
     expect(useUi.getInitialState().theme).toBe('light')
+  })
+
+  it('follows the computer while set to system and keeps system', () => {
+    setDark(true)
+    useUi.getState().setTheme('system')
+    expect(useUi.getState().theme).toBe('system')
+    expect(useUi.getState().shownTheme).toBe('dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    setDark(false)
+    expect(useUi.getState().theme).toBe('system')
+    expect(useUi.getState().shownTheme).toBe('light')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+  })
+
+  it.each(['light', 'dark'] as const)('moves nothing on %s when the computer changes', (choice) => {
+    useUi.getState().setTheme(choice)
+    const stamp = vi.spyOn(document.documentElement, 'setAttribute')
+    const changed = vi.fn()
+    const stop = useUi.subscribe(changed)
+    setDark(true)
+    setDark(false)
+    expect(useUi.getState().theme).toBe(choice)
+    expect(useUi.getState().shownTheme).toBe(choice)
+    expect(document.documentElement.getAttribute('data-theme')).toBe(choice)
+    expect(stamp).not.toHaveBeenCalled()
+    expect(changed).not.toHaveBeenCalled()
+    stop()
+    stamp.mockRestore()
+  })
+
+  it('opens a state saved at version 5 as system on what the computer says', async () => {
+    useUi.getState().setTheme('light')
+    setDark(true)
+    localStorage.setItem('ecosemantic-page', JSON.stringify({ state: { theme: 'system' }, version: 5 }))
+    await useUi.persist.rehydrate()
+    expect(useUi.getState().theme).toBe('system')
+    expect(useUi.getState().shownTheme).toBe('dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    setDark(false)
+    expect(useUi.getState().shownTheme).toBe('light')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+  })
+
+  it('opens a state saved at version 5 as dark even while the computer is light', async () => {
+    useUi.getState().setTheme('light')
+    setDark(false)
+    localStorage.setItem('ecosemantic-page', JSON.stringify({ state: { theme: 'dark' }, version: 5 }))
+    await useUi.persist.rehydrate()
+    expect(useUi.getState().theme).toBe('dark')
+    expect(useUi.getState().shownTheme).toBe('dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+  })
+
+  it('never keeps shownTheme and does not believe one planted in storage', async () => {
+    setDark(false)
+    localStorage.setItem('ecosemantic-page', JSON.stringify({ state: { theme: 'light', shownTheme: 'dark' }, version: 5 }))
+    await useUi.persist.rehydrate()
+    expect(useUi.getState().theme).toBe('light')
+    expect(useUi.getState().shownTheme).toBe('light')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    useUi.getState().setTheme('dark')
+    const saved = JSON.parse(localStorage.getItem('ecosemantic-page') ?? '{}') as { state: Record<string, unknown> }
+    expect('shownTheme' in saved.state).toBe(false)
   })
 
   it('opens a state saved at version 0 in the light theme and keeps every other saved field', async () => {

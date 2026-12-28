@@ -9,6 +9,7 @@ import { FieldGrid } from '@/window/FieldGrid'
 import server from './fixtures/server.json'
 import system from './fixtures/system.json'
 import { renderAt } from './render'
+import { setDark } from './setup'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
@@ -27,7 +28,13 @@ const id = system.value.id
 
 describe('the frame', () => {
   beforeEach(() => {
-    useUi.setState({ pinned: [], details: null, lastDetails: null, theme: 'light', inspector: 'open', sheetOpen: false, navOpen: false })
+    useUi.setState({ pinned: [], details: null, lastDetails: null, inspector: 'open', sheetOpen: false, navOpen: false })
+    useUi.getState().setTheme('light')
+  })
+
+  afterEach(() => {
+    setDark(false)
+    useUi.getState().setTheme('light')
   })
 
   it('links the logo to the list of product systems', () => {
@@ -45,6 +52,23 @@ describe('the frame', () => {
     expect(button).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(button)
     expect(useUi.getState().theme).toBe('light')
+  })
+
+  it('is pressed on system while the computer is dark, and a click shows light and keeps light', () => {
+    setDark(true)
+    useUi.getState().setTheme('system')
+    renderAt('/', <Dock menus={null} />)
+    const button = screen.getByRole('button', { name: 'Dark theme' })
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(button)
+    expect(useUi.getState().theme).toBe('light')
+    expect(useUi.getState().shownTheme).toBe('light')
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    setDark(false)
+    setDark(true)
+    expect(useUi.getState().theme).toBe('light')
+    expect(useUi.getState().shownTheme).toBe('light')
+    expect(button).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('names the connected chatbot on the name island, and nothing when none introduced itself', async () => {

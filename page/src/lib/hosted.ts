@@ -1,3 +1,5 @@
+import type { Theme } from '@/lib/theme'
+
 /** The name a host gives the iframe it holds this page in. */
 export const HOSTED_NAME = 'ecosemantic-hosted'
 
@@ -8,6 +10,9 @@ export function hosted(view: Pick<Window, 'name' | 'parent'>): boolean {
 
 /** The address and product system the page shows, told to the host that frames it, and whether the host's history gains an entry for it. */
 export interface PageAt { source: 'ecosemantic-page'; kind: 'at'; path: string; system: string | null; title: string; state: unknown; entry: 'new' | 'same' }
+
+/** The theme a hosted page shows, told to the host that frames it. */
+export interface PageTheme { source: 'ecosemantic-page'; kind: 'theme'; theme: Theme }
 
 /** The address a host asks the framed page to show, with the state the page gave it, as a move of its own or as an entry the host already holds. */
 export interface HostGo { source: 'ecosemantic-host'; kind: 'go'; path: string; state: unknown; entry: 'new' | 'same' }

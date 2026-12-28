@@ -1,6 +1,7 @@
 import { api } from '@/api/client'
 import { paths } from '@/lib/paths'
-import type { InspectorMode, Theme } from '@/store/ui'
+import type { ThemeChoice } from '@/lib/theme'
+import type { InspectorMode } from '@/store/ui'
 import { ACCOUNT_PARTS, type AccountPart } from './account'
 
 export interface MenuItem {
@@ -28,7 +29,7 @@ export interface MenuContext {
   resultWidened: boolean
   toggleResultWidened: () => void
   openRequests: number
-  theme: Theme
+  theme: ThemeChoice
   openNavigation: () => void
   importFile: (format: Format) => void
   downloadResult: (kind: ResultKind) => void
@@ -38,7 +39,7 @@ export interface MenuContext {
   openInspector: () => void
   closeInspector: () => void
   toggleWidened: () => void
-  setTheme: (theme: Theme) => void
+  setTheme: (theme: ThemeChoice) => void
   newRequest: () => void
   reorganise: () => void
   resetLayout: () => void
@@ -135,6 +136,7 @@ export function menus(context: MenuContext): Menu[] {
           items: [
             { key: 'theme-light', label: context.theme === 'light' ? '✓ Light' : 'Light', run: () => context.setTheme('light') },
             { key: 'theme-dark', label: context.theme === 'dark' ? '✓ Dark' : 'Dark', run: () => context.setTheme('dark') },
+            { key: 'theme-system', label: context.theme === 'system' ? '✓ System' : 'System', run: () => context.setTheme('system') },
           ],
         },
       ],
